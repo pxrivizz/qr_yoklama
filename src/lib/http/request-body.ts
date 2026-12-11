@@ -1,16 +1,13 @@
 import { ApiError } from "./api-error";
 
-export async function readJsonBody(
-  request: Request,
-  maxBytes = 64 * 1024,
-): Promise<unknown> {
+export async function readRequestBytes(request: Request, maxBytes: number) {
   const declaredLength = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     throw new ApiError(413, "REQUEST_TOO_LARGE", "İstek gövdesi izin verilen boyutu aşıyor.");
   }
 
   if (!request.body) {
-    throw new ApiError(400, "INVALID_JSON", "Geçerli bir JSON gövdesi gönderilmelidir.");
+    return new Uint8Array();
   }
 
   const reader = request.body.getReader();
@@ -34,6 +31,14 @@ export async function readJsonBody(
     offset += chunk.byteLength;
   }
 
+  return bytes;
+}
+
+export async function readJsonBody(
+  request: Request,
+  maxBytes = 64 * 1024,
+): Promise<unknown> {
+  const bytes = await readRequestBytes(request, maxBytes);
   try {
     return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {

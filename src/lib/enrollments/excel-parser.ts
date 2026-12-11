@@ -2,9 +2,11 @@ import { read, utils } from "xlsx";
 
 import { ApiError } from "../http/api-error";
 import { normalizePersonName } from "../students/name";
+import { checkXlsxArchive } from "./xlsx-archive";
 
 const MAX_ENROLLMENT_ROWS = 2_000;
 const HEADER_SCAN_LIMIT = 30;
+const MAX_WORKSHEET_COLUMNS = 128;
 
 const HEADER_ALIASES = {
   fullName: ["adisoyadi", "adsoyad", "ogrenciadisoyadi", "ogrenciadsoyad"],
@@ -213,7 +215,8 @@ function parseMandatory(value: string): { value: boolean; error?: string } {
     normalized.startsWith("zorunlu") ||
     normalized.startsWith("ilk") ||
     normalized.startsWith("1 alis") ||
-    normalized.startsWith("1alis")
+    normalized.startsWith("1alis") ||
+    normalized.startsWith("ustten")
   ) {
     return { value: true };
   }
@@ -244,7 +247,8 @@ function validateName(value: string): string[] {
 }
 
 async function parseWorkbook(bytes: ArrayBuffer): Promise<ParsedEnrollmentWorkbook> {
-  if (!workbookFormat(bytes)) {
+  const format = workbookFormat(bytes);
+  if (!format) {
     throw new ApiError(
       422,
       "INVALID_WORKBOOK",
@@ -252,12 +256,15 @@ async function parseWorkbook(bytes: ArrayBuffer): Promise<ParsedEnrollmentWorkbo
     );
   }
 
+  if (format === "xlsx") checkXlsxArchive(bytes);
+
   let workbook;
   try {
     workbook = read(bytes, {
       type: "array",
       cellDates: false,
       dense: true,
+      sheets: 0,
     });
   } catch {
     throw new ApiError(
@@ -272,6 +279,16 @@ async function parseWorkbook(bytes: ArrayBuffer): Promise<ParsedEnrollmentWorkbo
 
   if (!worksheet) {
     throw new ApiError(422, "EMPTY_WORKBOOK", "Excel dosyasında çalışma sayfası bulunamadı.");
+  }
+
+  if (worksheet["!ref"]) {
+    const { s: start, e: end } = utils.decode_range(worksheet["!ref"]);
+    if (end.r - start.r + 1 > MAX_ENROLLMENT_ROWS + HEADER_SCAN_LIMIT) {
+      throw new ApiError(422, "TOO_MANY_ROWS", `Tek seferde en fazla ${MAX_ENROLLMENT_ROWS} öğrenci yüklenebilir.`);
+    }
+    if (end.c - start.c + 1 > MAX_WORKSHEET_COLUMNS) {
+      throw new ApiError(422, "TOO_MANY_COLUMNS", "Öğrenci listesi en fazla 128 sütun içerebilir.");
+    }
   }
 
   const sheetRows = utils.sheet_to_json<unknown[]>(worksheet, {

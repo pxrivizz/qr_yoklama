@@ -1,4 +1,5 @@
 import { requireTeacher } from "@/lib/auth/authorization";
+import { requireCoursePermission } from "@/lib/courses/permissions";
 import { parseEnrollmentWorkbookDetails } from "@/lib/enrollments/excel-parser";
 import { importEnrollments } from "@/lib/enrollments/service";
 import { readEnrollmentExcelFile } from "@/lib/enrollments/upload";
@@ -13,6 +14,7 @@ export async function POST(request: Request, context: Context) {
   try {
     const teacher = await requireTeacher();
     const { courseId } = await context.params;
+    await requireCoursePermission(teacher.id, courseId, "ENROLLMENT_MANAGE");
     const file = await readEnrollmentExcelFile(request);
     const workbook = await parseEnrollmentWorkbookDetails(await file.arrayBuffer());
     const summary = await importEnrollments(

@@ -6,6 +6,8 @@ import Credentials from "next-auth/providers/credentials";
 import type { UserRole } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 import { googleProfileName } from "@/lib/auth/google-profile";
+import { enforceRateLimit, resetRateLimit } from "@/lib/http/rate-limit";
+import { getRequestContext } from "@/lib/http/request-context";
 import { verifyPassword } from "@/lib/auth/password";
 import {
   canUseStudentMode,
@@ -47,7 +49,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         password: { label: "Şifre", type: "password" },
         portalRole: { label: "Rol", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Lütfen e-posta adresinizi ve şifrenizi giriniz.");
         }
@@ -55,6 +57,19 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         const email = String(credentials.email).trim().toLowerCase();
         const password = String(credentials.password);
         const portalRole = String(credentials.portalRole || "academic");
+
+        if (email.length > 254 || password.length > 1024) {
+          throw new Error("E-posta adresi veya şifre hatalı.");
+        }
+
+        const accountRateLimitKey = `credentials-account:${email}`;
+        if (portalRole === "admin" || portalRole === "academic") {
+          const { ipAddress } = getRequestContext(request);
+          if (ipAddress) {
+            enforceRateLimit(`credentials-ip:${ipAddress}`, { limit: 60, windowMs: 60_000 });
+          }
+          enforceRateLimit(accountRateLimitKey, { limit: 10, windowMs: 5 * 60_000 });
+        }
 
         // ── Admin Girişi ──
         if (portalRole === "admin") {
@@ -67,6 +82,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
             throw new Error("Yönetici e-posta adresi veya şifresi geçersiz.");
           }
 
+          resetRateLimit(accountRateLimitKey);
           return {
             id: user.id,
             email: user.email,
@@ -88,6 +104,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
             throw new Error("E-posta adresi veya şifre hatalı.");
           }
 
+          resetRateLimit(accountRateLimitKey);
           return {
             id: user.id,
             email: user.email,

@@ -25,9 +25,3 @@ export async function verifyPassword(password: string, storedHash: string) {
     return false;
   }
 }
-
-export function safeEqualText(left: string, right: string) {
-  const leftBuffer = Buffer.from(left);
-  const rightBuffer = Buffer.from(right);
-  return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
-}

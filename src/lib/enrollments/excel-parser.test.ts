@@ -6,10 +6,11 @@ import { parseEnrollmentWorkbook, parseEnrollmentWorkbookDetails } from "./excel
 function workbookBytes(
   rows: (string | number)[][],
   bookType: "xlsx" | "biff8" = "xlsx",
+  compression = false,
 ): ArrayBuffer {
   const workbook = utils.book_new();
   utils.book_append_sheet(workbook, utils.aoa_to_sheet(rows), "Öğrenciler");
-  return write(workbook, { type: "array", bookType }) as ArrayBuffer;
+  return write(workbook, { type: "array", bookType, compression }) as ArrayBuffer;
 }
 
 describe("Excel öğrenci listesi", () => {
@@ -93,10 +94,12 @@ describe("Excel öğrenci listesi", () => {
       ["106", "Zeynep Şen", "Muaf"],
       ["107", "Can Öz", ""],
       ["108", "Elif Ak", "-"],
+      ["109", "Ece Arslan", "Devamlı Alttan"],
+      ["110", "Emre Uçar", "Üstten"],
     ]);
 
     const rows = await parseEnrollmentWorkbook(bytes);
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(10);
 
     // İlk/ -> Zorunlu
     expect(rows[0]).toMatchObject({ schoolNumber: "101", isMandatory: true, rawMandatory: "İlk/" });
@@ -113,6 +116,10 @@ describe("Excel öğrenci listesi", () => {
     // Boş / tire -> İlk kayıt kabul edilir (Zorunlu)
     expect(rows[6]).toMatchObject({ schoolNumber: "107", isMandatory: true });
     expect(rows[7]).toMatchObject({ schoolNumber: "108", isMandatory: true });
+    // Devamlı alttan -> Devam muaf
+    expect(rows[8]).toMatchObject({ schoolNumber: "109", isMandatory: false, rawMandatory: "Devamlı Alttan" });
+    // Üstten -> İlk kez alınan ders gibi devam zorunlu
+    expect(rows[9]).toMatchObject({ schoolNumber: "110", isMandatory: true, rawMandatory: "Üstten" });
   });
 
   it("Alış / Ö.Notu veya Alış Türü gibi başlık varyasyonlarını tanır", async () => {
@@ -212,6 +219,26 @@ describe("Excel öğrenci listesi", () => {
         errors: [],
       },
     ]);
+  });
+
+  it("sıkıştırılmış XLSX çalışma kitabını okur", async () => {
+    const bytes = workbookBytes([
+      ["Ad", "Soyad", "Okul No", "Zorunlu"],
+      ["Ali", "Yılmaz", "1", "Evet"],
+    ], "xlsx", true);
+
+    await expect(parseEnrollmentWorkbook(bytes)).resolves.toMatchObject([
+      { fullName: "Ali Yılmaz", schoolNumber: "1" },
+    ]);
+  });
+
+  it("desteklenen sütun sınırını aşan sayfa aralığını reddeder", async () => {
+    const bytes = workbookBytes([
+      ["Ad", "Soyad", "Okul No", "Zorunlu"],
+      [...Array<string>(129).fill(""), "Sonda değer"],
+    ]);
+
+    await expect(parseEnrollmentWorkbook(bytes)).rejects.toMatchObject({ code: "TOO_MANY_COLUMNS" });
   });
 
   it("uzantısı değiştirilmiş metin dosyasını reddeder", async () => {
