@@ -24,10 +24,32 @@ type SessionState = {
   lessonPeriod: number | null;
   presentCount: number;
   enrollmentCount: number;
+  attendees: Array<{
+    id: string;
+    name: string;
+    schoolNumber: string;
+    recordedAt: string;
+    status: "PRESENT" | "LATE" | "FLAGGED";
+  }>;
   qrDataUrl: string;
   expiresAt: string;
   tokenLifetimeSeconds: number;
 };
+
+const attendanceTimeFormatter = new Intl.DateTimeFormat("tr-TR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Istanbul",
+});
+
+function studentInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toLocaleUpperCase("tr-TR"))
+    .join("");
+}
 
 type QrDisplayProps = {
   courseId: string;
@@ -220,7 +242,7 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
           </span>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="relative overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest p-6 text-center shadow-[0_4px_6px_rgba(0,0,0,0.04)] sm:p-8">
             <div className="absolute inset-x-0 top-0 h-1 bg-secondary" aria-hidden="true" />
             <h2 className="font-h2 text-h2 text-on-surface">Yoklama QR Kodu</h2>
@@ -270,16 +292,55 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
             <div className="flex items-center justify-between border-b border-outline-variant px-6 py-6">
               <div>
                 <h2 className="font-h3 text-h3 text-on-surface">Canlı durum</h2>
-                <p className="mt-1 font-label-sm text-label-sm text-on-surface-variant">Anlık katılım sayacı</p>
+                <p className="mt-1 font-label-sm text-label-sm text-on-surface-variant">Gelen öğrenciler</p>
               </div>
               <LiveIndicator />
             </div>
-            <div className="px-6 py-8 text-center">
-              <p className="font-h1 text-h1 tabular-nums text-primary">{state.presentCount}</p>
-              <p className="mt-2 font-body-md text-body-md text-on-surface-variant">{state.enrollmentCount} öğrenciden</p>
-              <div className="mt-6 h-2 overflow-hidden rounded-full bg-surface-container-high" role="progressbar" aria-label="Katılım oranı" aria-valuemin={0} aria-valuemax={state.enrollmentCount} aria-valuenow={state.presentCount}>
+            <div className="px-6 py-5">
+              <div className="flex items-end justify-between gap-4">
+                <div>
+                  <p className="font-h1 text-h1 tabular-nums text-primary">{state.presentCount}</p>
+                  <p className="mt-1 font-body-md text-body-md text-on-surface-variant">{state.enrollmentCount} öğrenciden</p>
+                </div>
+                <span className="pb-1 font-label-sm text-label-sm text-on-surface-variant">
+                  %{state.enrollmentCount ? Math.round((state.presentCount / state.enrollmentCount) * 100) : 0}
+                </span>
+              </div>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-container-high" role="progressbar" aria-label="Katılım oranı" aria-valuemin={0} aria-valuemax={state.enrollmentCount} aria-valuenow={state.presentCount}>
                 <div className="progress-gradient h-full rounded-full" style={{ width: `${state.enrollmentCount ? Math.min(100, (state.presentCount / state.enrollmentCount) * 100) : 0}%` }} />
               </div>
+            </div>
+            <div className="border-t border-outline-variant">
+              {state.attendees.length === 0 ? (
+                <div className="px-6 py-8 text-center">
+                  <span className="mx-auto grid size-10 place-items-center rounded-full bg-surface-container text-on-surface-variant" aria-hidden="true">
+                    <MaterialIcon name="person_add" />
+                  </span>
+                  <p className="mt-3 font-label-sm text-label-sm font-semibold text-on-surface">Henüz katılım yok</p>
+                  <p className="mt-1 text-xs leading-5 text-on-surface-variant">QR kodunu okutan öğrenciler burada görünecek.</p>
+                </div>
+              ) : (
+                <ul className="max-h-[420px] divide-y divide-outline-variant overflow-y-auto" aria-label="Katılan öğrenciler">
+                  {state.attendees.map((attendee, index) => (
+                    <li key={attendee.id} className="flex items-center gap-3 px-5 py-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary-container text-xs font-semibold text-on-secondary-container" aria-hidden="true">
+                        {studentInitials(attendee.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-semibold text-on-surface">{attendee.name}</p>
+                          {index === 0 && <span className="shrink-0 rounded-full bg-secondary-container px-2 py-0.5 text-[10px] font-semibold text-on-secondary-container">Son gelen</span>}
+                          {attendee.status === "LATE" && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">Geç</span>}
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-on-surface-variant">{attendee.schoolNumber}</p>
+                      </div>
+                      <time className="shrink-0 text-xs tabular-nums text-on-surface-variant" dateTime={attendee.recordedAt}>
+                        {attendanceTimeFormatter.format(new Date(attendee.recordedAt))}
+                      </time>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div className="border-t border-outline-variant bg-surface-container-low px-6 py-4 text-center font-label-sm text-label-sm text-on-surface-variant">Yeni katılımlar 5 saniyede bir güncellenir</div>
           </aside>

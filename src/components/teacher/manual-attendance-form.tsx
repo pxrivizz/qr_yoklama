@@ -34,8 +34,7 @@ type Enrollment = {
 const options: Array<{ value: AttendanceStatus; label: string; activeClass: string }> = [
   { value: "PRESENT", label: "Var", activeClass: "border-secondary bg-secondary text-on-secondary" },
   { value: "ABSENT", label: "Yok", activeClass: "border-error bg-error text-on-error" },
-  { value: "LATE", label: "Geç", activeClass: "border-warning bg-warning text-on-warning" },
-  { value: "EXCUSED", label: "Mazeretli", activeClass: "border-tertiary bg-tertiary text-on-tertiary" },
+  { value: "LATE", label: "Geç", activeClass: "border-amber-600 bg-amber-100 text-amber-950 ring-1 ring-inset ring-amber-600" },
 ];
 
 export function ManualAttendanceForm({
@@ -275,9 +274,7 @@ export function ManualAttendanceForm({
           <span aria-hidden="true"> · </span>
           <strong className="text-error">{counts.ABSENT} yok</strong>
           <span aria-hidden="true"> · </span>
-          <strong>{counts.LATE} geç</strong>
-          <span aria-hidden="true"> · </span>
-          <strong>{counts.EXCUSED} mazeretli</strong>
+          <strong className="text-amber-900">{counts.LATE} geç</strong>
         </p>
         <div className="flex items-center gap-2 font-label-sm text-label-sm">
           <span className="text-on-surface-variant">Tümünü:</span>

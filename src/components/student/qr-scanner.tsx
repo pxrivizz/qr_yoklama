@@ -6,9 +6,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { MaterialIcon } from "@/components/ui/icons";
+import { StatusMessage } from "@/components/ui/status-message";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/cn";
-import { geolocationErrorMessage } from "@/lib/browser/geolocation-error";
+import {
+  geolocationErrorMessage,
+  isBrowserPermissionDenied,
+  isGeolocationPermissionDenied,
+} from "@/lib/browser/geolocation-error";
+import { LocationPermissionHelp } from "@/components/student/location-permission-help";
 import {
   decodeAttendanceQrFromVideo,
   getCameraTorchCapability,
@@ -56,11 +62,6 @@ async function currentPosition(): Promise<GeolocationPosition> {
   }
 }
 
-type PositionSnapshot = {
-  position: GeolocationPosition;
-  capturedAt: number;
-};
-
 export function QrScanner({
   initialToken,
   targetCourseId,
@@ -73,16 +74,16 @@ export function QrScanner({
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | undefined>(undefined);
   const handledTokenRef = useRef<string | null>(null);
-  const positionRef = useRef<PositionSnapshot | null>(null);
   const [state, setState] = useState<ScanState>("ready");
   const [courseName, setCourseName] = useState<string | undefined>(undefined);
   const [title, setTitle] = useState(initialToken ? "Yoklamayı doğrula" : "QR kodunu okutun");
   const [message, setMessage] = useState(
     initialToken
-      ? "Devam ettiğinizde telefonunuz konum erişimi isteyecek. Yoklamayı tamamlamak için izin verin."
-      : "Kamera açılmadan önce telefonunuz konum erişimi isteyecek. Ardından öğretmen ekranındaki QR koduna doğrultun.",
+      ? "Dersin yoklama koşullarını kontrol etmek için devam edin."
+      : "Kamerayı öğretmen ekranındaki QR koduna doğrultun.",
   );
   const [networkWarning, setNetworkWarning] = useState<string>();
+  const [permissionDenied, setPermissionDenied] = useState<"location" | "camera">();
 
   const [zoomCap, setZoomCap] = useState<ZoomCapability>({ supported: false, min: 1, max: 1, step: 0.1, current: 1 });
   const [currentZoom, setCurrentZoom] = useState(1);
@@ -112,26 +113,23 @@ export function QrScanner({
   }, []);
 
   const submitToken = useCallback(
-    async (
-      token: string,
-      suppliedPosition?: GeolocationPosition,
-      scannedCourseId?: string,
-    ) => {
+    async (token: string, scannedCourseId?: string) => {
       if (!token || handledTokenRef.current === token) return;
       handledTokenRef.current = token;
       stopCamera();
       setState("checking");
       setTitle("QR doğrulanıyor");
-      setMessage("Konum ve okul ağı kontrolleri yapılıyor.");
+      setMessage("Dersin yoklama koşulları kontrol ediliyor.");
 
       try {
+        setPermissionDenied(undefined);
         const expectedCourseId = targetCourseId ?? scannedCourseId;
         const inspectUrl = new URL("/api/attendance/scan", window.location.origin);
         inspectUrl.searchParams.set("token", token);
         if (expectedCourseId) inspectUrl.searchParams.set("expectedCourseId", expectedCourseId);
         const inspectResponse = await fetch(`${inspectUrl.pathname}${inspectUrl.search}`);
         const inspectBody = (await inspectResponse.json()) as {
-          data?: { courseId: string; courseName: string; courseCode: string };
+          data?: { courseId: string; courseName: string; courseCode: string; requiresLocation: boolean };
           error?: { message?: string };
         };
         if (!inspectResponse.ok) throw new Error(inspectBody.error?.message ?? "QR kodu doğrulanamadı.");
@@ -139,15 +137,16 @@ export function QrScanner({
         const resolvedCourseId = expectedCourseId ?? inspectBody.data?.courseId;
         if (!resolvedCourseId) throw new Error("QR kodunda ders bilgisi bulunamadı.");
 
-        let position = suppliedPosition;
-        try {
-          const cachedPosition = positionRef.current;
-          if (!position && cachedPosition && Date.now() - cachedPosition.capturedAt < 60_000) {
-            position = cachedPosition.position;
+        let position: GeolocationPosition | undefined;
+        if (inspectBody.data?.requiresLocation !== false) {
+          setTitle("Konum izni gerekli");
+          setMessage("Telefonunuz konum erişimi sorarsa İzin Ver seçeneğine dokunun.");
+          try {
+            position = await currentPosition();
+          } catch (error) {
+            setPermissionDenied(isGeolocationPermissionDenied(error) ? "location" : undefined);
+            throw new Error(geolocationErrorMessage(error));
           }
-          if (!position) position = await currentPosition();
-        } catch (error) {
-          throw new Error(geolocationErrorMessage(error));
         }
 
         const response = await fetch("/api/attendance/scan", {
@@ -156,9 +155,9 @@ export function QrScanner({
           body: JSON.stringify({
             token,
             targetCourseId: resolvedCourseId,
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracyMeters: position.coords.accuracy,
+            latitude: position?.coords.latitude,
+            longitude: position?.coords.longitude,
+            accuracyMeters: position?.coords.accuracy,
           }),
         });
         const body = (await response.json()) as {
@@ -192,6 +191,7 @@ export function QrScanner({
 
   const startCamera = useCallback(async () => {
     handledTokenRef.current = null;
+    setPermissionDenied(undefined);
 
     if (!window.isSecureContext) {
       setState("error");
@@ -204,27 +204,6 @@ export function QrScanner({
       setState("error");
       setTitle("Kamera desteklenmiyor");
       setMessage("Bu tarayıcı canlı kamera erişimini desteklemiyor. Güncel Chrome veya Safari ile tekrar deneyin.");
-      return;
-    }
-
-    if (!navigator.geolocation) {
-      setState("error");
-      setTitle("Konum desteklenmiyor");
-      setMessage("Bu tarayıcı konum erişimini desteklemiyor. Güncel Chrome veya Safari ile HTTPS adresinden tekrar deneyin.");
-      return;
-    }
-
-    setState("checking");
-    setTitle("Konum izni gerekli");
-    setMessage("Telefonunuz konum erişimi sorarsa İzin Ver seçeneğine dokunun.");
-
-    try {
-      const position = await currentPosition();
-      positionRef.current = { position, capturedAt: Date.now() };
-    } catch (error) {
-      setState("error");
-      setTitle("Konum alınamadı");
-      setMessage(geolocationErrorMessage(error));
       return;
     }
 
@@ -258,7 +237,7 @@ export function QrScanner({
         if (canvas && v && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
           const payload = await decodeAttendanceQrFromVideo(v, canvas);
           if (payload) {
-            await submitToken(payload.token, undefined, payload.courseId);
+            await submitToken(payload.token, payload.courseId);
             return;
           }
         }
@@ -269,42 +248,21 @@ export function QrScanner({
       stopCamera();
       setState("error");
       setTitle("Kamera açılamadı");
-      setMessage(caught instanceof Error ? caught.message : "Tarayıcı ayarlarından kamera iznini açıp tekrar deneyin.");
+      const cameraPermissionDenied = isBrowserPermissionDenied(caught);
+      setPermissionDenied(cameraPermissionDenied ? "camera" : undefined);
+      setMessage(
+        cameraPermissionDenied
+          ? "Kamera izni verilmedi. Tarayıcıdaki site ayarlarından kamera iznini açıp tekrar deneyin."
+          : caught instanceof Error ? caught.message : "Tarayıcı ayarlarından kamera iznini açıp tekrar deneyin.",
+      );
     }
   }, [stopCamera, submitToken]);
 
   const verifyInitialToken = useCallback(async () => {
     if (!initialToken) return;
     handledTokenRef.current = null;
-
-    if (!window.isSecureContext) {
-      setState("error");
-      setTitle("Güvenli bağlantı gerekli");
-      setMessage("Konum izni yalnızca HTTPS adresinde çalışır. Bu sayfayı uygulamanın https:// adresinden açın.");
-      return;
-    }
-
-    if (!navigator.geolocation) {
-      setState("error");
-      setTitle("Konum desteklenmiyor");
-      setMessage("Bu tarayıcı konum erişimini desteklemiyor. Güncel Chrome veya Safari ile tekrar deneyin.");
-      return;
-    }
-
-    setState("checking");
-    setTitle("Konum izni gerekli");
-    setMessage("Telefonunuz konum erişimi sorarsa İzin Ver seçeneğine dokunun.");
-
-    try {
-      const position = await currentPosition();
-      positionRef.current = { position, capturedAt: Date.now() };
-      await submitToken(initialToken, position, targetCourseId);
-    } catch (error) {
-      setState("error");
-      setTitle("Konum alınamadı");
-      setMessage(geolocationErrorMessage(error));
-    }
-  }, [initialToken, submitToken, targetCourseId]);
+    await submitToken(initialToken);
+  }, [initialToken, submitToken]);
 
   useEffect(() => {
     return () => {
@@ -422,10 +380,15 @@ export function QrScanner({
               {state === "error"
                 ? "Tekrar Dene"
                 : initialToken
-                  ? "Konum İzni Ver ve Doğrula"
-                  : "Konum İzni Ver ve Kamerayı Aç"}
+                  ? "Yoklamayı Doğrula"
+                  : "Kamerayı Aç"}
             </Button>
             {state === "error" && (
+              permissionDenied ? (
+                <div className="mt-4 w-full max-w-sm">
+                  <LocationPermissionHelp kind={permissionDenied} onRetry={() => void (initialToken ? verifyInitialToken() : startCamera())} showRetry={false} />
+                </div>
+              ) : (
               <div className="mt-4 w-full max-w-sm rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-3.5 text-left text-xs text-on-surface-variant">
                 <p className="font-semibold text-on-surface flex items-center gap-1.5">
                   <MaterialIcon name="info" className="text-sm text-primary" />
@@ -437,6 +400,7 @@ export function QrScanner({
                   <li>Sayfayı yenileyip tekrar deneyin.</li>
                 </ul>
               </div>
+              )
             )}
           </div>
         )}
@@ -456,20 +420,10 @@ export function QrScanner({
         className="max-w-md"
       >
         <div className="grid gap-5">
-          <div className="flex items-start gap-3 rounded-xl border border-error/25 bg-error-container p-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-error text-on-error">
-              <MaterialIcon name="wifi_off" />
-            </span>
-            <div>
-              <p className="font-label-lg text-label-lg text-on-surface">
-                Eduroam’a bağlı değilsiniz
-              </p>
-              <p className="mt-1 font-body-md text-body-md leading-6 text-on-surface-variant">
-                {networkWarning} Telefonunuzun Wi-Fi ayarlarından <strong>eduroam</strong> ağına
-                bağlandıktan sonra tekrar deneyin.
-              </p>
-            </div>
-          </div>
+          <StatusMessage variant="warning" icon="wifi_off" title="Eduroam’a bağlı değilsiniz">
+            {networkWarning} Telefonunuzun Wi-Fi ayarlarından <strong>eduroam</strong> ağına
+            bağlandıktan sonra tekrar deneyin.
+          </StatusMessage>
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={() => setNetworkWarning(undefined)}>

@@ -653,24 +653,6 @@ dialog.modal-is-closing>div {
   animation: gradient-shift 12s ease-in-out infinite;
 }
 
-/* ─── Status message accent bar ─── */
-.status-accent-bar {
-  position: relative;
-  padding-left: 1rem;
-}
-
-.status-accent-bar::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.5rem;
-  bottom: 0.5rem;
-  width: 3px;
-  border-radius: 9999px;
-  background: currentColor;
-  opacity: 0.5;
-}
-
 /* ─── Accessibility ─── */
 
 @keyframes fade-in-reduced {

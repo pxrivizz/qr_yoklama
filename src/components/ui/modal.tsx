@@ -12,9 +12,20 @@ type ModalProps = {
   description?: string;
   children: React.ReactNode;
   className?: string;
+  closeOnBackdrop?: boolean;
+  closeOnEscape?: boolean;
 };
 
-export function Modal({ open, onClose, title, description, children, className }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  className,
+  closeOnBackdrop = true,
+  closeOnEscape = true,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [closing, setClosing] = useState(false);
@@ -57,10 +68,10 @@ export function Modal({ open, onClose, title, description, children, className }
       )}
       onCancel={(event) => {
         event.preventDefault();
-        closeWithAnimation();
+        if (closeOnEscape) closeWithAnimation();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) closeWithAnimation();
+        if (closeOnBackdrop && event.target === event.currentTarget) closeWithAnimation();
       }}
     >
       <div

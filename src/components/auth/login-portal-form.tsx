@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { MaterialIcon } from "@/components/ui/icons";
+import { StatusMessage } from "@/components/ui/status-message";
 import { cn } from "@/lib/cn";
 import { loginWithCredentialsAction, loginWithGoogleAction } from "@/app/giris/actions";
 import { SignInSubmit } from "@/components/auth/sign-in-submit";
@@ -88,14 +89,11 @@ export function LoginPortalForm() {
       </fieldset>
 
       {/* ── Error Banner ── */}
-      <div role="alert" aria-atomic="true">
-        {errorMessage && (
-          <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            <MaterialIcon name="error" className="mt-0.5 shrink-0 text-base text-red-500" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-      </div>
+      {errorMessage && (
+        <StatusMessage variant="error" size="compact">
+          {errorMessage}
+        </StatusMessage>
+      )}
 
       {/* ── 1. ÖĞRENCİ GİRİŞİ (Sadece Google, Kurumsal Zorunluluk Yok) ── */}
       {selectedRole === "student" && (

@@ -6,6 +6,7 @@ import { StudentNumberForm } from "@/components/student/student-number-form";
 import { StudentPhotoUpload } from "@/components/student/student-photo-upload";
 import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
+import { StatusMessage } from "@/components/ui/status-message";
 
 type StudentProfileSectionProps = {
   student: {
@@ -98,15 +99,9 @@ export function StudentProfileSection({ student }: StudentProfileSectionProps) {
             </div>
           ) : (
             <div className="grid gap-4">
-              <div className="flex items-start gap-3 rounded-lg bg-error-container/35 p-4 text-on-error-container">
-                <MaterialIcon name="error" className="mt-0.5 text-xl text-error" />
-                <div>
-                  <p className="font-medium">Öğrenci numarası doğrulanmadı</p>
-                  <p className="mt-1 text-sm leading-5">
-                    Derslerinizle eşleşmek ve yoklamaya katılmak için okul numaranızı doğrulayın.
-                  </p>
-                </div>
-              </div>
+              <StatusMessage variant="warning" title="Öğrenci numarası doğrulanmadı">
+                Derslerinizle eşleşmek ve yoklamaya katılmak için okul numaranızı doğrulayın.
+              </StatusMessage>
 
               <StudentNumberForm defaultValue={student.schoolNumber} />
             </div>

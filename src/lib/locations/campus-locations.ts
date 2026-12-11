@@ -73,7 +73,6 @@ export const CAMPUS_LOCATION_PRESETS = [
 ] as const satisfies readonly CampusLocationPreset[];
 
 export const DEFAULT_CAMPUS_LOCATION = CAMPUS_LOCATION_PRESETS[0];
-export const DEFAULT_CAMPUS_NETWORK_CIDR = "194.27.153.159/8";
 
 function roundCoordinate(value: number) {
   return Number(value.toFixed(4));

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   CAMPUS_LOCATION_PRESETS,
   DEFAULT_CAMPUS_LOCATION,
-  DEFAULT_CAMPUS_NETWORK_CIDR,
   findCampusLocationPreset,
   googleMapsLocationUrl,
 } from "./campus-locations";
@@ -46,9 +45,5 @@ describe("campus location presets", () => {
     expect(googleMapsLocationUrl(37.1614908, 28.3759782)).toBe(
       "https://www.google.com/maps/search/?api=1&query=37.1614908%2C28.3759782",
     );
-  });
-
-  it("uses the verified campus network as the shared default", () => {
-    expect(DEFAULT_CAMPUS_NETWORK_CIDR).toBe("194.27.153.159/8");
   });
 });

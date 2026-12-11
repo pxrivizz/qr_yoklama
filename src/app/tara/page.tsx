@@ -18,14 +18,10 @@ export default async function ScanPage({
 
   const student = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { image: true, schoolNumber: true },
+    select: { schoolNumber: true },
   });
 
-  if (!student?.image) {
-    redirect("/ogrenci?uyari=fotograf_gerekli");
-  }
-
-  if (!student.schoolNumber) {
+  if (!student?.schoolNumber) {
     redirect("/ogrenci?uyari=numara_gerekli");
   }
 

@@ -9,7 +9,6 @@ import { geolocationErrorMessage } from "@/lib/browser/geolocation-error";
 import { cn } from "@/lib/cn";
 import {
   CAMPUS_LOCATION_PRESETS,
-  DEFAULT_CAMPUS_NETWORK_CIDR,
   findCampusLocationPreset,
   googleMapsLocationUrl,
 } from "@/lib/locations/campus-locations";
@@ -108,22 +107,25 @@ export function CourseLocationNetwork({
     return {
       detail: googleMapsLocationUrl(lat, lng),
       tiles,
-      radiusPixels: safeRadius / (
+      radiusPixels: Number((safeRadius / (
         Math.cos((clampedLat * Math.PI) / 180) * earthCircumference / (tileSize * tileCount)
-      ),
+      )).toFixed(3)),
     };
   }, [latitude, longitude, radiusMeters]);
 
   function selectCampusLocation(locationId: string) {
+    if (locationId === "current") {
+      void updateLocationAndIp();
+      return;
+    }
     const location = CAMPUS_LOCATION_PRESETS.find((item) => item.id === locationId);
     if (!location) return;
 
     onLocationChange(location.latitude, location.longitude);
-    onIpAddressChange(DEFAULT_CAMPUS_NETWORK_CIDR);
     setAccuracyMeters(undefined);
     setStatus({
       variant: "success",
-      text: `${location.label} ders konumu olarak seçildi ve okul ağı ${DEFAULT_CAMPUS_NETWORK_CIDR} olarak ayarlandı.`,
+      text: `${location.label} ders konumu olarak seçildi.`,
     });
   }
 
@@ -175,14 +177,14 @@ export function CourseLocationNetwork({
       "grid gap-4 rounded-xl bg-surface-container-low p-4 sm:p-5",
       compact ? "rounded-none bg-transparent p-0 sm:p-0" : "lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.9fr)]",
     )}>
-      <div className="flex min-w-0 flex-col justify-between gap-4">
+      <div className={compact ? "contents" : "flex min-w-0 flex-col justify-between gap-4"}>
         <div>
           <div className="flex items-start gap-3">
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            {!compact && <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <MaterialIcon name="my_location" />
-            </span>
+            </span>}
             <div>
-              <h3 className="font-label-lg text-label-lg text-on-surface">Dersin yapılacağı yer</h3>
+              <h3 className={compact ? "font-h3 text-h3 text-on-surface" : "font-label-lg text-label-lg text-on-surface"}>{compact ? "Konum ve erişim" : "Dersin yapılacağı yer"}</h3>
               <p className="mt-1 max-w-prose font-body-sm text-body-sm leading-5 text-on-surface-variant">
                 Kampüsten bir yer seçin veya şu an bulunduğunuz konumu kullanın.
               </p>
@@ -193,11 +195,11 @@ export function CourseLocationNetwork({
             Kampüs konumu
             <select
               id="campus-location-preset"
-              value={selectedLocation?.id ?? ""}
+              value={selectedLocation?.id ?? "current"}
               onChange={(event) => selectCampusLocation(event.target.value)}
               className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/25"
             >
-              <option value="">Başka bir konum</option>
+              <option value="current">Şu anki konum</option>
               <optgroup label="Kötekli Merkez Yerleşkesi">
                 {CAMPUS_LOCATION_PRESETS.map((location) => (
                   <option key={location.id} value={location.id}>
@@ -211,7 +213,7 @@ export function CourseLocationNetwork({
             </span>
           </label>
 
-          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          {!compact && <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-on-surface-variant">Enlem</dt>
               <dd className="mt-0.5 truncate font-medium tabular-nums text-on-surface">{latitude.toFixed(4)}</dd>
@@ -220,7 +222,7 @@ export function CourseLocationNetwork({
               <dt className="text-on-surface-variant">Boylam</dt>
               <dd className="mt-0.5 truncate font-medium tabular-nums text-on-surface">{longitude.toFixed(4)}</dd>
             </div>
-          </dl>
+          </dl>}
           {accuracyMeters !== undefined && (
             <p className="mt-2 font-label-sm text-label-sm text-on-surface-variant">
               Yaklaşık konum hassasiyeti: ±{accuracyMeters} metre
@@ -228,7 +230,7 @@ export function CourseLocationNetwork({
           )}
         </div>
 
-        <div>
+        <div className={compact ? "order-3" : undefined}>
           <Button
             type="button"
             variant="secondary"
@@ -245,11 +247,11 @@ export function CourseLocationNetwork({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg bg-surface-container-lowest">
+      <div className={cn("overflow-hidden rounded-lg bg-surface-container-lowest", compact && "order-2")}>
         <div
           className={cn(
-            "relative h-56 overflow-hidden bg-surface-container",
-            compact ? "sm:h-64" : "lg:h-[calc(100%-2.75rem)] lg:min-h-64",
+            "relative overflow-hidden bg-surface-container",
+            compact ? "h-40 sm:h-44" : "h-56 lg:h-[calc(100%-2.75rem)] lg:min-h-64",
           )}
           role="img"
           aria-label={`Ders konumu ve ${Math.round(radiusMeters)} metre yoklama alanı`}
@@ -294,7 +296,7 @@ export function CourseLocationNetwork({
         <div className="flex items-center justify-between gap-3 px-3 py-2.5">
           <span className="inline-flex items-center gap-1.5 font-label-sm text-label-sm text-on-surface">
             <MaterialIcon name="location_on" className="text-base text-primary" />
-            <span className="line-clamp-1">{selectedLocation?.label ?? "Seçilen konum"}</span>
+            <span className="line-clamp-1">{selectedLocation?.label ?? "Şu anki konum"}</span>
           </span>
           <a
             href={mapUrls.detail}
@@ -308,7 +310,7 @@ export function CourseLocationNetwork({
       </div>
 
       {status && (
-        <StatusMessage variant={status.variant} className={compact ? undefined : "lg:col-span-2"}>
+        <StatusMessage variant={status.variant} className={compact ? "order-4" : "lg:col-span-2"}>
           {status.text}
         </StatusMessage>
       )}

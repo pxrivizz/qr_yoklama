@@ -5,7 +5,12 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
-import { geolocationErrorMessage } from "@/lib/browser/geolocation-error";
+import {
+  geolocationErrorMessage,
+  isBrowserPermissionDenied,
+  isGeolocationPermissionDenied,
+} from "@/lib/browser/geolocation-error";
+import { LocationPermissionHelp } from "@/components/student/location-permission-help";
 import {
   decodeQrFromVideo,
   getCameraTorchCapability,
@@ -82,6 +87,7 @@ export function StudentQrModal({
   const [currentZoom, setCurrentZoom] = useState(1);
   const [hasTorch, setHasTorch] = useState(false);
   const [torchActive, setTorchActive] = useState(false);
+  const [permissionDenied, setPermissionDenied] = useState<"location" | "camera">();
 
   const handleZoomChange = useCallback(async (level: number) => {
     if (!streamRef.current) return;
@@ -120,6 +126,7 @@ export function StudentQrModal({
       setStatusMessage("Konum, ders eşleşmesi ve ağ güvenliği kontrol ediliyor...");
 
       try {
+        setPermissionDenied(undefined);
         // Inspect token with targetCourseId check
         const inspectUrl = targetCourseId
           ? `/api/attendance/scan?token=${encodeURIComponent(token)}&expectedCourseId=${encodeURIComponent(targetCourseId)}`
@@ -132,11 +139,14 @@ export function StudentQrModal({
         }
 
         // Get location
-        let pos: GeolocationPosition;
-        try {
-          pos = await currentPosition();
-        } catch (geoErr) {
-          throw new Error(geolocationErrorMessage(geoErr));
+        let pos: GeolocationPosition | undefined;
+        if (inspectJson.data?.requiresLocation !== false) {
+          try {
+            pos = await currentPosition();
+          } catch (geoErr) {
+            setPermissionDenied(isGeolocationPermissionDenied(geoErr) ? "location" : undefined);
+            throw new Error(geolocationErrorMessage(geoErr));
+          }
         }
 
         // Submit attendance scan
@@ -146,9 +156,9 @@ export function StudentQrModal({
           body: JSON.stringify({
             token,
             targetCourseId,
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracyMeters: pos.coords.accuracy,
+            latitude: pos?.coords.latitude,
+            longitude: pos?.coords.longitude,
+            accuracyMeters: pos?.coords.accuracy,
             scanSource: "Öğrenci Kamerası",
           }),
         });
@@ -176,6 +186,7 @@ export function StudentQrModal({
   const startCamera = useCallback(async () => {
     isCancelledRef.current = false;
     handledTokenRef.current = null;
+    setPermissionDenied(undefined);
     setState("scanning");
     setStatusTitle("QR Kodunu Okutun");
     setStatusMessage(
@@ -234,10 +245,16 @@ export function StudentQrModal({
       };
 
       void scanFrame();
-    } catch {
+    } catch (caught) {
       setState("error");
       setStatusTitle("Kamera Açılamadı");
-      setStatusMessage("Kamera izni verilmedi veya cihazınızda kamera bulunamadı.");
+      const cameraPermissionDenied = isBrowserPermissionDenied(caught);
+      setPermissionDenied(cameraPermissionDenied ? "camera" : undefined);
+      setStatusMessage(
+        cameraPermissionDenied
+          ? "Kamera izni verilmedi. Tarayıcıdaki site ayarlarından kamera iznini açıp tekrar deneyin."
+          : "Kamera izni verilmedi veya cihazınızda kamera bulunamadı.",
+      );
     }
   }, [submitToken, targetCourseName]);
 
@@ -388,6 +405,9 @@ export function StudentQrModal({
                 {statusMessage}
               </p>
             </div>
+            {permissionDenied ? (
+              <LocationPermissionHelp kind={permissionDenied} onRetry={handleRetry} showRetry={false} />
+            ) : (
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-outline-variant bg-surface-container px-3 py-2">
               <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold italic text-on-primary">
                 i
@@ -396,6 +416,7 @@ export function StudentQrModal({
                 <strong>Eğer konum hatası alırsanız (cihaz ile ilgili), tarayıcıyı değiştirin.</strong>
               </p>
             </div>
+            )}
             <div className="flex items-center gap-3 pt-2">
               <Button
                 type="button"

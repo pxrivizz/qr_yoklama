@@ -1,8 +1,20 @@
+function geolocationErrorCode(error: unknown): number | undefined {
+  return typeof error === "object" && error !== null && "code" in error
+    ? Number(error.code)
+    : undefined;
+}
+
+export function isGeolocationPermissionDenied(error: unknown): boolean {
+  return geolocationErrorCode(error) === 1;
+}
+
+export function isBrowserPermissionDenied(error: unknown): boolean {
+  if (!(error instanceof DOMException)) return false;
+  return error.name === "NotAllowedError" || error.name === "PermissionDeniedError";
+}
+
 export function geolocationErrorMessage(error: unknown): string {
-  const code =
-    typeof error === "object" && error !== null && "code" in error
-      ? Number(error.code)
-      : undefined;
+  const code = geolocationErrorCode(error);
 
   const rawMessage =
     typeof error === "object" &&

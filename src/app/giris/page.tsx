@@ -72,7 +72,7 @@ export default async function SignInPage({
 
           {errorMessage && (
             <div className="mb-5">
-              <StatusMessage variant="error">
+              <StatusMessage variant="error" size="compact">
                 {errorMessage}
               </StatusMessage>
             </div>
@@ -80,7 +80,7 @@ export default async function SignInPage({
 
           {sessionMessage && !session?.user && (
             <div className="mb-5">
-              <StatusMessage>{sessionMessage}</StatusMessage>
+              <StatusMessage size="compact">{sessionMessage}</StatusMessage>
             </div>
           )}
 
