@@ -51,6 +51,49 @@ function studentInitials(name: string) {
     .join("");
 }
 
+function AttendeeList({
+  attendees,
+  className,
+}: {
+  attendees: SessionState["attendees"];
+  className?: string;
+}) {
+  if (attendees.length === 0) {
+    return (
+      <div className="px-6 py-8 text-center">
+        <span className="mx-auto grid size-10 place-items-center rounded-full bg-surface-container text-on-surface-variant" aria-hidden="true">
+          <MaterialIcon name="person_add" />
+        </span>
+        <p className="mt-3 font-label-sm text-label-sm font-semibold text-on-surface">Henüz katılım yok</p>
+        <p className="mt-1 text-xs leading-5 text-on-surface-variant">QR kodunu okutan öğrenciler burada görünecek.</p>
+      </div>
+    );
+  }
+
+  return (
+    <ul className={className} aria-label="Katılan öğrenciler">
+      {attendees.map((attendee, index) => (
+        <li key={attendee.id} className="flex items-center gap-3 px-5 py-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary-container text-xs font-semibold text-on-secondary-container" aria-hidden="true">
+            {studentInitials(attendee.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <p className="truncate text-sm font-semibold text-on-surface">{attendee.name}</p>
+              {index === 0 && <span className="shrink-0 rounded-full bg-secondary-container px-2 py-0.5 text-[10px] font-semibold text-on-secondary-container">Son gelen</span>}
+              {attendee.status === "LATE" && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">Geç</span>}
+            </div>
+            <p className="mt-0.5 truncate text-xs text-on-surface-variant">{attendee.schoolNumber}</p>
+          </div>
+          <time className="shrink-0 text-xs tabular-nums text-on-surface-variant" dateTime={attendee.recordedAt}>
+            {attendanceTimeFormatter.format(new Date(attendee.recordedAt))}
+          </time>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type QrDisplayProps = {
   courseId: string;
 };
@@ -62,6 +105,7 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
   const [loading, setLoading] = useState(true);
   const [closing, setClosing] = useState(false);
   const [isProjectionMode, setIsProjectionMode] = useState(false);
+  const [showProjectionAttendees, setShowProjectionAttendees] = useState(true);
   const state = activeSessionForCourse(courseId, sessionState);
 
   useEffect(() => {
@@ -311,36 +355,10 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
               </div>
             </div>
             <div className="border-t border-outline-variant">
-              {state.attendees.length === 0 ? (
-                <div className="px-6 py-8 text-center">
-                  <span className="mx-auto grid size-10 place-items-center rounded-full bg-surface-container text-on-surface-variant" aria-hidden="true">
-                    <MaterialIcon name="person_add" />
-                  </span>
-                  <p className="mt-3 font-label-sm text-label-sm font-semibold text-on-surface">Henüz katılım yok</p>
-                  <p className="mt-1 text-xs leading-5 text-on-surface-variant">QR kodunu okutan öğrenciler burada görünecek.</p>
-                </div>
-              ) : (
-                <ul className="max-h-[420px] divide-y divide-outline-variant overflow-y-auto" aria-label="Katılan öğrenciler">
-                  {state.attendees.map((attendee, index) => (
-                    <li key={attendee.id} className="flex items-center gap-3 px-5 py-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary-container text-xs font-semibold text-on-secondary-container" aria-hidden="true">
-                        {studentInitials(attendee.name)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-on-surface">{attendee.name}</p>
-                          {index === 0 && <span className="shrink-0 rounded-full bg-secondary-container px-2 py-0.5 text-[10px] font-semibold text-on-secondary-container">Son gelen</span>}
-                          {attendee.status === "LATE" && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">Geç</span>}
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-on-surface-variant">{attendee.schoolNumber}</p>
-                      </div>
-                      <time className="shrink-0 text-xs tabular-nums text-on-surface-variant" dateTime={attendee.recordedAt}>
-                        {attendanceTimeFormatter.format(new Date(attendee.recordedAt))}
-                      </time>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <AttendeeList
+                attendees={state.attendees}
+                className="max-h-[420px] divide-y divide-outline-variant overflow-y-auto"
+              />
             </div>
             <div className="border-t border-outline-variant bg-surface-container-low px-6 py-4 text-center font-label-sm text-label-sm text-on-surface-variant">Yeni katılımlar 5 saniyede bir güncellenir</div>
           </aside>
@@ -362,11 +380,20 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
               </span>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-700 border border-emerald-200">
                 <MaterialIcon name="people" className="text-base" />
                 <span>{state.presentCount} / {state.enrollmentCount} Katıldı</span>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowProjectionAttendees((prev) => !prev)}
+                aria-pressed={showProjectionAttendees}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 transition shadow-sm"
+              >
+                <MaterialIcon name={showProjectionAttendees ? "visibility_off" : "format_list_bulleted"} className="text-base" />
+                <span>{showProjectionAttendees ? "Listeyi Gizle" : "Gelenleri Göster"}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setIsProjectionMode(false)}
@@ -379,20 +406,44 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
             </div>
           </div>
 
-          {/* Huge QR Center Stage */}
-          <div className="flex flex-1 items-center justify-center p-4 sm:p-8 bg-neutral-100/60">
-            <div className="relative rounded-3xl border-4 border-neutral-900 bg-white p-6 shadow-2xl sm:p-10 flex flex-col items-center max-w-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={state.qrDataUrl}
-                alt="Yoklama Dev QR Kodu"
-                className="size-[min(72vh,72vw)] max-w-[850px] max-h-[850px] object-contain"
-                style={{ imageRendering: "pixelated" }}
-              />
-              <div className="mt-4 flex w-full items-center justify-end px-2 text-xs font-semibold text-neutral-600">
-                <span className="tabular-nums font-mono text-neutral-700">Yenilenme: {remainingSeconds}s</span>
+          {/* Huge QR Center Stage + Live Attendees */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row bg-neutral-100/60">
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4 sm:p-8">
+              <div className="relative flex max-h-full max-w-full flex-col items-center rounded-3xl border-4 border-neutral-900 bg-white p-4 shadow-2xl sm:p-8 lg:p-10">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={state.qrDataUrl}
+                  alt="Yoklama Dev QR Kodu"
+                  className={
+                    showProjectionAttendees
+                      ? "size-[min(38vh,72vw)] md:size-[min(66vh,46vw)] lg:size-[min(68vh,56vw)] max-w-[760px] max-h-[760px] object-contain"
+                      : "size-[min(68vh,78vw)] md:size-[min(72vh,72vw)] max-w-[850px] max-h-[850px] object-contain"
+                  }
+                  style={{ imageRendering: "pixelated" }}
+                />
+                <div className="mt-3 flex w-full items-center justify-end px-2 text-xs font-semibold text-neutral-600 sm:mt-4">
+                  <span className="tabular-nums font-mono text-neutral-700">Yenilenme: {remainingSeconds}s</span>
+                </div>
               </div>
             </div>
+
+            {showProjectionAttendees && (
+              <aside className="flex max-h-[34vh] w-full shrink-0 flex-col border-t border-neutral-200 bg-white md:max-h-none md:w-72 md:border-t-0 md:border-l lg:w-96">
+                <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-neutral-900">Gelen öğrenciler</h3>
+                    <p className="mt-0.5 text-xs text-neutral-500">5 saniyede bir güncellenir</p>
+                  </div>
+                  <LiveIndicator />
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <AttendeeList
+                    attendees={state.attendees}
+                    className="divide-y divide-outline-variant"
+                  />
+                </div>
+              </aside>
+            )}
           </div>
 
           {/* Bottom Info Bar */}
