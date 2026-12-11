@@ -15,7 +15,7 @@ doğrulaması kullanan web tabanlı ders yoklama sistemi.
 
 ## Öne çıkan özellikler
 
-- Öğretmen tarafından başlatılan, 30 saniyede bir yenilenen güvenli QR yoklama
+- Öğretmen tarafından başlatılan, 60 saniyede bir yenilenen güvenli QR yoklama
 - Öğrenci konumu, okul ağı ve cihaz kimliği kontrolleri
 - Öğrenci, akademik personel ve yönetici için ayrı giriş akışları
 - Ders, öğrenci listesi, manuel yoklama ve devamsızlık yönetimi
@@ -30,7 +30,7 @@ doğrulaması kullanan web tabanlı ders yoklama sistemi.
 - Next.js 16, React 19, TypeScript ve Tailwind CSS proje iskeleti
 - Prisma 7 ve PostgreSQL veri modeli ile iki migration
 - Auth.js Google OAuth route'u ve JWT oturumundaki `TEACHER` / `STUDENT` rolü
-- 30 saniyelik HMAC-SHA256 QR token üretme/doğrulama altyapısı
+- 60 saniyelik HMAC-SHA256 QR token üretme/doğrulama altyapısı
 - Haversine konum ve IPv4/IPv6 CIDR okul ağı kontrolleri
 - Haftalık oturum planı hesapları
 - Audit log, reddedilen/şüpheli denemeler ve manuel yoklama için veri modelleri

@@ -4,7 +4,7 @@ import { z } from "zod";
 
 const TOKEN_ISSUER = "okul-yoklama";
 const TOKEN_AUDIENCE = "attendance-scan";
-export const QR_TOKEN_LIFETIME_SECONDS = 30;
+export const QR_TOKEN_LIFETIME_SECONDS = 60;
 export const QR_TOKEN_CLOCK_TOLERANCE_SECONDS = 3;
 
 const qrClaimsSchema = z.object({

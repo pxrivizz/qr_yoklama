@@ -138,7 +138,7 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
 
   const expiresAt = state ? new Date(state.expiresAt).getTime() : 0;
   const { remainingSeconds, totalSeconds } = useCountdown({
-    totalSeconds: state?.tokenLifetimeSeconds ?? 30,
+    totalSeconds: state?.tokenLifetimeSeconds ?? 60,
     expiresAt: state ? expiresAt : 0,
     onExpire: state ? () => void load() : undefined,
   });

@@ -9,20 +9,20 @@ import { calculateAbsenceLimitStatus } from "./absence-limit";
 const QR_SECRET = "test-icin-en-az-otuz-iki-karakter-qr-secret";
 
 describe("QR token", () => {
-  it("30 saniyelik, oturuma bağlı token üretir ve doğrular", async () => {
+  it("60 saniyelik, oturuma bağlı token üretir ve doğrular", async () => {
     const now = new Date("2026-08-11T10:00:00.000Z");
     const issued = await issueQrToken("session-1", QR_SECRET, now);
     const claims = await verifyQrToken(issued.token, QR_SECRET, now);
 
     expect(claims.sessionId).toBe("session-1");
-    expect(claims.exp - claims.iat).toBe(30);
+    expect(claims.exp - claims.iat).toBe(60);
     expect(issued.nonceHash).toHaveLength(64);
   });
 
   it("tolerans penceresinden sonra süresi dolan tokeni reddeder", async () => {
     const now = new Date("2026-08-11T10:00:00.000Z");
     const issued = await issueQrToken("session-1", QR_SECRET, now);
-    const expiredAt = new Date(now.getTime() + 34_000);
+    const expiredAt = new Date(now.getTime() + 64_000);
 
     await expect(verifyQrToken(issued.token, QR_SECRET, expiredAt)).rejects.toThrow();
   });
