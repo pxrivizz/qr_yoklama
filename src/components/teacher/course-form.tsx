@@ -8,10 +8,8 @@ import { Input, Textarea } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { CourseLocationNetwork } from "@/components/teacher/course-location-network";
 import { WEEKDAYS, type PreparatoryDayPlan } from "@/lib/attendance/slot";
-import {
-  DEFAULT_CAMPUS_LOCATION,
-  DEFAULT_CAMPUS_NETWORK_CIDR,
-} from "@/lib/locations/campus-locations";
+import { courseNameWithoutBranch } from "@/lib/courses/imported-course-name";
+import { DEFAULT_CAMPUS_LOCATION } from "@/lib/locations/campus-locations";
 
 type VerificationMode = "REQUIRED" | "DISABLED";
 
@@ -19,6 +17,7 @@ type EditableCourse = {
   id: string;
   name: string;
   code: string;
+  branchCode: string;
   schoolLat: number;
   schoolLng: number;
   allowedRadiusMeters: number;
@@ -41,7 +40,7 @@ type EditableCourse = {
 
 type CourseFormProps = {
   course?: EditableCourse;
-  initialValues?: { name?: string; code?: string };
+  initialValues?: { name?: string; code?: string; branchCode?: string };
   enrollmentFile?: File;
   importedStudentCount?: number;
   onSaved?: () => void;
@@ -51,7 +50,6 @@ type CourseFormProps = {
 };
 
 type ApiErrorBody = {
-  data?: { id?: string };
   error?: { message?: string; fields?: Record<string, string[] | undefined> };
 };
 
@@ -128,8 +126,9 @@ export function CourseForm({
   supplementaryContent,
 }: CourseFormProps) {
   const router = useRouter();
-  const [name, setName] = useState(course?.name ?? initialValues?.name ?? "");
+  const [name, setName] = useState(course?.branchCode ? courseNameWithoutBranch(course.name) : course?.name ?? initialValues?.name ?? "");
   const [code, setCode] = useState(course?.code ?? initialValues?.code ?? "");
+  const [branchCode, setBranchCode] = useState(course?.branchCode ?? initialValues?.branchCode ?? "");
   const [weeklyCount, setWeeklyCount] = useState(course?.weeklySessionCount ?? 3);
   const [totalWeeks, setTotalWeeks] = useState(course?.totalWeeks ?? 9);
   const [attendanceMode, setAttendanceMode] = useState<"STANDARD" | "PREPARATORY">(
@@ -155,7 +154,7 @@ export function CourseForm({
     course?.allowedRadiusMeters ?? 100,
   );
   const [allowedIpRanges, setAllowedIpRanges] = useState(
-    course?.allowedIpRanges.join("\n") || DEFAULT_CAMPUS_NETWORK_CIDR,
+    course?.allowedIpRanges.join("\n") ?? "",
   );
   const [photoMode, setPhotoMode] = useState<VerificationMode>(course?.attendancePolicy.photoMode ?? "REQUIRED");
   const [networkMode, setNetworkMode] = useState<VerificationMode>(course?.attendancePolicy.networkMode ?? "REQUIRED");
@@ -172,13 +171,14 @@ export function CourseForm({
   const [message, setMessage] = useState<{ text: string; variant: "success" | "error" }>();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const isEditing = Boolean(course);
-  const importSignature = `${initialValues?.name ?? ""}\u0000${initialValues?.code ?? ""}`;
+  const importSignature = `${initialValues?.name ?? ""}\u0000${initialValues?.code ?? ""}\u0000${initialValues?.branchCode ?? ""}`;
   const [previousImportSignature, setPreviousImportSignature] = useState(importSignature);
 
   if (!course && importSignature !== previousImportSignature) {
     setPreviousImportSignature(importSignature);
     setName(initialValues?.name ?? "");
     setCode(initialValues?.code ?? "");
+    setBranchCode(initialValues?.branchCode ?? "");
   }
 
   function clearFieldError(field: string) {
@@ -200,6 +200,18 @@ export function CourseForm({
     if (attendanceMode === "PREPARATORY" && preparatoryWeeklyTotal === 0) {
       validationErrors.preparatoryDayPlans = "En az bir gün için ders sayısı girin.";
     }
+    if (
+      locationMode === "REQUIRED" && maxLocationAccuracyMeters !== "" &&
+      (!Number.isInteger(maxLocationAccuracyMeters) || maxLocationAccuracyMeters < 10 || maxLocationAccuracyMeters > 5000)
+    ) {
+      validationErrors.maxLocationAccuracyMeters = "Konum sapması 10 ile 5000 metre arasında tam sayı olmalıdır.";
+    }
+    if (
+      lateAfterMinutes !== "" &&
+      (!Number.isInteger(lateAfterMinutes) || lateAfterMinutes < 1 || lateAfterMinutes > 240)
+    ) {
+      validationErrors.lateAfterMinutes = "Geç katılım eşiği 1 ile 240 dakika arasında tam sayı olmalıdır.";
+    }
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
       setMessage({
@@ -217,6 +229,7 @@ export function CourseForm({
     const payload = {
       name: String(values.get("name")),
       code: String(values.get("code")),
+      branchCode,
       schoolLat: Number(values.get("schoolLat")),
       schoolLng: Number(values.get("schoolLng")),
       allowedRadiusMeters,
@@ -238,16 +251,23 @@ export function CourseForm({
         networkMode: ipRestrictionEnabled ? networkMode : "DISABLED",
         locationMode,
         deviceMode,
-        maxLocationAccuracyMeters: maxLocationAccuracyMeters === "" ? null : Number(maxLocationAccuracyMeters),
-        lateAfterMinutes: lateAfterMinutes === "" ? null : Number(lateAfterMinutes),
+        maxLocationAccuracyMeters: locationMode === "DISABLED" || maxLocationAccuracyMeters === ""
+          ? null
+          : maxLocationAccuracyMeters,
+        lateAfterMinutes: lateAfterMinutes === "" ? null : lateAfterMinutes,
       },
     };
 
     try {
+      const upload = !isEditing && enrollmentFile ? new FormData() : undefined;
+      if (upload && enrollmentFile) {
+        upload.set("course", JSON.stringify(payload));
+        upload.set("file", enrollmentFile);
+      }
       const response = await fetch(course ? `/api/courses/${course.id}` : "/api/courses", {
         method: course ? "PATCH" : "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
+        headers: upload ? undefined : { "content-type": "application/json" },
+        body: upload ?? JSON.stringify(payload),
       });
       const body = (await response.json()) as ApiErrorBody;
 
@@ -266,32 +286,6 @@ export function CourseForm({
         throw new Error(fieldMessage ?? body.error?.message ?? "Ders kaydedilemedi.");
       }
 
-      const createdCourseId = !isEditing ? body.data?.id : undefined;
-      if (enrollmentFile) {
-        if (!createdCourseId) {
-          throw new Error("Ders oluşturuldu ancak öğrenci aktarımı başlatılamadı.");
-        }
-
-        const upload = new FormData();
-        upload.set("file", enrollmentFile);
-        const importResponse = await fetch(
-          `/api/courses/${createdCourseId}/enrollments/import`,
-          { method: "POST", body: upload },
-        );
-        const importBody = (await importResponse.json()) as ApiErrorBody;
-        if (!importResponse.ok) {
-          const rollbackResponse = await fetch(`/api/courses/${createdCourseId}`, {
-            method: "DELETE",
-          });
-          const suffix = rollbackResponse.ok
-            ? " Oluşturulan boş ders geri alındı."
-            : " Ders oluşturuldu; öğrenci listesini ders ayarlarından tekrar yükleyin.";
-          throw new Error(
-            `${importBody.error?.message ?? "Öğrenci listesi kaydedilemedi."}${suffix}`,
-          );
-        }
-      }
-
       setMessage({
         text: isEditing
           ? "Ders güncellendi."
@@ -304,6 +298,7 @@ export function CourseForm({
         form.reset();
         setName("");
         setCode("");
+        setBranchCode("");
         setWeeklyCount(3);
         setTotalWeeks(9);
         setAttendanceMode("STANDARD");
@@ -311,7 +306,7 @@ export function CourseForm({
         setSchoolLat(roundCoordinate(DEFAULT_CAMPUS_LOCATION.latitude));
         setSchoolLng(roundCoordinate(DEFAULT_CAMPUS_LOCATION.longitude));
         setAllowedRadiusMeters(100);
-        setAllowedIpRanges(DEFAULT_CAMPUS_NETWORK_CIDR);
+        setAllowedIpRanges("");
         setPhotoMode("REQUIRED");
         setNetworkMode("REQUIRED");
         setLocationMode("REQUIRED");
@@ -332,6 +327,22 @@ export function CourseForm({
     }
   }
 
+  const absenceField = (
+    <Input
+      name="mandatoryAlertLimit"
+      label="Devamsızlık hakkı"
+      required
+      type="number"
+      min="1"
+      max="100"
+      defaultValue={course?.mandatoryAlertLimit ?? ""}
+      placeholder="Örn. 4"
+      hint="Öğrencinin başarısız sayılmadan önce kullanabileceği devamsızlık sayısı."
+      error={fieldErrors.mandatoryAlertLimit}
+      onChange={() => clearFieldError("mandatoryAlertLimit")}
+    />
+  );
+
   const identityFields = (
     <div className={presentation === "create" ? "grid gap-4" : "grid gap-4 sm:grid-cols-3"}>
       <label className="block font-label-sm text-label-sm text-on-surface">
@@ -351,8 +362,12 @@ export function CourseForm({
           <option value="PREPARATORY">Yabancı Diller M.Y.O. / Hazırlık</option>
         </select>
       </label>
-      <Input name="name" label="Ders adı" required autoFocus={!course} value={name} error={fieldErrors.name} onChange={(event) => { setName(event.target.value); clearFieldError("name"); }} placeholder="Web Programlama" />
-      <Input name="code" label="Ders kodu" required value={code} error={fieldErrors.code} onChange={(event) => { setCode(event.target.value); clearFieldError("code"); }} placeholder="WEB-101" />
+      <Input name="name" label="Ders adı" required autoFocus={!course && presentation !== "create"} value={name} error={fieldErrors.name} onChange={(event) => { setName(event.target.value); clearFieldError("name"); }} placeholder="Web Programlama" />
+      <div className={"grid gap-4 sm:grid-cols-2"}>
+        <Input name="code" label="Ders kodu" required value={code} error={fieldErrors.code} onChange={(event) => { setCode(event.target.value); clearFieldError("code"); }} placeholder="WEB-101" />
+        <Input name="branchCode" label="Şube kodu" value={branchCode} maxLength={24} error={fieldErrors.branchCode} onChange={(event) => { setBranchCode(event.target.value); clearFieldError("branchCode"); }} placeholder="Örn. 1" />
+        {presentation === "create" && absenceField}
+      </div>
     </div>
   );
 
@@ -382,6 +397,41 @@ export function CourseForm({
     />
   );
 
+  const accessControlFields = (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label className="block font-label-sm text-label-sm text-on-surface">
+        Konum kontrolü
+        <select
+          value={locationMode}
+          onChange={(event) => setLocationMode(event.target.value as VerificationMode)}
+          className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+        >
+          <option value="REQUIRED">Açık</option>
+          <option value="DISABLED">Kapalı</option>
+        </select>
+      </label>
+      <label className="block font-label-sm text-label-sm text-on-surface">
+        İnternet kontrolü
+        <select
+          value={networkMode}
+          onChange={(event) => setNetworkMode(event.target.value as VerificationMode)}
+          className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+        >
+          <option value="REQUIRED">Açık</option>
+          <option value="DISABLED">Kapalı</option>
+        </select>
+      </label>
+    </div>
+  );
+
+  const hiddenLocationFields = locationMode === "DISABLED" ? (
+    <>
+      <input type="hidden" name="schoolLat" value={schoolLat} />
+      <input type="hidden" name="schoolLng" value={schoolLng} />
+      <input type="hidden" name="allowedRadiusMeters" value={allowedRadiusMeters} />
+    </>
+  ) : null;
+
   const coordinateFields = (
     <div className={presentation === "create" ? "grid gap-4 sm:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
       <Input name="schoolLat" label="Okul enlemi" required type="number" step="0.0001" value={schoolLat} error={fieldErrors.schoolLat} onChange={(event) => { setSchoolLat(roundCoordinate(Number(event.target.value))); clearFieldError("schoolLat"); }} />
@@ -406,8 +456,8 @@ export function CourseForm({
   );
 
   const scheduleFields = (
-    <div className={`grid gap-4 sm:grid-cols-2 ${presentation === "create" || attendanceMode === "PREPARATORY" ? "xl:grid-cols-3" : "lg:grid-cols-4"}`}>
-      {presentation !== "create" && (
+    <div className={`grid gap-4 sm:grid-cols-2 ${presentation === "create" ? "" : attendanceMode === "PREPARATORY" ? "xl:grid-cols-3" : "lg:grid-cols-4"}`}>
+      {presentation !== "create" && locationMode === "REQUIRED" && (
         <Input
           name="allowedRadiusMeters"
           label="Yoklama alanı (metre)"
@@ -448,24 +498,12 @@ export function CourseForm({
         error={fieldErrors.totalWeeks}
         onChange={(event) => { setTotalWeeks(Number(event.target.value)); clearFieldError("totalWeeks"); }}
       />
-      <Input
-        name="mandatoryAlertLimit"
-        label="Devamsızlık hakkı"
-        required
-        type="number"
-        min="1"
-        max="100"
-        defaultValue={course?.mandatoryAlertLimit ?? ""}
-        placeholder="Örn. 4"
-        hint="Öğrencinin başarısız sayılmadan önce kullanabileceği devamsızlık sayısı."
-        error={fieldErrors.mandatoryAlertLimit}
-        onChange={() => clearFieldError("mandatoryAlertLimit")}
-      />
+      {presentation !== "create" && absenceField}
     </div>
   );
 
   const preparatorySchedule = attendanceMode === "PREPARATORY" ? (
-    <div className="rounded-lg border border-outline-variant bg-surface-container-low p-4">
+    <div className={presentation === "create" ? "" : "rounded-lg border border-outline-variant bg-surface-container-low p-4"}>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="font-label-md text-label-md text-on-surface">Günlere göre ders sayısı</h3>
@@ -515,8 +553,8 @@ export function CourseForm({
   ) : null;
 
   const networkFields = (
-    <div className="rounded-lg border border-outline-variant bg-surface-container-low p-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className={presentation === "create" ? "" : "rounded-lg border border-outline-variant bg-surface-container-low p-4"}>
+      <div>
         <div>
           <h3 className="font-label-md text-label-md text-on-surface">
             Okul interneti <span className="text-on-surface-variant">(eduroam ağı)</span>
@@ -525,76 +563,120 @@ export function CourseForm({
             İnternet kontrolü açıksa öğrenciler yoklama verebilmek için eduroam ağına bağlı olmalıdır.
           </p>
         </div>
-        <label className="shrink-0 font-label-sm text-label-sm text-on-surface sm:w-40">
-          İnternet kontrolü
-          <select
-            value={networkMode}
-            onChange={(event) => setNetworkMode(event.target.value as VerificationMode)}
-            className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
-          >
-            <option value="REQUIRED">Açık</option>
-            <option value="DISABLED">Kapalı</option>
-          </select>
-        </label>
       </div>
-      <div className={ipRestrictionEnabled ? "mt-4" : "mt-4 opacity-55"}>
+      <div className="mt-4">
         <Textarea
           name="allowedIpRanges"
           label="eduroam internet adresleri"
           required={ipRestrictionEnabled}
-          disabled={!ipRestrictionEnabled}
           rows={2}
           value={allowedIpRanges}
           error={fieldErrors.allowedIpRanges}
           onChange={(event) => { setAllowedIpRanges(event.target.value); clearFieldError("allowedIpRanges"); }}
-          placeholder="194.27.153.159/8"
-          hint={
-            ipRestrictionEnabled
-              ? "Her satıra bir adres yazın. Tek bir IPv4 adresi için sonuna /32 ekleyin."
-              : "İnternet kontrolü kapalı."
-          }
+          placeholder="BT biriminin verdiği IP aralığı"
         />
       </div>
     </div>
   );
 
+  const verificationFields = (
+    <details className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4">
+      <summary className="cursor-pointer text-sm font-semibold text-on-surface">
+        Gelişmiş yoklama ayarları
+      </summary>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {[
+          { label: "Profil fotoğrafı", value: photoMode, setValue: setPhotoMode },
+          { label: "Cihaz kontrolü", value: deviceMode, setValue: setDeviceMode },
+        ].map(({ label, value, setValue }) => (
+          <label key={label} className="block font-label-sm text-label-sm text-on-surface">
+            {label}
+            <select
+              value={value}
+              onChange={(event) => setValue(event.target.value as VerificationMode)}
+              className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md"
+            >
+              <option value="REQUIRED">Zorunlu</option>
+              <option value="DISABLED">Kapalı</option>
+            </select>
+          </label>
+        ))}
+        <Input
+          name="maxLocationAccuracyMeters"
+          label="En fazla konum sapması (metre)"
+          type="number"
+          min={10}
+          max={5000}
+          value={maxLocationAccuracyMeters}
+          disabled={locationMode === "DISABLED"}
+          error={fieldErrors.maxLocationAccuracyMeters}
+          onChange={(event) => {
+            setMaxLocationAccuracyMeters(event.target.value === "" ? "" : Number(event.target.value));
+            clearFieldError("maxLocationAccuracyMeters");
+          }}
+        />
+        <Input
+          name="lateAfterMinutes"
+          label="Geç katılım eşiği (dakika)"
+          type="number"
+          min={1}
+          max={240}
+          value={lateAfterMinutes}
+          error={fieldErrors.lateAfterMinutes}
+          onChange={(event) => {
+            setLateAfterMinutes(event.target.value === "" ? "" : Number(event.target.value));
+            clearFieldError("lateAfterMinutes");
+          }}
+        />
+      </div>
+    </details>
+  );
+
   return (
     <form onSubmit={handleSubmit} noValidate className={presentation === "create" ? "grid" : "grid gap-4"}>
+      {presentation === "create" && supplementaryContent && (
+        <section id="new-course-students" className="scroll-mt-32 border-b border-outline-variant p-4 sm:p-5 lg:p-6">
+          {supplementaryContent}
+        </section>
+      )}
+
       {presentation === "create" ? (
-        <div className="grid lg:grid-cols-2">
-          <section id="new-course-details" className="min-w-0 scroll-mt-32 p-4 sm:p-5 lg:border-r lg:border-outline-variant lg:p-6">
+        <div className="grid gap-6 p-4 sm:p-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 lg:p-6">
+          <section id="new-course-details" className="min-w-0 scroll-mt-32">
             <h3 className="font-h3 text-h3 text-on-surface">Ders bilgileri</h3>
             <div className="mt-4">{identityFields}</div>
             {historyNotice}
             <div className="mt-6 border-t border-outline-variant pt-5">
-              <h3 className="font-h3 text-h3 text-on-surface">Dönem ve devam kuralları</h3>
+              <h3 className="font-h3 text-h3 text-on-surface">Dönem planı</h3>
               <div className="mt-4">{scheduleFields}</div>
             </div>
             {preparatorySchedule && <div className="mt-5">{preparatorySchedule}</div>}
           </section>
 
-          <section id="new-course-location" className="min-w-0 scroll-mt-32 border-t border-outline-variant p-4 sm:p-5 lg:border-t-0 lg:p-6">
-            {locationPicker}
-            <div className="mt-5">{coordinateFields}</div>
-            <div className="mt-5">{networkFields}</div>
+          <section id="new-course-location" className="min-w-0 scroll-mt-32 border-t border-outline-variant pt-6 lg:border-t-0 lg:pt-0">
+            {accessControlFields}
+            {hiddenLocationFields}
+            {locationMode === "REQUIRED" && <div className="mt-5">{locationPicker}</div>}
+            {locationMode === "REQUIRED" && <div className="mt-5">{coordinateFields}</div>}
+            {networkMode === "REQUIRED" && <div className="mt-5">{networkFields}</div>}
           </section>
         </div>
       ) : (
         <>
           {identityFields}
           {historyNotice}
-          {locationPicker}
-          {coordinateFields}
+          {accessControlFields}
+          {hiddenLocationFields}
+          {locationMode === "REQUIRED" && locationPicker}
+          {locationMode === "REQUIRED" && coordinateFields}
           {scheduleFields}
           {preparatorySchedule}
-          {networkFields}
+          {networkMode === "REQUIRED" && networkFields}
+          {verificationFields}
         </>
       )}
 
-      {/* Yoklama doğrulama koşulları geçici olarak arayüzden kaldırıldı.
-          İlgili state ve API alanları yeniden etkinleştirme için korunuyor. */}
-
-      {supplementaryContent && (
+      {presentation !== "create" && supplementaryContent && (
         <section id="new-course-students" className="scroll-mt-32 border-t border-outline-variant p-4 sm:p-5 lg:p-6">
           {supplementaryContent}
         </section>
@@ -612,17 +694,17 @@ export function CourseForm({
         ? "sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-outline-variant bg-surface-container-lowest/95 px-4 py-3 backdrop-blur sm:px-5 lg:px-6"
         : "flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant pt-4"}
       >
+        <p className={presentation === "create"
+          ? "min-w-0 flex-1 font-body-sm text-body-sm text-on-surface-variant"
+          : "font-body-md text-body-md text-on-surface-variant"}
+        >
+          Planlanan toplam: <span className="font-semibold text-on-surface">{(attendanceMode === "PREPARATORY" ? preparatoryWeeklyTotal : weeklyCount) * totalWeeks} {attendanceMode === "PREPARATORY" ? "ders" : "oturum"}</span>
+        </p>
         {presentation === "create" && onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>
             Vazgeç
           </Button>
         )}
-        <p className={presentation === "create"
-          ? "min-w-0 flex-1 text-center font-body-sm text-body-sm text-on-surface-variant"
-          : "font-body-md text-body-md text-on-surface-variant"}
-        >
-          Planlanan toplam: <span className="font-semibold text-on-surface">{(attendanceMode === "PREPARATORY" ? preparatoryWeeklyTotal : weeklyCount) * totalWeeks} {attendanceMode === "PREPARATORY" ? "ders" : "oturum"}</span>
-        </p>
         <Button type="submit" disabled={pending}>
           {pending
             ? enrollmentFile ? "Ders ve öğrenciler kaydediliyor…" : "Kaydediliyor…"

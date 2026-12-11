@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
 
-import { TeacherLayout } from "@/components/layout/teacher-layout";
 import { PageContainer } from "@/components/layout/page-container";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -65,11 +64,7 @@ export default async function AttendanceReportPage({
   const report = await getCourseAttendanceReport(teacher.id, courseId);
 
   return (
-    <TeacherLayout
-      userName={teacher.name ?? teacher.email}
-      pageTitle="Yoklama raporu"
-    >
-      <PageContainer width="wide">
+    <PageContainer width="wide">
         <Link
           href={`/ogretmen/ders/${courseId}`}
           className="inline-flex items-center gap-1 font-label-sm text-label-sm text-on-surface-variant transition-colors duration-200 hover:text-on-surface"
@@ -94,9 +89,6 @@ export default async function AttendanceReportPage({
             >
               <MaterialIcon name="download" /> Excel ile dışa aktar
             </ButtonLink>
-            <ButtonLink href={`/ogretmen/ders/${courseId}/manuel`} variant="secondary">
-              Manuel yoklama al
-            </ButtonLink>
           </div>
         </div>
 
@@ -114,7 +106,7 @@ export default async function AttendanceReportPage({
             <EmptyState
               title="Henüz tamamlanmış yoklama yok"
               description="İlk QR veya manuel yoklamayı tamamladığınızda öğrenci katılımları burada karşılaştırmalı olarak görünür."
-              action={{ label: "Derslerime dön", href: "/ogretmen" }}
+              action={{ label: "Manuel yoklama al", href: `/ogretmen/ders/${courseId}/manuel` }}
             />
           </Card>
         ) : report.rows.length === 0 ? (
@@ -127,18 +119,23 @@ export default async function AttendanceReportPage({
           </Card>
         ) : (
           <Card className="mt-5 overflow-hidden">
-            <div className="border-b border-outline-variant px-4 py-4 sm:flex sm:items-center sm:justify-between sm:px-5">
+            <div className="border-b border-outline-variant px-4 py-4 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-5">
               <div>
                 <h2 className="font-h3 text-h3 text-on-surface">Öğrenci katılımları</h2>
                 <p className="mt-1 font-body-md text-body-md text-on-surface-variant">
                   Kapalı QR oturumunda kaydı olmayan öğrenci “Yok” kabul edilir.
                 </p>
               </div>
-              {report.course.mandatoryAlertLimit !== null && (
-                <Badge variant="warning" className="mt-3 sm:mt-0">
-                  Devamsızlık hakkı: {report.course.mandatoryAlertLimit} yoklama
-                </Badge>
-              )}
+              <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-0 sm:justify-end">
+                {report.course.mandatoryAlertLimit !== null && (
+                  <Badge variant="warning">
+                    Devamsızlık hakkı: {report.course.mandatoryAlertLimit} yoklama
+                  </Badge>
+                )}
+                <ButtonLink href={`/ogretmen/ders/${courseId}/manuel`} variant="primary" size="sm">
+                  Manuel yoklama al
+                </ButtonLink>
+              </div>
             </div>
             <Table ariaLabel="Ders yoklama raporu">
               <TableHead>
@@ -200,7 +197,6 @@ export default async function AttendanceReportPage({
             </Table>
           </Card>
         )}
-      </PageContainer>
-    </TeacherLayout>
+    </PageContainer>
   );
 }

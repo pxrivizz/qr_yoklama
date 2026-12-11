@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { TeacherLayout } from "@/components/layout/teacher-layout";
 import { PageContainer } from "@/components/layout/page-container";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/icons";
@@ -21,13 +20,9 @@ export default async function ManualAttendancePage({
     await getManualAttendanceRoster(teacher.id, courseId);
 
   return (
-    <TeacherLayout
-      userName={teacher.name ?? teacher.email}
-      pageTitle="Manuel yoklama"
-    >
-      <PageContainer>
+    <PageContainer>
         <Link href="/ogretmen/dersler" className="inline-flex items-center gap-1 font-label-sm text-label-sm text-on-surface-variant transition-colors duration-200 hover:text-on-surface">
-          <MaterialIcon name="arrow_back" /> Derslerim
+          <MaterialIcon name="arrow_back" /> Ders ayarları
         </Link>
         <div className="mb-5 mt-4 sm:flex sm:items-end sm:justify-between sm:gap-4">
           <div>
@@ -55,7 +50,6 @@ export default async function ManualAttendancePage({
             initialSession={initialSession}
           />
         </Card>
-      </PageContainer>
-    </TeacherLayout>
+    </PageContainer>
   );
 }

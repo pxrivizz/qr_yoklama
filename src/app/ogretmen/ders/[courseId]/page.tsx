@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
-import { TeacherLayout } from "@/components/layout/teacher-layout";
 import { PageContainer } from "@/components/layout/page-container";
 import { Card } from "@/components/ui/card";
 import { EnrollmentImport } from "@/components/teacher/enrollment-import";
@@ -30,13 +29,9 @@ export default async function CourseSettingsPage({ params }: PageProps) {
   const canManageAttendance = canManageCourse || currentRole === "ASSISTANT";
 
   return (
-    <TeacherLayout
-      userName={teacher.name ?? teacher.email}
-      pageTitle={course.name}
-    >
-      <PageContainer>
+    <PageContainer>
         <Link href="/ogretmen/dersler" className="inline-flex items-center gap-1 font-label-sm text-label-sm text-on-surface-variant transition-colors duration-200 hover:text-on-surface">
-          <MaterialIcon name="arrow_back" /> Derslerim
+          <MaterialIcon name="arrow_back" /> Ders ayarları
         </Link>
         <div className="mt-4 flex flex-col gap-4 border-b border-outline-variant/60 pb-5 sm:flex-row sm:items-end sm:justify-between sm:pb-6">
           <div className="min-w-0 flex-1">
@@ -113,7 +108,6 @@ export default async function CourseSettingsPage({ params }: PageProps) {
             </Card>
           )}
         </div>
-      </PageContainer>
-    </TeacherLayout>
+    </PageContainer>
   );
 }

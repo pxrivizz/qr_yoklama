@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
 
-import { signOut } from "@/auth";
 import { AdminAccountManager } from "@/components/admin/admin-account-manager";
+import { AcademicPeriodManager } from "@/components/admin/academic-period-manager";
 import { AdminOverview } from "@/components/admin/admin-overview";
-import { AdminShell } from "@/components/admin/admin-shell";
 import { PageContainer } from "@/components/layout/page-container";
 import { TeacherManager } from "@/components/admin/teacher-manager";
 import { BugReportsView } from "@/components/teacher/bug-reports-view";
 import { getAdminDashboardOverview, listAdmins, listTeachers } from "@/lib/admin/service";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { listBugReports } from "@/lib/bug-reports/service";
+import { listAcademicPeriods } from "@/lib/academic-periods/service";
 
 export default async function AdminPage() {
   let admin;
@@ -18,24 +18,19 @@ export default async function AdminPage() {
   } catch {
     redirect("/giris");
   }
-  const [teachers, admins, bugReportData, overview] = await Promise.all([
+  const [teachers, admins, bugReportData, overview, academicPeriods] = await Promise.all([
     listTeachers(),
     listAdmins(),
     listBugReports({ page: 1, pageSize: 20 }),
     getAdminDashboardOverview(),
+    listAcademicPeriods(),
   ]);
 
   const unresolvedReportCount =
     bugReportData.summary.PENDING + bugReportData.summary.IN_PROGRESS;
 
-  async function handleSignOut() {
-    "use server";
-    await signOut({ redirectTo: "/giris" });
-  }
-
   return (
-    <AdminShell email={admin.email} onSignOut={handleSignOut}>
-      <PageContainer width="wide" className="space-y-12">
+    <PageContainer width="wide" className="space-y-12">
         <AdminOverview
           stats={overview}
           unresolvedReportCount={unresolvedReportCount}
@@ -49,6 +44,18 @@ export default async function AdminPage() {
             initialTotal={bugReportData.pagination.total}
             initialSummary={bugReportData.summary}
           />
+        </section>
+
+        <section id="donemler" className="scroll-mt-24 border-t border-neutral-200 pt-10">
+          <div className="mb-7 max-w-2xl">
+            <h2 className="font-h1 text-h1 text-on-surface">Akademik dönemler</h2>
+            <p className="mt-2 text-on-surface-variant">Öğretmenlerin Derslerim ekranında kullanacağı dönemleri tanımlayın ve aktif dönemi seçin.</p>
+          </div>
+          <AcademicPeriodManager initialPeriods={academicPeriods.map((period) => ({
+            ...period,
+            startsOn: period.startsOn.toISOString().slice(0, 10),
+            endsOn: period.endsOn.toISOString().slice(0, 10),
+          }))} />
         </section>
 
         <section id="ogretmenler" className="scroll-mt-24 border-t border-neutral-200 pt-10">
@@ -66,7 +73,6 @@ export default async function AdminPage() {
           </div>
           <AdminAccountManager currentAdminId={admin.id} initialAdmins={admins} />
         </section>
-      </PageContainer>
-    </AdminShell>
+    </PageContainer>
   );
 }

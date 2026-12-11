@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -10,6 +10,7 @@ import {
   formatPreparatorySlot,
   lessonCountForDate,
   todayInIstanbul,
+  type PreparatoryAttendanceSlot,
   type PreparatoryDayPlan,
 } from "@/lib/attendance/slot";
 
@@ -30,6 +31,8 @@ type AttendanceStartModalProps = {
   totalWeeks: number;
   weeklySessionCount: number;
   completedSessions: CompletedSession[];
+  initialCalendarSlot?: PreparatoryAttendanceSlot;
+  renderTrigger?: (onOpen: () => void) => ReactNode;
 };
 
 function weeklySlotKey(weekNumber: number, sessionIndexInWeek: number) {
@@ -48,6 +51,8 @@ export function AttendanceStartModal({
   totalWeeks,
   weeklySessionCount,
   completedSessions,
+  initialCalendarSlot,
+  renderTrigger,
 }: AttendanceStartModalProps) {
   const router = useRouter();
   const preparatory = attendanceMode === "PREPARATORY";
@@ -73,8 +78,8 @@ export function AttendanceStartModal({
   const [sessionIndexInWeek, setSessionIndexInWeek] = useState(
     (suggestedIndex % weeklySessionCount) + 1,
   );
-  const [sessionDate, setSessionDate] = useState(() => todayInIstanbul());
-  const [lessonPeriod, setLessonPeriod] = useState(1);
+  const [sessionDate, setSessionDate] = useState(() => initialCalendarSlot?.sessionDate ?? todayInIstanbul());
+  const [lessonPeriod, setLessonPeriod] = useState(initialCalendarSlot?.lessonPeriod ?? 1);
   const [submitting, setSubmitting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [showResetConfirmation, setShowResetConfirmation] = useState(false);
@@ -191,17 +196,20 @@ export function AttendanceStartModal({
       : "Tarih seçilmedi"
     : `Hafta ${weekNumber}, Oturum ${sessionIndexInWeek}`;
 
+  function openModal() {
+    if (initialCalendarSlot) {
+      setSessionDate(initialCalendarSlot.sessionDate);
+      setLessonPeriod(initialCalendarSlot.lessonPeriod);
+    }
+    clearSelectionState();
+    setOpen(true);
+  }
+
   return (
     <>
-      <Button
-        type="button"
-        onClick={() => {
-          clearSelectionState();
-          setOpen(true);
-        }}
-      >
-        Yoklamayı Başlat
-      </Button>
+      {renderTrigger ? renderTrigger(openModal) : (
+        <Button type="button" onClick={openModal}>Yoklamayı Başlat</Button>
+      )}
       <Modal
         open={open}
         onClose={() => setOpen(false)}

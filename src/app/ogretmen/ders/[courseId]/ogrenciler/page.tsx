@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 
-import { TeacherLayout } from "@/components/layout/teacher-layout";
 import { CourseStudentsView } from "@/components/teacher/course-students-view";
 import { getCourseStudents } from "@/lib/enrollments/service";
 import { requireTeacher } from "@/lib/auth/authorization";
@@ -22,12 +21,6 @@ export default async function CourseStudentsPage({ params }: PageProps) {
   }
 
   return (
-    <TeacherLayout
-      userName={teacher.name ?? teacher.email}
-      userImage={teacher.image}
-      pageTitle={`${data.course.code} · Öğrenci Listesi`}
-    >
-      <CourseStudentsView initialData={data} />
-    </TeacherLayout>
+    <CourseStudentsView initialData={data} />
   );
 }

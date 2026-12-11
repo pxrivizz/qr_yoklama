@@ -1,82 +1,28 @@
 import "server-only";
 
 import { calculatePlannedSessionCount } from "@/lib/attendance/schedule";
-import { sessionDateKey } from "@/lib/attendance/slot";
-import { prisma } from "@/lib/db";
-import { countsAsAttended } from "@/lib/attendance/status";
+import {
+  lessonCountForDate,
+  parseSessionDate,
+  sessionDateKey,
+  todayInIstanbul,
+} from "@/lib/attendance/slot";
+import { absenceContribution } from "@/lib/attendance/status";
 import { courseAccessWhere } from "@/lib/courses/permissions";
+import { prisma } from "@/lib/db";
 
-export type DashboardStats = {
-  totalCourses: number;
-  totalEnrollments: number;
-  activeSessions: number;
-  activeSessionCount: number;
-  completedSessionCount: number;
-  overallAttendanceRate: number;
-  presentCount: number;
-  absentCount: number;
-  alertStudentCount: number;
-};
-
-export type ActiveSessionSummary = {
-  sessionId: string;
-  courseId: string;
-  courseName: string;
-  courseCode: string;
-  slotType: "WEEKLY" | "CALENDAR_PERIOD";
-  weekNumber: number | null;
-  sessionIndexInWeek: number | null;
-  sessionDate: string | null;
-  lessonPeriod: number | null;
-  startedAt: Date;
-  presentCount: number;
-  enrollmentCount: number;
-};
-
-export type RecentSessionSummary = {
-  id: string;
-  courseId: string;
-  courseName: string;
-  courseCode: string;
-  slotType: "WEEKLY" | "CALENDAR_PERIOD";
-  weekNumber: number | null;
-  sessionIndexInWeek: number | null;
-  sessionDate: string | null;
-  lessonPeriod: number | null;
-  startedAt: Date;
-  status: "ACTIVE" | "CLOSED";
-  presentCount: number;
-  totalEnrollments: number;
-  attendanceRate: number;
-};
-
-export type CourseSummaryItem = {
-  id: string;
-  name: string;
-  code: string;
-  completedSessions: number;
-  completedSessionSlots: Array<{
-    id: string;
-    slotType: "WEEKLY" | "CALENDAR_PERIOD";
-    weekNumber: number | null;
-    sessionIndexInWeek: number | null;
-    sessionDate: string | null;
-    lessonPeriod: number | null;
-  }>;
-  plannedSessions: number;
-  progress: number;
-  enrollmentCount: number;
-  hasActiveSession: boolean;
-  totalWeeks: number;
-  weeklySessionCount: number;
-  attendanceMode: "STANDARD" | "PREPARATORY";
-  preparatoryDayPlans: Array<{ weekday: number; lessonCount: number }>;
-};
-
-export async function getTeacherDashboardData(teacherId: string) {
+export async function getTeacherDashboardData(
+  teacherId: string,
+  now = new Date(),
+  academicPeriodId?: string,
+) {
+  const today = todayInIstanbul(now);
   const courses = await prisma.course.findMany({
-    where: courseAccessWhere(teacherId, "COURSE_VIEW"),
-    orderBy: { createdAt: "desc" },
+    where: {
+      ...courseAccessWhere(teacherId, "ATTENDANCE_MANAGE"),
+      ...(academicPeriodId ? { academicPeriodId } : {}),
+    },
+    orderBy: [{ name: "asc" }, { code: "asc" }],
     select: {
       id: true,
       name: true,
@@ -89,25 +35,12 @@ export async function getTeacherDashboardData(teacherId: string) {
         select: { weekday: true, lessonCount: true },
       },
       mandatoryAlertLimit: true,
-      createdAt: true,
       enrollments: {
-        where: { archivedAt: null },
-        select: {
-          id: true,
-          fullNameOnList: true,
-          schoolNumberOnList: true,
-          isMandatory: true,
-        },
-      },
-      _count: {
-        select: {
-          enrollments: { where: { archivedAt: null } },
-          attendanceSessions: { where: { status: "CLOSED" } },
-        },
+        where: { archivedAt: null, isMandatory: true },
+        select: { id: true },
       },
       attendanceSessions: {
         where: { status: { in: ["ACTIVE", "CLOSED"] } },
-        orderBy: { startedAt: "desc" },
         select: {
           id: true,
           slotType: true,
@@ -118,174 +51,101 @@ export async function getTeacherDashboardData(teacherId: string) {
           startedAt: true,
           status: true,
           attendanceRecords: {
-            select: {
-              status: true,
-              enrollmentId: true,
-            },
+            select: { status: true, enrollmentId: true },
           },
         },
       },
     },
   });
 
-  const totalCourses = courses.length;
-  const totalEnrollments = courses.reduce((sum, c) => sum + c._count.enrollments, 0);
-  const completedSessionCount = courses.reduce((sum, c) => sum + c._count.attendanceSessions, 0);
-
-  const activeSessions: ActiveSessionSummary[] = [];
-  let totalRecordsCount = 0;
-  let presentCount = 0;
-  let absentCount = 0;
-  for (const c of courses) {
-    const active = c.attendanceSessions.find((s) => s.status === "ACTIVE");
-    if (active) {
-      const activePresent = active.attendanceRecords.filter((record) =>
-        countsAsAttended(record.status),
-      ).length;
-      activeSessions.push({
-        sessionId: active.id,
-        courseId: c.id,
-        courseName: c.name,
-        courseCode: c.code,
-        slotType: active.slotType,
-        weekNumber: active.weekNumber,
-        sessionIndexInWeek: active.sessionIndexInWeek,
-        sessionDate: active.sessionDate ? sessionDateKey(active.sessionDate) : null,
-        lessonPeriod: active.lessonPeriod,
-        startedAt: active.startedAt,
-        presentCount: activePresent,
-        enrollmentCount: c._count.enrollments,
-      });
-    }
-
-    for (const session of c.attendanceSessions) {
-      if (session.status === "CLOSED") {
-        const sessionPresentCount = session.attendanceRecords.filter((record) =>
-          countsAsAttended(record.status),
-        ).length;
-        totalRecordsCount += c._count.enrollments;
-        presentCount += sessionPresentCount;
-        absentCount += Math.max(0, c._count.enrollments - sessionPresentCount);
-      }
-    }
-  }
-
-  const attendedCount = presentCount;
-  const overallAttendanceRate =
-    totalRecordsCount > 0 ? Math.round((attendedCount / totalRecordsCount) * 100) : 0;
-
-  const recentSessions: RecentSessionSummary[] = [];
-  const allSessionsFlat: Array<{
-    id: string;
-    courseId: string;
-    courseName: string;
-    courseCode: string;
-    slotType: "WEEKLY" | "CALENDAR_PERIOD";
-    weekNumber: number | null;
-    sessionIndexInWeek: number | null;
-    sessionDate: string | null;
-    lessonPeriod: number | null;
-    startedAt: Date;
-    status: "ACTIVE" | "CLOSED";
-    presentCount: number;
-    totalEnrollments: number;
-    attendanceRate: number;
-  }> = [];
-
-  for (const c of courses) {
-    for (const s of c.attendanceSessions) {
-      const enrolled = c._count.enrollments;
-      const attended = s.attendanceRecords.filter((record) =>
-        countsAsAttended(record.status),
-      ).length;
-      const rate = enrolled > 0 ? Math.round((attended / enrolled) * 100) : 0;
-
-      allSessionsFlat.push({
-        id: s.id,
-        courseId: c.id,
-        courseName: c.name,
-        courseCode: c.code,
-        slotType: s.slotType,
-        weekNumber: s.weekNumber,
-        sessionIndexInWeek: s.sessionIndexInWeek,
-        sessionDate: s.sessionDate ? sessionDateKey(s.sessionDate) : null,
-        lessonPeriod: s.lessonPeriod,
-        startedAt: s.startedAt,
-        status: s.status as "ACTIVE" | "CLOSED",
-        presentCount: attended,
-        totalEnrollments: enrolled,
-        attendanceRate: rate,
-      });
-    }
-  }
-
-  allSessionsFlat.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
-  recentSessions.push(...allSessionsFlat.slice(0, 5));
-
   let alertStudentCount = 0;
-  for (const c of courses) {
-    if (c.mandatoryAlertLimit !== null && c.mandatoryAlertLimit > 0) {
-      const closedSessions = c.attendanceSessions.filter((s) => s.status === "CLOSED");
-      for (const enrollment of c.enrollments) {
-        if (!enrollment.isMandatory) continue;
-        const attendedSessions = closedSessions.filter((session) =>
-          session.attendanceRecords.some(
-            (record) =>
-              record.enrollmentId === enrollment.id && countsAsAttended(record.status),
-          ),
-        ).length;
-        const absents = Math.max(0, closedSessions.length - attendedSessions);
-        if (absents >= c.mandatoryAlertLimit) {
-          alertStudentCount++;
+  const summaries = courses.map((course) => {
+    const closed = course.attendanceSessions.filter((session) => session.status === "CLOSED");
+    const active = course.attendanceSessions.find((session) => session.status === "ACTIVE");
+
+    if (course.mandatoryAlertLimit && course.mandatoryAlertLimit > 0) {
+      const nonAbsentByEnrollment = new Map<string, number>();
+      for (const session of closed) {
+        for (const record of session.attendanceRecords) {
+          if (absenceContribution(record.status) === 0) {
+            const count = nonAbsentByEnrollment.get(record.enrollmentId) ?? 0;
+            nonAbsentByEnrollment.set(record.enrollmentId, count + 1);
+          }
         }
       }
+      const limit = course.mandatoryAlertLimit;
+      alertStudentCount += course.enrollments.filter((enrollment) => {
+        const count = closed.length - (nonAbsentByEnrollment.get(enrollment.id) ?? 0);
+        return count >= limit;
+      }).length;
     }
-  }
 
-  const coursesSummary: CourseSummaryItem[] = courses.slice(0, 4).map((course) => {
-    const planned = calculatePlannedSessionCount(course.weeklySessionCount, course.totalWeeks);
-    const completed = course._count.attendanceSessions;
-    const progress = planned > 0 ? Math.min(100, Math.round((completed / planned) * 100)) : 0;
     return {
       id: course.id,
       name: course.name,
       code: course.code,
-      completedSessions: completed,
-      completedSessionSlots: course.attendanceSessions
-        .filter((session) => session.status === "CLOSED")
-        .map((session) => ({
-          id: session.id,
-          slotType: session.slotType,
-          weekNumber: session.weekNumber,
-          sessionIndexInWeek: session.sessionIndexInWeek,
-          sessionDate: session.sessionDate ? sessionDateKey(session.sessionDate) : null,
-          lessonPeriod: session.lessonPeriod,
-        })),
-      plannedSessions: planned,
-      progress,
-      enrollmentCount: course._count.enrollments,
-      hasActiveSession: course.attendanceSessions.some((s) => s.status === "ACTIVE"),
-      totalWeeks: course.totalWeeks,
-      weeklySessionCount: course.weeklySessionCount,
       attendanceMode: course.attendanceMode,
       preparatoryDayPlans: course.preparatoryDayPlans,
+      totalWeeks: course.totalWeeks,
+      weeklySessionCount: course.weeklySessionCount,
+      active: active ? { startedAt: active.startedAt } : null,
+      completedSessions: closed.map((session) => ({
+        id: session.id,
+        slotType: session.slotType,
+        weekNumber: session.weekNumber,
+        sessionIndexInWeek: session.sessionIndexInWeek,
+        sessionDate: session.sessionDate ? sessionDateKey(session.sessionDate) : null,
+        lessonPeriod: session.lessonPeriod,
+      })),
     };
   });
 
+  const activeCourses = summaries.flatMap(({ id, name, code, active }) =>
+    active ? [{ id, name, code, startedAt: active.startedAt }] : [],
+  ).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+
+  const preparatoryCourses = summaries.filter((course) => course.attendanceMode === "PREPARATORY");
+  const todayCourses = preparatoryCourses.flatMap((course) => {
+    const lessonCount = lessonCountForDate(course.preparatoryDayPlans, today);
+    if (lessonCount === 0) return [];
+
+    const completedPeriods = new Set(course.completedSessions
+      .filter((session) => session.slotType === "CALENDAR_PERIOD" && session.sessionDate === today)
+      .map((session) => session.lessonPeriod));
+    const nextPeriod = Array.from({ length: lessonCount }, (_, index) => index + 1)
+      .find((period) => !completedPeriods.has(period));
+
+    return [{ ...course, lessonCount, nextPeriod }];
+  });
+
+  let upcoming: { date: string; courses: { id: string; name: string; code: string; lessonCount: number }[] } | null = null;
+  const nextDate = parseSessionDate(today);
+  for (let offset = 1; preparatoryCourses.length > 0 && offset <= 7; offset++) {
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    const date = sessionDateKey(nextDate);
+    const scheduled = preparatoryCourses.flatMap(({ id, name, code, preparatoryDayPlans }) => {
+      const lessonCount = lessonCountForDate(preparatoryDayPlans, date);
+      return lessonCount > 0 ? [{ id, name, code, lessonCount }] : [];
+    });
+    if (scheduled.length > 0) {
+      upcoming = { date, courses: scheduled };
+      break;
+    }
+  }
+
+  const standardCourses = summaries.filter((course) =>
+    course.attendanceMode === "STANDARD" &&
+    !course.active &&
+    course.completedSessions.length < calculatePlannedSessionCount(course.weeklySessionCount, course.totalWeeks),
+  );
+
   return {
-    stats: {
-      totalCourses,
-      totalEnrollments,
-      activeSessions: activeSessions.length,
-      activeSessionCount: activeSessions.length,
-      completedSessionCount,
-      overallAttendanceRate,
-      presentCount,
-      absentCount,
-      alertStudentCount,
-    },
-    activeSessions,
-    recentSessions,
-    coursesSummary,
+    today,
+    activeCourses,
+    todayCourses,
+    upcoming,
+    standardCourses,
+    alertStudentCount,
+    hasCourses: courses.length > 0,
   };
 }

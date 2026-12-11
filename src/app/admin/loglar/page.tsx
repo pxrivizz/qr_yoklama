@@ -1,7 +1,3 @@
-import { redirect } from "next/navigation";
-
-import { signOut } from "@/auth";
-import { AdminShell } from "@/components/admin/admin-shell";
 import { PageContainer } from "@/components/layout/page-container";
 import { BugReportsView } from "@/components/teacher/bug-reports-view";
 import { QrLogsView } from "@/components/teacher/qr-logs-view";
@@ -11,13 +7,10 @@ import { requireAdmin } from "@/lib/auth/authorization";
 import { listBugReports } from "@/lib/bug-reports/service";
 import { prisma } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminLogsPage() {
-  let admin;
-  try {
-    admin = await requireAdmin();
-  } catch {
-    redirect("/giris");
-  }
+  await requireAdmin();
 
   const [courses, initialData, bugReportData] = await Promise.all([
     prisma.course.findMany({
@@ -28,14 +21,8 @@ export default async function AdminLogsPage() {
     listBugReports({ page: 1, pageSize: 20 }),
   ]);
 
-  async function handleSignOut() {
-    "use server";
-    await signOut({ redirectTo: "/giris" });
-  }
-
   return (
-    <AdminShell email={admin.email} onSignOut={handleSignOut}>
-      <PageContainer width="wide" className="space-y-8">
+    <PageContainer width="wide" className="space-y-8">
         <div className="border-b border-neutral-200/80 pb-6">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
@@ -71,7 +58,6 @@ export default async function AdminLogsPage() {
           initialStats={initialData.stats}
           courses={courses}
         />
-      </PageContainer>
-    </AdminShell>
+    </PageContainer>
   );
 }

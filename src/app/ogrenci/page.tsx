@@ -1,18 +1,14 @@
 import Link from "next/link";
-import Image from "next/image";
-import { redirect } from "next/navigation";
 
-import { auth, signOut } from "@/auth";
-import { BrandMark } from "@/components/brand/brand-mark";
 import { PageContainer } from "@/components/layout/page-container";
 import { StudentProfileSection } from "@/components/student/student-profile-section";
-import { StudentNotifications } from "@/components/student/student-notifications";
 import { ActiveAttendanceBanner } from "@/components/student/active-attendance-banner";
 import { AbsenceLimitMeter } from "@/components/student/absence-limit-meter";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MaterialIcon } from "@/components/ui/icons";
-import { prisma } from "@/lib/db";
+import { StatusMessage } from "@/components/ui/status-message";
+import { requireStudent } from "@/lib/auth/authorization";
 import { listStudentCourses } from "@/lib/students/service";
 import { getStudentActiveSessions } from "@/lib/attendance/session-service";
 
@@ -21,109 +17,35 @@ type StudentPageProps = {
 };
 
 export default async function StudentPage({ searchParams }: StudentPageProps) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/giris");
-  if (session.user.role !== "STUDENT") redirect("/ogretmen");
+  const student = await requireStudent();
 
-  const [student, enrollments, activeSessions, params] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { name: true, email: true, schoolNumber: true, image: true },
-    }),
-    listStudentCourses(session.user.id),
-    getStudentActiveSessions(session.user.id),
+  const [enrollments, activeSessions, params] = await Promise.all([
+    listStudentCourses(student.id),
+    getStudentActiveSessions(student.id),
     searchParams,
   ]);
-  if (!student) redirect("/giris");
 
   const uyari = params?.uyari;
   const isPhotoMissing = !student.image;
 
   return (
-    <main className="min-h-dvh bg-background">
-      <header className="border-b border-outline-variant bg-surface-container-lowest/80 backdrop-blur-lg sticky top-0 z-20">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
-          <Link href="/ogrenci" className="flex min-w-0 shrink items-center gap-2 font-h3 text-h3 text-primary">
-            <BrandMark className="size-8" priority />
-            <span className="truncate text-sm font-bold sm:text-base">DersDevam</span>
-          </Link>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <StudentNotifications />
-
-            <div className="flex items-center gap-1.5">
-              <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-outline-variant bg-surface-container">
-                {student.image ? (
-                  <Image
-                    src={student.image}
-                    alt={student.name ?? "Öğrenci"}
-                    width={32}
-                    height={32}
-                    unoptimized
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <MaterialIcon name="person" className="text-lg text-on-surface-variant" />
-                )}
-              </div>
-              <span className="hidden font-label-sm text-label-sm text-on-surface sm:inline">
-                {student.name ?? student.email}
-              </span>
-            </div>
-            <form
-              action={async () => {
-                "use server";
-                await signOut({ redirectTo: "/giris" });
-              }}
-            >
-              <button
-                type="submit"
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 text-xs font-medium text-on-surface-variant transition-colors hover:border-error/40 hover:bg-error-container/20 hover:text-error"
-                title="Çıkış yap"
-              >
-                <MaterialIcon name="logout" className="text-base" />
-                <span className="hidden sm:inline">Çıkış yap</span>
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-
-
-      <PageContainer width="compact" className="grid gap-6">
+    <PageContainer width="compact" className="grid gap-6">
         {uyari === "fotograf_gerekli" && (
-          <div className="flex items-start gap-3 rounded-lg border border-error-container bg-error-container/30 p-4 text-on-error-container">
-            <MaterialIcon name="error" className="mt-0.5 text-xl text-error" />
-            <div>
-              <p className="font-semibold">Yoklama İçin Profil Fotoğrafı Zorunludur</p>
-              <p className="mt-0.5 font-body-sm text-body-sm">
-                QR kod okutarak yoklamaya katılabilmek için lütfen profil fotoğrafınızı yükleyin.
-              </p>
-            </div>
-          </div>
+          <StatusMessage variant="error" title="Profil fotoğrafı gerekli">
+            Yoklamaya katılmak için profil fotoğrafınızı yükleyin.
+          </StatusMessage>
         )}
 
         {uyari === "numara_gerekli" && (
-          <div className="flex items-start gap-3 rounded-lg border border-error-container bg-error-container/30 p-4 text-on-error-container">
-            <MaterialIcon name="error" className="mt-0.5 text-xl text-error" />
-            <div>
-              <p className="font-semibold">Öğrenci Numarası Doğrulanmalıdır</p>
-              <p className="mt-0.5 font-body-sm text-body-sm">
-                Yoklamaya katılabilmek için öğrenci numaranızı doğrulamanız gerekmektedir.
-              </p>
-            </div>
-          </div>
+          <StatusMessage variant="error" title="Öğrenci numarası gerekli">
+            Yoklamaya katılmak için öğrenci numaranızı doğrulayın.
+          </StatusMessage>
         )}
 
         {isPhotoMissing && !uyari && (
-          <div className="flex items-start gap-3 rounded-lg border border-error-container bg-error-container/20 p-4 text-on-error-container">
-            <MaterialIcon name="warning" className="mt-0.5 text-xl text-error" />
-            <div>
-              <p className="font-semibold">Profil Fotoğrafı Eksik (Zorunlu)</p>
-              <p className="mt-0.5 font-body-sm text-body-sm">
-                Yoklama güvenliği kapsamında öğrencilerin profil fotoğrafı eklemesi zorunludur. Lütfen aşağıdaki alandan fotoğrafınızı yükleyin.
-              </p>
-            </div>
-          </div>
+          <StatusMessage variant="warning" title="Profil fotoğrafınız eksik">
+            Fotoğraf isteyen derslerin yoklaması için aşağıdaki alandan fotoğrafınızı yükleyin.
+          </StatusMessage>
         )}
 
         <ActiveAttendanceBanner initialSessions={activeSessions} />
@@ -133,17 +55,9 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
           <p className="mt-2 font-body-lg text-body-lg text-on-surface-variant">
             Profil bilgilerinizi yönetin ve ders yoklamalarına katılın.
           </p>
-          <div className="mt-4 flex items-start gap-3 rounded-xl border border-error bg-error-container p-4">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-error opacity-40" />
-              <span className="relative flex h-8 w-8 animate-pulse items-center justify-center rounded-full bg-error text-lg font-bold text-on-error">
-                !
-              </span>
-            </div>
-            <p className="font-body-lg text-body-lg text-on-error-container">
-              Bu sistem şu an geliştirme sürecinde olduğu için hatalı veriler vb. olabilir. Lütfen yoklama verilerini ciddiye almayınız.
-            </p>
-          </div>
+          <StatusMessage variant="warning" title="Geliştirme sürümü" className="mt-4">
+            Gösterilen yoklama verileri test amaçlıdır ve kesin sonuç olarak değerlendirilmemelidir.
+          </StatusMessage>
         </section>
 
         <StudentProfileSection student={student} />
@@ -257,7 +171,6 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
             )}
           </div>
         </section>
-      </PageContainer>
-    </main>
+    </PageContainer>
   );
 }

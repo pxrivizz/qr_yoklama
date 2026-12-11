@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 
 import { BrandMark } from "@/components/brand/brand-mark";
 import { MaterialIcon } from "@/components/ui/icons";
@@ -17,6 +18,7 @@ const navItems = [
   { label: "Genel bakış", href: "#genel-bakis", icon: "space_dashboard" },
   { label: "Destek kayıtları", href: "#destek", icon: "support_agent" },
   { label: "Sistem logları", href: "/admin/loglar", icon: "receipt_long" },
+  { label: "Akademik dönemler", href: "#donemler", icon: "date_range" },
   { label: "Öğretmenler", href: "#ogretmenler", icon: "group" },
   { label: "Yöneticiler", href: "#yoneticiler", icon: "admin_panel_settings" },
 ];
@@ -93,13 +95,13 @@ export function AdminShell({ email, children, onSignOut }: AdminShellProps) {
   const sidebar = (
     <div className="flex h-full flex-col border-r border-white/[0.08] bg-[#09131f] text-white">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-5">
-        <a href="/admin#genel-bakis" onClick={close} className="flex items-center gap-3">
+        <Link href="/admin#genel-bakis" onClick={close} className="flex items-center gap-3">
           <BrandMark variant="sidebar" className="size-10" priority />
           <div>
             <p className="text-base font-semibold tracking-tight">DersDevam</p>
             <p className="mt-0.5 text-xs text-white/50">Yönetim Portalı</p>
           </div>
-        </a>
+        </Link>
         <button ref={closeButtonRef} type="button" onClick={close} className="grid size-9 place-items-center rounded-lg text-white/60 hover:bg-white/[0.08] hover:text-white lg:hidden" aria-label="Menüyü kapat">
           <MaterialIcon name="close" className="text-xl" />
         </button>
@@ -112,7 +114,7 @@ export function AdminShell({ email, children, onSignOut }: AdminShellProps) {
             : pathname === "/admin" && activeHref === item.href;
 
           return (
-            <a
+            <Link
               key={item.href}
               href={pathname === "/admin" || !item.href.startsWith("#") ? item.href : `/admin${item.href}`}
               onClick={() => { setActiveHref(item.href); close(); }}
@@ -129,7 +131,7 @@ export function AdminShell({ email, children, onSignOut }: AdminShellProps) {
                 className={cn("text-[20px]", isActive ? "text-[#6ffbbe]" : "text-white/45 group-hover:text-white")}
               />
               {item.label}
-            </a>
+            </Link>
           );
         })}
       </nav>

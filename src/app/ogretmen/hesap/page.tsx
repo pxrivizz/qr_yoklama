@@ -1,21 +1,18 @@
 import { redirect } from "next/navigation";
 
-import { TeacherLayout } from "@/components/layout/teacher-layout";
 import { PageContainer } from "@/components/layout/page-container";
 import { PasswordChangeForm } from "@/components/teacher/password-change-form";
 import { requireActualTeacher } from "@/lib/auth/authorization";
 
 export default async function TeacherAccountPage() {
-  let teacher;
   try {
-    teacher = await requireActualTeacher();
+    await requireActualTeacher();
   } catch {
     redirect("/ogretmen");
   }
 
   return (
-    <TeacherLayout userName={teacher.name ?? teacher.email} pageTitle="Hesap Ayarları">
-      <PageContainer width="compact">
+    <PageContainer width="compact">
         <div className="mb-5">
           <h1 className="font-h1 text-h1 text-on-surface">Hesap güvenliği</h1>
           <p className="mt-2 text-on-surface-variant">Giriş şifrenizi doğrulayarak güvenle değiştirebilirsiniz.</p>
@@ -27,7 +24,6 @@ export default async function TeacherAccountPage() {
             <PasswordChangeForm />
           </div>
         </section>
-      </PageContainer>
-    </TeacherLayout>
+    </PageContainer>
   );
 }

@@ -16,8 +16,8 @@ type NavItem = {
 };
 
 const mainNavItems: NavItem[] = [
-  { label: "Genel bakış", href: "/ogretmen", icon: "dashboard" },
-  { label: "Derslerim", href: "/ogretmen/dersler", icon: "menu_book", activePrefix: "/ogretmen/ders" },
+  { label: "Derslerim", href: "/ogretmen", icon: "dashboard" },
+  { label: "Ders ayarları", href: "/ogretmen/dersler", icon: "menu_book", activePrefix: "/ogretmen/ders" },
 ];
 
 function isActive(pathname: string, item: NavItem) {
@@ -154,19 +154,8 @@ export function SideNav({ open = false, onClose }: SideNavProps) {
         })}
       </nav>
 
-      <div className="border-t border-white/[0.08] p-4">
-        <div className="rounded-xl bg-white/[0.045] p-3.5 ring-1 ring-inset ring-white/[0.07]">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-400/10 text-emerald-300">
-              <MaterialIcon name="qr_code_2" className="text-lg" />
-            </span>
-            <p className="text-xs font-semibold text-white">Sınıf içi yoklama</p>
-          </div>
-          <p className="mt-2.5 text-xs leading-5 text-neutral-400">
-            Ders kartından yoklamayı başlatın ve yenilenen QR kodunu sınıfla paylaşın.
-          </p>
-        </div>
-        <p className="mt-3 text-center text-[10px] font-medium uppercase tracking-[0.16em] text-neutral-400">
+      <div className="border-t border-white/[0.08] px-4 py-5">
+        <p className="text-center text-[10px] font-medium uppercase tracking-[0.16em] text-neutral-400">
           DersDevam · Öğretim Portalı
         </p>
       </div>

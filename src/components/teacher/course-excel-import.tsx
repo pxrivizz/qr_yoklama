@@ -102,12 +102,12 @@ export function CourseExcelImport({
   return (
     <section className={cn(
       "rounded-xl border border-outline-variant bg-surface-container-low p-4 sm:p-5",
-      compact && "border-dashed bg-surface-container-lowest",
+      compact && "rounded-none border-0 bg-transparent p-0 sm:p-0",
     )}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 gap-3">
           {compact && (
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary-container text-on-secondary-container" aria-hidden="true">
+            <span className="inline-flex size-8 shrink-0 items-center justify-center text-primary" aria-hidden="true">
               <MaterialIcon name="table_view" />
             </span>
           )}
@@ -115,9 +115,6 @@ export function CourseExcelImport({
             <h3 className="font-h3 text-h3 text-on-surface">Öğrencileri içeri aktar</h3>
             <p className="mt-1 max-w-xl font-body-md text-body-md text-on-surface-variant">
               Fakülte kullanıcıları, ilgili dersin karşısındaki “Derse kayıtlı öğrenciler” butonuna basarak Excel formatında indirdikleri listeyi bu alana yüklemelidir. Yabancı Diller Yüksekokulu kullanıcıları ise ders yoklama listesini indirerek sisteme yüklemelidir.
-            </p>
-            <p className="mt-1.5 font-label-sm text-label-sm text-on-surface-variant">
-              Desteklenen kolonlar: <span className="font-medium text-on-surface">Adı Soyadı (veya Ad + Soyad), Öğrenci No, Alış/Ö.Not (veya Zorunlu)</span>. Hazırlık listelerinde Adı, Soyadı ve Öğrenci No yeterlidir.
             </p>
           </div>
         </div>

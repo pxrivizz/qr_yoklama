@@ -1,9 +1,11 @@
+"use client";
+
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
-import { DeleteCourseButton } from "@/components/teacher/delete-course-button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { AttendanceStartModal } from "@/components/teacher/attendance-start-modal";
+import { DeleteCourseButton } from "@/components/teacher/delete-course-button";
 import type { PreparatoryDayPlan } from "@/lib/attendance/slot";
 
 type CourseListItemProps = {
@@ -12,12 +14,10 @@ type CourseListItemProps = {
     name: string;
     code: string;
     hasActiveSession: boolean;
-    allAttendanceSessionCount: number;
-    plannedSessionCount: number;
-    weeklySessionCount: number;
-    totalWeeks: number;
     attendanceMode: "STANDARD" | "PREPARATORY";
     preparatoryDayPlans: PreparatoryDayPlan[];
+    totalWeeks: number;
+    weeklySessionCount: number;
     completedSessions: Array<{
       id: string;
       slotType: "WEEKLY" | "CALENDAR_PERIOD";
@@ -26,6 +26,8 @@ type CourseListItemProps = {
       sessionDate: string | null;
       lessonPeriod: number | null;
     }>;
+    allAttendanceSessionCount: number;
+    plannedSessionCount: number;
     _count: {
       enrollments: number;
       attendanceSessions: number;
@@ -57,7 +59,7 @@ export function CourseListItem({ course }: CourseListItemProps) {
             aria-label={`${course.name} ders ilerlemesi`}
             aria-valuemin={0}
             aria-valuemax={planned}
-            aria-valuenow={completed}
+            aria-valuenow={Math.min(completed, planned)}
           >
             <div className="progress-gradient h-full rounded-full" style={{ width: `${progress}%` }} />
           </div>
@@ -68,7 +70,7 @@ export function CourseListItem({ course }: CourseListItemProps) {
 
       <div className="flex shrink-0 flex-wrap items-center gap-1 sm:gap-2">
         {course.hasActiveSession ? (
-          <ButtonLink href={`/ogretmen/ders/${course.id}/yoklama`} variant="primary" size="md">
+          <ButtonLink href={`/ogretmen/ders/${course.id}/yoklama`} variant="primary" size="sm">
             Yoklamaya dön
           </ButtonLink>
         ) : (
@@ -80,19 +82,24 @@ export function CourseListItem({ course }: CourseListItemProps) {
             totalWeeks={course.totalWeeks}
             weeklySessionCount={course.weeklySessionCount}
             completedSessions={course.completedSessions}
+            renderTrigger={(onOpen) => (
+              <Button type="button" size="sm" onClick={onOpen}>
+                Yoklama başlat
+              </Button>
+            )}
           />
         )}
+        <ButtonLink href={`/ogretmen/ders/${course.id}/ogrenciler`} variant="secondary" size="sm">
+          Öğrenci listesi
+        </ButtonLink>
+        <ButtonLink href={`/ogretmen/ders/${course.id}/rapor`} variant="secondary" size="sm">
+          Yoklama geçmişi
+        </ButtonLink>
         <Link
           href={`/ogretmen/ders/${course.id}/manuel`}
           className="rounded-lg px-3 py-2 font-label-sm text-label-sm text-on-surface-variant transition-[background-color,color,box-shadow] duration-150 hover:bg-surface-container hover:text-on-surface hover:shadow-sm"
         >
           Manuel yoklama
-        </Link>
-        <Link
-          href={`/ogretmen/ders/${course.id}/rapor`}
-          className="rounded-lg px-3 py-2 font-label-sm text-label-sm text-on-surface-variant transition-[background-color,color,box-shadow] duration-150 hover:bg-surface-container hover:text-on-surface hover:shadow-sm"
-        >
-          Rapor
         </Link>
         <Link
           href={`/ogretmen/ders/${course.id}`}

@@ -9,7 +9,7 @@ import { ImpersonationBanner } from "@/components/admin/impersonation-banner";
 type TeacherShellProps = {
   userName: string;
   userImage?: string | null;
-  pageTitle: string;
+  pageTitle?: string;
   showSearch?: boolean;
   searchPlaceholder?: string;
   children: React.ReactNode;
@@ -33,12 +33,23 @@ export function TeacherShell({
   const previousPathRef = useRef(pathname);
   const openSidebar = useCallback(() => setSidebarOpen(true), []);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+  const resolvedPageTitle = pageTitle || (
+    pathname === "/ogretmen" ? "Derslerim"
+      : pathname === "/ogretmen/dersler" ? "Ders ayarları"
+        : pathname === "/ogretmen/hesap" ? "Hesap ayarları"
+          : pathname.endsWith("/manuel") ? "Manuel yoklama"
+            : pathname.endsWith("/rapor") ? "Yoklama raporu"
+              : pathname.endsWith("/ogrenciler") ? "Öğrenci listesi"
+                : "Ders ayarları"
+  );
 
   useEffect(() => {
     if (previousPathRef.current === pathname) return;
     previousPathRef.current = pathname;
     mainRef.current?.focus({ preventScroll: true });
   }, [pathname]);
+
+  if (pathname.endsWith("/yoklama")) return children;
 
   return (
     <div className="min-h-dvh bg-background">
@@ -54,9 +65,9 @@ export function TeacherShell({
       />
       <div inert={sidebarOpen ? true : undefined}>
         <TopAppBar
-          title={pageTitle}
-          showSearch={showSearch}
-          searchPlaceholder={searchPlaceholder}
+          title={resolvedPageTitle}
+          showSearch={showSearch ?? pathname === "/ogretmen/dersler"}
+          searchPlaceholder={searchPlaceholder ?? "Ders kodu veya adı ara…"}
           userName={userName}
           userImage={userImage}
           userRole={isImpersonating ? "Yönetici · Öğretmen görünümü" : "Öğretim elemanı"}

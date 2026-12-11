@@ -1,225 +1,232 @@
 import Link from "next/link";
 
-import { TeacherLayout } from "@/components/layout/teacher-layout";
 import { PageContainer } from "@/components/layout/page-container";
+import { DashboardAttendancePicker } from "@/components/teacher/dashboard-attendance-picker";
+import { AcademicPeriodSelect } from "@/components/teacher/academic-period-select";
 import { ButtonLink } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
-import { CourseCreateModal } from "@/components/teacher/course-create-modal";
-import { AttendanceStartModal } from "@/components/teacher/attendance-start-modal";
-import { getTeacherDashboardData } from "@/lib/dashboard/service";
+import { parseSessionDate, WEEKDAYS, weekdayForSessionDate } from "@/lib/attendance/slot";
 import { requireTeacher } from "@/lib/auth/authorization";
+import { getTeacherDashboardData } from "@/lib/dashboard/service";
+import { formatTurkeyDateTime } from "@/lib/date-time";
+import { listAcademicPeriods } from "@/lib/academic-periods/service";
 
-function formatDate(date: Date) {
-  return new Intl.DateTimeFormat("tr-TR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date);
-}
+const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
-export default async function TeacherDashboard() {
-  const teacher = await requireTeacher();
+const weekdayFormatter = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  weekday: "long",
+});
 
-  const { stats, coursesSummary } =
-    await getTeacherDashboardData(teacher.id);
-
-  const today = formatDate(new Date());
+function DateTile({ date }: { date: string }) {
+  const day = weekdayForSessionDate(date);
+  const weekday = WEEKDAYS.find(({ weekday }) => weekday === day)?.shortLabel ??
+    (day === 6 ? "Cmt" : "Paz");
 
   return (
-    <TeacherLayout
-      userName={teacher.name ?? teacher.email}
-      userImage={teacher.image}
-      pageTitle="Genel bakış"
+    <time
+      dateTime={date}
+      aria-label={dateFormatter.format(parseSessionDate(date))}
+      className="grid size-14 shrink-0 content-center justify-items-center gap-0.5 rounded-xl bg-surface-container"
     >
-      <PageContainer>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <span className="text-xs font-medium text-on-surface-variant">{today}</span>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-on-surface sm:text-3xl">
-              Genel bakış
-            </h1>
-            <p className="mt-1 text-sm text-on-surface-variant">
-              Derslerinizi ve yoklamaları yönetin.
-            </p>
-          </div>
+      <span className="text-xl leading-none font-bold tabular-nums text-on-surface">{Number(date.slice(-2))}</span>
+      <span className="text-[11px] leading-none font-semibold uppercase text-on-surface-variant">{weekday}</span>
+    </time>
+  );
+}
 
-          <div className="flex w-full items-center gap-2.5 sm:w-auto">
-            <ButtonLink
-              href="/ogretmen/dersler"
-              variant="secondary"
-              className="min-h-11 flex-1 px-4 text-xs sm:flex-none"
+export default async function TeacherDashboard({
+  searchParams,
+}: {
+  searchParams?: Promise<{ period?: string }>;
+}) {
+  const teacher = await requireTeacher();
+  const [periods, params] = await Promise.all([listAcademicPeriods(), searchParams]);
+  const selectedPeriod = periods.find((period) => period.id === params?.period)
+    ?? periods.find((period) => period.isActive)
+    ?? periods[0];
+  const now = new Date();
+  const { today, activeCourses, todayCourses, upcoming, standardCourses, alertStudentCount, hasCourses } =
+    await getTeacherDashboardData(teacher.id, now, selectedPeriod?.id);
+  const [activeCourse] = activeCourses;
+  const hasMultipleActiveCourses = activeCourses.length > 1;
+
+  const attendanceCourses = [
+    ...todayCourses.flatMap((course) =>
+      !course.active && course.nextPeriod ? [{
+        ...course,
+        initialCalendarSlot: { sessionDate: today, lessonPeriod: course.nextPeriod },
+      }] : [],
+    ),
+    ...standardCourses,
+  ];
+
+  return (
+    <PageContainer width="wide" className="@container sm:py-9 lg:px-10">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <time dateTime={today} className="text-sm font-medium text-on-surface-variant">
+            {dateFormatter.format(now)}
+          </time>
+          <h1 className="mt-1.5 text-[clamp(2rem,4vw,3rem)] leading-tight font-bold tracking-[-0.045em] text-on-surface">
+            Derslerim
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-end justify-end gap-3">
+          {selectedPeriod && (
+            <AcademicPeriodSelect
+              periods={periods.map(({ id, name }) => ({ id, name }))}
+              selectedId={selectedPeriod.id}
+            />
+          )}
+          {activeCourse ? (
+            <Link
+              href={hasMultipleActiveCourses ? "#acik-yoklamalar" : `/ogretmen/ders/${activeCourse.id}/yoklama`}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#97d8b9] bg-[#ebfaf2] px-3.5 text-sm font-semibold text-[#155a40] transition-colors hover:bg-[#dcf5e7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              Tüm dersler
-            </ButtonLink>
-            <CourseCreateModal />
-          </div>
-        </div>
-
-        {/*
-          Öğretmen özet widget'ları geçici olarak devre dışı bırakıldı.
-          Yeniden etkinleştirmek için bu JSX yorumunu kaldırın.
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="rounded-xl border border-neutral-200/80 bg-white p-5">
-            <span className="text-xs font-medium text-neutral-500">Toplam Ders</span>
-            <p className="mt-2 text-3xl font-semibold tracking-tight text-neutral-900 tabular-nums">
-              {stats.totalCourses}
-            </p>
-            <span className="mt-1 block text-xs text-neutral-400">Aktif ders</span>
-          </div>
-
-          <div className="rounded-xl border border-neutral-200/80 bg-white p-5">
-            <span className="text-xs font-medium text-neutral-500">Kayıtlı Öğrenci</span>
-            <p className="mt-2 text-3xl font-semibold tracking-tight text-neutral-900 tabular-nums">
-              {stats.totalEnrollments}
-            </p>
-            <span className="mt-1 block text-xs text-neutral-400">Toplam mevcut</span>
-          </div>
-
-          <div className="rounded-xl border border-neutral-200/80 bg-white p-5">
-            <span className="text-xs font-medium text-neutral-500">Aktif Oturum</span>
-            <p className="mt-2 text-3xl font-semibold tracking-tight text-neutral-900 tabular-nums">
-              {stats.activeSessions}
-            </p>
-            <span className="mt-1 block text-xs text-neutral-400">
-              {stats.activeSessions > 0 ? "Devam eden yoklama" : "Açık oturum yok"}
+              <span className="size-2 rounded-full bg-[#238657]" aria-hidden="true" />
+              {hasMultipleActiveCourses ? `${activeCourses.length} açık yoklama` : "Yoklamaya dön"}
+              <MaterialIcon name="arrow_forward" className="text-[17px]" />
+            </Link>
+          ) : (
+            <span className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-sm font-medium text-on-surface-variant">
+              <span className="size-2 rounded-full bg-on-surface-variant/65" aria-hidden="true" />
+              Açık yoklama yok
             </span>
-          </div>
-
-          <div className="rounded-xl border border-neutral-200/80 bg-white p-5">
-            <span className="text-xs font-medium text-neutral-500">Genel Katılım</span>
-            <p className="mt-2 text-3xl font-semibold tracking-tight text-neutral-900 tabular-nums">
-              %{stats.overallAttendanceRate}
-            </p>
-            <span className="mt-1 block text-xs text-neutral-400">
-              {stats.presentCount} katılım / {stats.absentCount} devamsızlık
-            </span>
-          </div>
+          )}
         </div>
-        */}
+      </header>
 
-        <div className="mt-8 space-y-6">
-          {stats.alertStudentCount > 0 && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-              <div className="flex items-start gap-2.5">
-                <MaterialIcon name="warning" className="mt-0.5 text-lg text-amber-700" />
-                <div>
-                  <span className="text-xs font-semibold text-amber-900">Devamsızlık sınırı uyarısı</span>
-                  <p className="mt-0.5 text-xs text-amber-800">
-                    Toplam <strong>{stats.alertStudentCount} öğrenci</strong> belirlenen devamsızlık sınırına ulaştı.
-                  </p>
-                </div>
+      <div className="mt-6 grid items-stretch gap-4 @min-[720px]:grid-cols-[minmax(0,1.23fr)_minmax(0,1fr)]">
+        <section
+          aria-labelledby="quick-attendance-title"
+          className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl bg-[#102246] p-5 text-white sm:p-7 @min-[720px]:min-h-[390px]"
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute top-6 right-6 -z-10 grid grid-cols-2 gap-3 text-[#9ab8eb]/10 sm:gap-4">
+            {[0, 1, 2].map((square) => (
+              <span
+                key={square}
+                className="flex size-12 items-center justify-center border-[7px] border-current last:col-start-2 sm:size-17 sm:border-[9px]"
+              >
+                <span className="size-3 bg-current sm:size-4" />
+              </span>
+            ))}
+          </div>
+          <div className="flex size-14 items-center justify-center rounded-xl bg-white/12">
+            <MaterialIcon name="qr_code_scanner" className="text-[30px]" />
+          </div>
+          <h2 id="quick-attendance-title" className="mt-5 text-3xl leading-tight font-bold tracking-tight sm:text-[2.4rem]">
+            Yoklama başlat
+          </h2>
+          <div className="mt-auto pt-7">
+            {attendanceCourses.length > 0 ? (
+              <DashboardAttendancePicker courses={attendanceCourses} />
+            ) : (
+              <>
+                <p className="mb-4 text-sm text-white/80">
+                  {hasCourses ? "Şu anda başlatılabilecek bir yoklama yok." : "Yoklamaya başlamak için bir ders ekleyin."}
+                </p>
+                <Link
+                  href="/ogretmen/dersler"
+                  className="flex min-h-12 w-fit items-center gap-2 rounded-lg bg-white/12 px-4 text-sm font-semibold text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-300"
+                >
+                  Ders ayarları <MaterialIcon name="arrow_forward" className="text-[17px]" />
+                </Link>
+              </>
+            )}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="lesson-plan-title"
+          className="min-w-0 rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-7"
+        >
+          <div className="flex items-center justify-between gap-3 pb-5">
+            <h2 id="lesson-plan-title" className="text-2xl font-bold tracking-tight text-on-surface">Ders planı</h2>
+            <MaterialIcon name="calendar_today" className="text-[23px] text-on-surface-variant" />
+          </div>
+          <div className="flex items-start gap-4 border-t border-outline-variant py-5">
+            <DateTile date={today} />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-bold leading-6 text-on-surface">Bugün</h3>
+              {todayCourses.length === 0 ? (
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  {hasCourses && !upcoming ? "Ders programı tanımlı değil" : "Planlı ders yok"}
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-3">
+                  {todayCourses.map((course) => (
+                    <li key={course.id} className="[overflow-wrap:anywhere]">
+                      <p className="text-sm font-semibold text-on-surface">{course.name}</p>
+                      <p className="text-xs leading-5 text-on-surface-variant">
+                        {course.lessonCount} ders saati
+                        {course.active ? " · Yoklama açık" : !course.nextPeriod && " · Yoklamalar tamamlandı"}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+          {upcoming && (
+            <div className="flex items-start gap-4 border-t border-outline-variant pt-5">
+              <DateTile date={upcoming.date} />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-bold leading-6 text-on-surface">
+                  {weekdayFormatter.format(parseSessionDate(upcoming.date))}
+                </h3>
+                <ul className="mt-2 space-y-3">
+                  {upcoming.courses.map((course) => (
+                    <li key={course.id} className="[overflow-wrap:anywhere]">
+                      <p className="text-sm font-semibold text-on-surface">{course.name}</p>
+                      <p className="text-xs leading-5 text-on-surface-variant">{course.lessonCount} ders saati</p>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           )}
+        </section>
+      </div>
 
-          <div>
-            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
-              <h2 className="text-base font-semibold text-on-surface">Dersler</h2>
-              <Link
-                href="/ogretmen/dersler"
-                className="rounded-sm text-xs font-medium text-on-surface-variant underline-offset-4 hover:text-on-surface hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                Tümünü gör ({stats.totalCourses}) &rarr;
-              </Link>
-            </div>
-
-            {coursesSummary.length === 0 ? (
-              <div className="mt-6 rounded-xl border border-dashed border-outline bg-surface-container-lowest p-8 text-center">
-                <p className="text-sm text-on-surface-variant">Henüz ders kaydı bulunmuyor.</p>
-                <div className="mt-4">
-                  <CourseCreateModal />
+      {hasMultipleActiveCourses && (
+        <section id="acik-yoklamalar" aria-labelledby="active-attendance-title" className="mt-6 scroll-mt-24 rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-7">
+          <h2 id="active-attendance-title" className="text-lg font-bold text-on-surface">Açık yoklamalar</h2>
+          <ul className="mt-3 divide-y divide-outline-variant">
+            {activeCourses.map((course) => (
+              <li key={course.id} className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0">
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <p className="text-sm font-semibold text-on-surface">{course.code} · {course.name}</p>
+                  <p className="mt-0.5 text-xs text-on-surface-variant">{formatTurkeyDateTime(course.startedAt)}</p>
                 </div>
-              </div>
-            ) : (
-              <div className="mt-4 divide-y divide-outline-variant overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest">
-                {coursesSummary.map((c) => (
-                  <div
-                    key={c.id}
-                    className="p-4 transition-colors hover:bg-surface-container-low sm:p-5"
-                  >
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded border border-outline-variant bg-surface-container px-2 py-0.5 font-mono text-xs text-on-surface-variant">
-                            {c.code}
-                          </span>
-                          {c.hasActiveSession && (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary">
-                              <span className="size-1.5 rounded-full bg-secondary" aria-hidden="true" />
-                              Oturum açık
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="mt-1.5 line-clamp-2 text-sm font-semibold text-on-surface sm:truncate">
-                          {c.name}
-                        </h3>
-                        <span className="mt-0.5 block text-xs text-on-surface-variant">
-                          {c.hasActiveSession
-                            ? "Yoklama oturumu devam ediyor"
-                            : `${c.enrollmentCount} öğrenci kayıtlı`}
-                        </span>
-                      </div>
+                <ButtonLink href={`/ogretmen/ders/${course.id}/yoklama`} variant="secondary" size="sm">
+                  Yoklamaya dön
+                </ButtonLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-                      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:flex sm:w-auto">
-                        {c.hasActiveSession ? (
-                          <ButtonLink
-                            href={`/ogretmen/ders/${c.id}/yoklama`}
-                            size="sm"
-                            variant="primary"
-                            className="min-h-10 px-3.5 text-xs"
-                          >
-                            Yoklamaya dön
-                          </ButtonLink>
-                        ) : (
-                          <AttendanceStartModal
-                            courseId={c.id}
-                            courseName={c.name}
-                            attendanceMode={c.attendanceMode}
-                            preparatoryDayPlans={c.preparatoryDayPlans}
-                            totalWeeks={c.totalWeeks}
-                            weeklySessionCount={c.weeklySessionCount}
-                            completedSessions={c.completedSessionSlots}
-                          />
-                        )}
-                        <ButtonLink
-                          href={`/ogretmen/ders/${c.id}/rapor`}
-                          size="sm"
-                          variant="secondary"
-                          className="min-h-10 px-3.5 text-xs"
-                        >
-                          Rapor
-                        </ButtonLink>
-                        <ButtonLink
-                          href={`/ogretmen/ders/${c.id}`}
-                          size="sm"
-                          variant="secondary"
-                          className="min-h-10 px-3.5 text-xs"
-                        >
-                          Ayarlar
-                        </ButtonLink>
-                      </div>
-                    </div>
-
-                    <div className="mt-3.5">
-                      <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                        <span>{c.completedSessions} / {c.plannedSessions} oturum</span>
-                        <span className="font-medium text-on-surface tabular-nums">%{c.progress}</span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-container">
-                        <div
-                          className="h-full rounded-full bg-primary transition-[width] duration-300"
-                          style={{ width: `${c.progress}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+      {alertStudentCount > 0 && (
+        <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <MaterialIcon name="warning" className="mt-0.5 text-lg text-amber-700" />
+          <div>
+            <p className="text-sm text-amber-900">
+              <strong>{alertStudentCount} öğrenci kaydı</strong> devamsızlık sınırına ulaştı.
+            </p>
+            <Link href="/ogretmen/dersler" className="mt-1 inline-block text-xs font-medium text-amber-900 underline underline-offset-4">
+              Ders raporlarına git
+            </Link>
           </div>
         </div>
-      </PageContainer>
-    </TeacherLayout>
+      )}
+    </PageContainer>
   );
 }
