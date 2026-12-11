@@ -5,7 +5,6 @@ import { getSiteUrl } from "@/lib/site-url";
 const publicRoutes = [
   { path: "/", priority: 1, changeFrequency: "monthly" },
   { path: "/giris", priority: 0.8, changeFrequency: "monthly" },
-  { path: "/rehber-demo", priority: 0.7, changeFrequency: "monthly" },
   { path: "/cerez-politikasi", priority: 0.3, changeFrequency: "yearly" },
   { path: "/kullanim-kosullari", priority: 0.3, changeFrequency: "yearly" },
 ] as const;

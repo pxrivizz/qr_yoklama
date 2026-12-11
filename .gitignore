@@ -46,3 +46,13 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# local agent & audit workspaces
+/.agents/
+/.claude/
+/.impeccable/
+/agent/
+/audits/
+/generated_images/
+/skills-lock.json
+/PRODUCT.md

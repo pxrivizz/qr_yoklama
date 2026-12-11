@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     ".agents/**",
+    "agent/skills/**",
+    "scrollcraft/builds/**",
     "node_modules_*/**",
     ".node_modules_*/**",
   ]),
