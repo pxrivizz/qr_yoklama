@@ -30,6 +30,10 @@ const courseFields = {
     .max(24)
     .transform((value) => value.toLocaleUpperCase("tr-TR"))
     .pipe(z.string().regex(/^[A-Z0-9ÇĞİÖŞÜ_-]+$/u)),
+  branchCode: z.string().trim().max(24)
+    .transform((value) => value.toLocaleUpperCase("tr-TR"))
+    .pipe(z.string().regex(/^[\p{L}\p{N}_-]*$/u, "Şube kodunda yalnızca harf, rakam, tire ve alt çizgi kullanın."))
+    .optional(),
   schoolLat: z.number().min(-90).max(90),
   schoolLng: z.number().min(-180).max(180),
   allowedRadiusMeters: z.number().int().min(10).max(2_000),

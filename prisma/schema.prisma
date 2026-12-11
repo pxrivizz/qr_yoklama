@@ -1,6 +1,7 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -181,8 +182,10 @@ model Authenticator {
 model Course {
   id                  String                     @id @default(cuid())
   teacherId           String
+  academicPeriodId    String?
   name                String
   code                String
+  branchCode          String                     @default("")
   schoolLat           Float
   schoolLng           Float
   allowedRadiusMeters Int                        @default(100)
@@ -195,6 +198,7 @@ model Course {
   createdAt           DateTime                   @default(now())
   updatedAt           DateTime                   @updatedAt
   teacher             User                       @relation("CourseTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  academicPeriod      AcademicPeriod?             @relation(fields: [academicPeriodId], references: [id], onDelete: SetNull)
   members             CourseMember[]
   attendancePolicy    CourseAttendancePolicy?
   enrollments         Enrollment[]
@@ -203,9 +207,24 @@ model Course {
   qrScanLogs          QrScanLog[]
   notifications       Notification[]
 
-  @@unique([teacherId, code])
+  @@unique([teacherId, code, branchCode], map: "Course_active_teacher_code_branch_key", where: raw("\"archivedAt\" IS NULL"))
   @@index([teacherId])
+  @@index([academicPeriodId])
   @@index([archivedAt])
+}
+
+model AcademicPeriod {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  startsOn  DateTime @db.Date
+  endsOn    DateTime @db.Date
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  courses   Course[]
+
+  @@unique([isActive], map: "AcademicPeriod_single_active_key", where: raw("\"isActive\" = true"))
+  @@index([isActive])
 }
 
 model CourseMember {

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
@@ -26,9 +27,15 @@ export async function previewEnrollments(
   teacherId: string,
   courseId: string,
   rows: ParsedEnrollmentRow[],
+  db: Prisma.TransactionClient = prisma,
 ) {
-  await assertOwnedCourse(teacherId, courseId);
-  const existing = await prisma.enrollment.findMany({
+  const course = await db.course.findFirst({
+    where: { id: courseId, ...courseAccessWhere(teacherId, "ENROLLMENT_MANAGE") },
+    select: { id: true },
+  });
+  if (!course) throw new ApiError(404, "COURSE_NOT_FOUND", "Ders bulunamadı.");
+
+  const existing = await db.enrollment.findMany({
     where: {
       courseId,
       schoolNumberOnList: { in: rows.map((row) => row.schoolNumber).filter(Boolean) },
@@ -38,12 +45,7 @@ export async function previewEnrollments(
   const existingNumbers = new Set(existing.map((row) => row.schoolNumberOnList));
   const previewRows: EnrollmentPreviewRow[] = rows.map((row) => ({
     ...row,
-    action:
-      row.errors.length > 0
-        ? "ERROR"
-        : existingNumbers.has(row.schoolNumber)
-          ? "UPDATE"
-          : "CREATE",
+    action: row.errors.length ? "ERROR" : existingNumbers.has(row.schoolNumber) ? "UPDATE" : "CREATE",
   }));
 
   const validRows = previewRows.filter((row) => row.action !== "ERROR");
@@ -69,109 +71,100 @@ export async function importEnrollments(
   courseId: string,
   rows: ParsedEnrollmentRow[],
   context: RequestContext,
+  transaction?: Prisma.TransactionClient,
 ) {
-  const preview = await previewEnrollments(teacherId, courseId, rows);
-  if (preview.summary.invalid > 0) {
-    throw new ApiError(
-      422,
-      "INVALID_ENROLLMENT_ROWS",
-      "Hatalı satırlar düzeltilmeden öğrenci listesi kaydedilemez.",
+  async function runImport(tx: Prisma.TransactionClient) {
+    const preview = await previewEnrollments(teacherId, courseId, rows, tx);
+    if (preview.summary.invalid > 0) {
+      throw new ApiError(
+        422,
+        "INVALID_ENROLLMENT_ROWS",
+        preview.rows.find((row) => row.action === "ERROR")?.errors[0] ?? "Hatalı satırlar düzeltilmeden öğrenci listesi kaydedilemez.",
+      );
+    }
+
+    const schoolNumbers = rows.map((row) => row.schoolNumber);
+    const [existingEnrollments, studentCandidates] = await Promise.all([
+      tx.enrollment.findMany({
+        where: { courseId, schoolNumberOnList: { in: schoolNumbers } },
+        select: { schoolNumberOnList: true, matchedUserId: true },
+      }),
+      tx.user.findMany({
+        where: { roles: { has: "STUDENT" }, schoolNumber: { in: schoolNumbers } },
+        select: { id: true, schoolNumber: true, normalizedName: true },
+      }),
+    ]);
+    const existingByNumber = new Map(
+      existingEnrollments.map((enrollment) => [enrollment.schoolNumberOnList, enrollment]),
     );
+    const studentsByIdentity = new Map<string, typeof studentCandidates>();
+    for (const student of studentCandidates) {
+      if (!student.schoolNumber || !student.normalizedName) continue;
+      const key = `${student.schoolNumber}\u0000${student.normalizedName}`;
+      const candidates = studentsByIdentity.get(key) ?? [];
+      candidates.push(student);
+      studentsByIdentity.set(key, candidates);
+    }
+
+    for (const row of rows) {
+      const existingEnrollment = existingByNumber.get(row.schoolNumber);
+      const candidates = studentsByIdentity.get(
+        `${row.schoolNumber}\u0000${row.normalizedName}`,
+      );
+      const matchedStudent = candidates?.length === 1 ? candidates[0] : undefined;
+      const shouldAutoMatch = !existingEnrollment?.matchedUserId && matchedStudent;
+      const enrollment = await tx.enrollment.upsert({
+        where: {
+          courseId_schoolNumberOnList: {
+            courseId,
+            schoolNumberOnList: row.schoolNumber,
+          },
+        },
+        create: {
+          courseId,
+          fullNameOnList: row.fullName,
+          normalizedNameOnList: row.normalizedName,
+          schoolNumberOnList: row.schoolNumber,
+          isMandatory: row.isMandatory,
+          matchedUserId: matchedStudent?.id,
+          matchedAt: matchedStudent ? new Date() : undefined,
+        },
+        update: {
+          fullNameOnList: row.fullName,
+          normalizedNameOnList: row.normalizedName,
+          isMandatory: row.isMandatory,
+          matchedUserId: shouldAutoMatch ? matchedStudent.id : undefined,
+          matchedAt: shouldAutoMatch ? new Date() : undefined,
+          archivedAt: null,
+        },
+        select: { id: true, matchedUserId: true },
+      });
+      if (enrollment.matchedUserId) {
+        await tx.attendanceRecord.updateMany({
+          where: { enrollmentId: enrollment.id, studentId: null },
+          data: { studentId: enrollment.matchedUserId },
+        });
+      }
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorId: teacherId,
+        action: "ENROLLMENTS_IMPORTED",
+        entityType: "Course",
+        entityId: courseId,
+        after: {
+          total: preview.summary.total,
+          created: preview.summary.create,
+          updated: preview.summary.update,
+        },
+        ...context,
+      },
+    });
+    return preview.summary;
   }
 
-  await prisma.$transaction(
-    async (tx) => {
-      const ownedCourse = await tx.course.findFirst({
-      where: { id: courseId, ...courseAccessWhere(teacherId, "ENROLLMENT_MANAGE") },
-        select: { id: true },
-      });
-      if (!ownedCourse) {
-        throw new ApiError(404, "COURSE_NOT_FOUND", "Ders bulunamadı.");
-      }
-
-      const schoolNumbers = rows.map((row) => row.schoolNumber);
-      const [existingEnrollments, studentCandidates] = await Promise.all([
-        tx.enrollment.findMany({
-          where: { courseId, schoolNumberOnList: { in: schoolNumbers } },
-          select: { schoolNumberOnList: true, matchedUserId: true },
-        }),
-        tx.user.findMany({
-          where: { roles: { has: "STUDENT" }, schoolNumber: { in: schoolNumbers } },
-          select: { id: true, schoolNumber: true, normalizedName: true },
-        }),
-      ]);
-      const existingByNumber = new Map(
-        existingEnrollments.map((enrollment) => [enrollment.schoolNumberOnList, enrollment]),
-      );
-      const studentsByIdentity = new Map<string, typeof studentCandidates>();
-      for (const student of studentCandidates) {
-        if (!student.schoolNumber || !student.normalizedName) continue;
-        const key = `${student.schoolNumber}\u0000${student.normalizedName}`;
-        const candidates = studentsByIdentity.get(key) ?? [];
-        candidates.push(student);
-        studentsByIdentity.set(key, candidates);
-      }
-
-      for (const row of rows) {
-        const existingEnrollment = existingByNumber.get(row.schoolNumber);
-        const candidates = studentsByIdentity.get(
-          `${row.schoolNumber}\u0000${row.normalizedName}`,
-        );
-        const matchedStudent = candidates?.length === 1 ? candidates[0] : undefined;
-        const shouldAutoMatch = !existingEnrollment?.matchedUserId && matchedStudent;
-        const enrollment = await tx.enrollment.upsert({
-          where: {
-            courseId_schoolNumberOnList: {
-              courseId,
-              schoolNumberOnList: row.schoolNumber,
-            },
-          },
-          create: {
-            courseId,
-            fullNameOnList: row.fullName,
-            normalizedNameOnList: row.normalizedName,
-            schoolNumberOnList: row.schoolNumber,
-            isMandatory: row.isMandatory,
-            matchedUserId: matchedStudent?.id,
-            matchedAt: matchedStudent ? new Date() : undefined,
-          },
-          update: {
-            fullNameOnList: row.fullName,
-            normalizedNameOnList: row.normalizedName,
-            isMandatory: row.isMandatory,
-            matchedUserId: shouldAutoMatch ? matchedStudent.id : undefined,
-            matchedAt: shouldAutoMatch ? new Date() : undefined,
-            archivedAt: null,
-          },
-          select: { id: true, matchedUserId: true },
-        });
-        if (enrollment.matchedUserId) {
-          await tx.attendanceRecord.updateMany({
-            where: { enrollmentId: enrollment.id, studentId: null },
-            data: { studentId: enrollment.matchedUserId },
-          });
-        }
-      }
-
-      await tx.auditLog.create({
-        data: {
-          actorId: teacherId,
-          action: "ENROLLMENTS_IMPORTED",
-          entityType: "Course",
-          entityId: courseId,
-          after: {
-            total: preview.summary.total,
-            created: preview.summary.create,
-            updated: preview.summary.update,
-          },
-          ...context,
-        },
-      });
-    },
-    { timeout: 20_000 },
-  );
-
-  return preview.summary;
+  return transaction ? runImport(transaction) : prisma.$transaction(runImport, { timeout: 20_000 });
 }
 
 export type CourseStudentItem = {

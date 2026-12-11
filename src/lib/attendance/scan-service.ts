@@ -65,7 +65,7 @@ export async function inspectAttendanceToken(
 
   if (studentId) {
     const enrollment = await prisma.enrollment.findFirst({
-      where: { courseId: tokenRecord.session.course.id, matchedUserId: studentId },
+      where: { courseId: tokenRecord.session.course.id, matchedUserId: studentId, archivedAt: null },
       select: { id: true },
     });
 
@@ -96,6 +96,7 @@ export async function inspectAttendanceToken(
     courseId: tokenRecord.session.course.id,
     courseName: tokenRecord.session.course.name,
     courseCode: tokenRecord.session.course.code,
+    requiresLocation: resolveAttendancePolicy(tokenRecord.session.policySnapshot).locationMode === "REQUIRED",
   };
 }
 
@@ -377,6 +378,16 @@ export async function recordAttendanceScan(
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Concurrent scans may proceed together, while closing the session requires an exclusive write lock.
+      const activeSessions = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "AttendanceSession"
+        WHERE "id" = ${attendanceSession.id} AND "status" = 'ACTIVE'
+        FOR SHARE
+      `;
+      if (activeSessions.length === 0 || tokenRecord.expiresAt.getTime() <= Date.now()) {
+        throw new ApiError(410, "QR_EXPIRED", "Yoklama kapandı veya QR kodunun süresi doldu.");
+      }
+
       if (policy.deviceMode === "REQUIRED") {
         await tx.attendanceDeviceClaim.create({
           data: {

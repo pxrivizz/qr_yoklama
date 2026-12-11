@@ -250,7 +250,21 @@ export async function getActiveSessionState(
     },
     include: {
       course: { select: { name: true, code: true, _count: { select: { enrollments: true } } } },
-      _count: { select: { attendanceRecords: true } },
+      attendanceRecords: {
+        where: { status: { in: ["PRESENT", "LATE", "FLAGGED"] } },
+        orderBy: { recordedAt: "desc" },
+        select: {
+          id: true,
+          recordedAt: true,
+          status: true,
+          enrollment: {
+            select: {
+              fullNameOnList: true,
+              schoolNumberOnList: true,
+            },
+          },
+        },
+      },
     },
   });
 
@@ -269,8 +283,15 @@ export async function getActiveSessionState(
     sessionIndexInWeek: session.sessionIndexInWeek,
     sessionDate: session.sessionDate ? sessionDateKey(session.sessionDate) : null,
     lessonPeriod: session.lessonPeriod,
-    presentCount: session._count.attendanceRecords,
+    presentCount: session.attendanceRecords.length,
     enrollmentCount: session.course._count.enrollments,
+    attendees: session.attendanceRecords.map((record) => ({
+      id: record.id,
+      name: record.enrollment.fullNameOnList,
+      schoolNumber: record.enrollment.schoolNumberOnList,
+      recordedAt: record.recordedAt.toISOString(),
+      status: record.status,
+    })),
     qrDataUrl: dataUrl,
     scanUrl,
     expiresAt: tokenRecord.expiresAt.toISOString(),
@@ -295,10 +316,13 @@ export async function closeAttendanceSession(
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.attendanceSession.update({
-      where: { id: session.id },
+    const closed = await tx.attendanceSession.updateMany({
+      where: { id: session.id, status: "ACTIVE" },
       data: { status: "CLOSED", endedAt: new Date() },
     });
+    if (closed.count === 0) {
+      throw new ApiError(404, "SESSION_NOT_FOUND", "Aktif yoklama oturumu bulunamadı.");
+    }
 
     await tx.auditLog.create({
       data: {

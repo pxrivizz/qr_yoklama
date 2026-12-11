@@ -23,6 +23,13 @@ describe("ders API sözleşmesi", () => {
     expect(parsed.allowedIpRanges).toEqual(["10.20.0.0/16", "2001:db8::/32"]);
   });
 
+  it("şube kodunu normalize eder ve şubesiz eski istekleri kabul eder", () => {
+    expect(createCourseSchema.parse({ ...validCourse, branchCode: " a-2 " }).branchCode).toBe("A-2");
+    expect(createCourseSchema.parse(validCourse).branchCode).toBeUndefined();
+    expect(updateCourseSchema.parse({ name: "Yeni ders adı" })).not.toHaveProperty("branchCode");
+    expect(() => updateCourseSchema.parse({ branchCode: "1 / 2" })).toThrow();
+  });
+
   it("geçersiz CIDR ve koordinatları reddeder", () => {
     expect(() =>
       createCourseSchema.parse({

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   attendanceRecordFindFirst: vi.fn(),
   attendanceAttemptCreate: vi.fn(),
   transaction: vi.fn(),
+  lockActiveSession: vi.fn(),
   transactionRecordCreate: vi.fn(),
   transactionAttemptCreate: vi.fn(),
   transactionDeviceClaimCreate: vi.fn(),
@@ -90,7 +91,9 @@ const input = {
 
 describe("recordAttendanceScan device reuse protection", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    tokenRecord.expiresAt = new Date(Date.now() + 60_000);
+    mocks.lockActiveSession.mockResolvedValue([{ id: attendanceSession.id }]);
     mocks.verifyQrToken.mockResolvedValue({ sessionId: attendanceSession.id });
     mocks.qrTokenFindUnique.mockResolvedValue(tokenRecord);
     mocks.userFindUnique
@@ -117,6 +120,7 @@ describe("recordAttendanceScan device reuse protection", () => {
       .mockResolvedValueOnce({ id: "record-a" });
     mocks.transaction.mockImplementation(async (callback) =>
       callback({
+        $queryRaw: mocks.lockActiveSession,
         attendanceRecord: { create: mocks.transactionRecordCreate },
         attendanceAttempt: { create: mocks.transactionAttemptCreate },
         attendanceDeviceClaim: { create: mocks.transactionDeviceClaimCreate },
@@ -196,5 +200,15 @@ describe("recordAttendanceScan device reuse protection", () => {
         result: "INVALID_QR",
       }),
     );
+  });
+
+  it("does not write attendance if the session closed before the transaction locked it", async () => {
+    mocks.lockActiveSession.mockResolvedValueOnce([]);
+
+    await expect(recordAttendanceScan("student-a", input, {}, createAttendanceDeviceId()))
+      .rejects.toMatchObject({ status: 410, code: "QR_EXPIRED" });
+
+    expect(mocks.transactionRecordCreate).not.toHaveBeenCalled();
+    expect(mocks.transactionDeviceClaimCreate).not.toHaveBeenCalled();
   });
 });

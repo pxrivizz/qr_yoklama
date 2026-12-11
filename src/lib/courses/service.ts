@@ -6,14 +6,18 @@ import type { RequestContext } from "@/lib/http/request-context";
 import { calculatePlannedSessionCount } from "@/lib/attendance/schedule";
 import { sessionDateKey, weekdayForSessionDate } from "@/lib/attendance/slot";
 import { DEFAULT_ATTENDANCE_POLICY, type AttendancePolicy } from "@/lib/attendance/policy";
+import type { ParsedEnrollmentRow } from "@/lib/enrollments/excel-parser";
+import { importEnrollments } from "@/lib/enrollments/service";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 
+import { courseNameWithoutBranch, importedCourseName } from "./imported-course-name";
 import type { CreateCourseInput, UpdateCourseInput } from "./schema";
 
 const courseSelect = {
   id: true,
   name: true,
   code: true,
+  branchCode: true,
   schoolLat: true,
   schoolLng: true,
   allowedRadiusMeters: true,
@@ -96,6 +100,7 @@ function auditSnapshot(course: {
   id: string;
   name: string;
   code: string;
+  branchCode: string;
   schoolLat: number;
   schoolLng: number;
   allowedRadiusMeters: number;
@@ -109,6 +114,7 @@ function auditSnapshot(course: {
     id: course.id,
     name: course.name,
     code: course.code,
+    branchCode: course.branchCode,
     schoolLat: course.schoolLat,
     schoolLng: course.schoolLng,
     allowedRadiusMeters: course.allowedRadiusMeters,
@@ -150,6 +156,7 @@ export async function createTeacherCourse(
   teacherId: string,
   input: CreateCourseInput,
   context: RequestContext,
+  enrollments?: ParsedEnrollmentRow[],
 ) {
   const { preparatoryDayPlans, attendancePolicy, ...courseInput } = input;
   const derivedWeeklySessionCount = input.attendanceMode === "PREPARATORY"
@@ -160,15 +167,23 @@ export async function createTeacherCourse(
     networkMode: courseInput.allowedIpRanges.length > 0 ? "REQUIRED" : "DISABLED",
   };
   const course = await prisma.$transaction(async (tx) => {
+    const activePeriod = await tx.academicPeriod.findFirst({
+      where: { isActive: true },
+      select: { id: true },
+    });
     const created = await tx.course.create({
       data: {
         ...courseInput,
+        name: courseInput.branchCode
+          ? (importedCourseName(courseNameWithoutBranch(courseInput.name), courseInput.branchCode) ?? courseInput.name)
+          : courseInput.name,
         weeklySessionCount: derivedWeeklySessionCount,
         preparatoryDayPlans: input.attendanceMode === "PREPARATORY"
           ? { create: preparatoryDayPlans }
           : undefined,
         mandatoryAlertLimit: input.mandatoryAlertLimit ?? null,
         teacherId,
+        academicPeriodId: activePeriod?.id,
         members: { create: { userId: teacherId, role: "OWNER" } },
         attendancePolicy: { create: effectiveAttendancePolicy },
       },
@@ -185,8 +200,9 @@ export async function createTeacherCourse(
       },
     });
 
+    if (enrollments) await importEnrollments(teacherId, created.id, enrollments, context, tx);
     return created;
-  });
+  }, { timeout: enrollments ? 20_000 : 5_000 });
 
   return getTeacherCourse(teacherId, course.id);
 }
@@ -253,6 +269,11 @@ export async function updateTeacherCourse(
     }
 
     const courseUpdate = { ...input };
+    if (input.branchCode !== undefined || (input.name !== undefined && current.branchCode)) {
+      const branchCode = input.branchCode ?? current.branchCode;
+      const name = input.name ?? current.name;
+      courseUpdate.name = importedCourseName(courseNameWithoutBranch(name), branchCode) ?? name;
+    }
     delete courseUpdate.preparatoryDayPlans;
     delete courseUpdate.attendancePolicy;
     const updated = await tx.course.update({
