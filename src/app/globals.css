@@ -154,6 +154,12 @@ body {
   font-family: var(--font-sans);
 }
 
+select option,
+select optgroup {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
 html {
   scroll-padding-top: 5rem;
 }

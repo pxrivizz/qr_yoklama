@@ -11,6 +11,7 @@ type AttendanceCourse = Omit<ModalProps, "courseId" | "courseName" | "renderTrig
   id: string;
   name: string;
   code: string;
+  todayScheduleLabel?: string;
 };
 
 function StartAttendanceButton({ onClick }: { onClick?: () => void }) {
@@ -27,7 +28,10 @@ function StartAttendanceButton({ onClick }: { onClick?: () => void }) {
 }
 
 export function DashboardAttendancePicker({ courses }: { courses: AttendanceCourse[] }) {
-  const [courseId, setCourseId] = useState("");
+  const defaultTodayCourse = courses.filter((item) => item.todayScheduleLabel);
+  const [courseId, setCourseId] = useState(() =>
+    defaultTodayCourse.length === 1 ? defaultTodayCourse[0].id : "",
+  );
   const course = courses.find((item) => item.id === courseId) ??
     (courses.length === 1 ? courses[0] : undefined);
   const branch = course?.name.match(/^(.*?)\s+-\s+(Şube\s+.+)$/iu);
@@ -38,22 +42,33 @@ export function DashboardAttendancePicker({ courses }: { courses: AttendanceCour
         Ders seçin
         <span className="relative mt-2 block rounded-xl">
           <select
-            className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+            className="peer absolute inset-0 z-10 h-full w-full cursor-pointer bg-white text-slate-900 opacity-0 [color-scheme:light]"
             value={course?.id ?? ""}
             onChange={(event) => setCourseId(event.target.value)}
           >
-            <option value="" disabled>Ders seçin</option>
+            <option value="" disabled className="bg-white text-slate-500">
+              Ders seçin
+            </option>
             {courses.map((item) => (
-              <option key={item.id} value={item.id}>{item.code} · {item.name}</option>
+              <option key={item.id} value={item.id} className="bg-white text-slate-900">
+                {item.code} · {item.name}
+                {item.todayScheduleLabel ? ` (Bugün · ${item.todayScheduleLabel})` : ""}
+              </option>
             ))}
           </select>
           <span
             aria-hidden="true"
-            className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-white/30 bg-black/25 px-4 py-2.5 peer-hover:border-white/60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-300"
+            className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-white/30 bg-black/25 px-4 py-2.5 text-white peer-hover:border-white/60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-300"
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {course ? `${course.code} · ${branch?.[1] ?? course.name}` : "Ders seçin"}
-              {branch && <span className="mt-0.5 block text-xs font-normal text-white/75">{branch[2]}</span>}
+              {(branch || course?.todayScheduleLabel) && (
+                <span className="mt-0.5 block text-xs font-normal text-white/75">
+                  {[branch?.[2], course?.todayScheduleLabel ? `Bugün · ${course.todayScheduleLabel}` : undefined]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              )}
             </span>
             <MaterialIcon name="expand_more" className="shrink-0 text-xl text-white/85" />
           </span>

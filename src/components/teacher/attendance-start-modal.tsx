@@ -21,7 +21,25 @@ type CompletedSession = {
   sessionIndexInWeek: number | null;
   sessionDate: string | null;
   lessonPeriod: number | null;
+  startedAt?: string | null;
 };
+
+const completedSessionDateFormatter = new Intl.DateTimeFormat("tr-TR", {
+  timeZone: "Europe/Istanbul",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function formatCompletedSessionDate(session: CompletedSession): string | null {
+  const rawDate = session.startedAt
+    ? new Date(session.startedAt)
+    : session.sessionDate
+      ? new Date(`${session.sessionDate}T00:00:00Z`)
+      : null;
+  if (!rawDate || Number.isNaN(rawDate.getTime())) return null;
+  return completedSessionDateFormatter.format(rawDate);
+}
 
 type AttendanceStartModalProps = {
   courseId: string;
@@ -92,15 +110,44 @@ export function AttendanceStartModal({
     ? lessonCountForDate(preparatoryDayPlans, sessionDate)
     : 0;
 
+  const activeCompletedSessions = useMemo(
+    () => completedSessions.filter((session) => !removedSessionIds.includes(session.id)),
+    [completedSessions, removedSessionIds],
+  );
+  const completedByKey = useMemo(() => {
+    const map = new Map<string, CompletedSession>();
+    for (const session of activeCompletedSessions) {
+      const key =
+        session.slotType === "CALENDAR_PERIOD" && session.sessionDate && session.lessonPeriod
+          ? preparatorySlotKey(session.sessionDate, session.lessonPeriod)
+          : weeklySlotKey(session.weekNumber ?? 0, session.sessionIndexInWeek ?? 0);
+      map.set(key, session);
+    }
+    return map;
+  }, [activeCompletedSessions]);
+
   const selectedSessionKey = preparatory
     ? preparatorySlotKey(sessionDate, lessonPeriod)
     : weeklySlotKey(weekNumber, sessionIndexInWeek);
-  const selectedCompletedSession = completedSessions.find((session) => {
-    if (removedSessionIds.includes(session.id)) return false;
-    return session.slotType === "CALENDAR_PERIOD" && session.sessionDate && session.lessonPeriod
-      ? preparatorySlotKey(session.sessionDate, session.lessonPeriod) === selectedSessionKey
-      : weeklySlotKey(session.weekNumber ?? 0, session.sessionIndexInWeek ?? 0) === selectedSessionKey;
-  });
+  const selectedCompletedSession = completedByKey.get(selectedSessionKey);
+  const completedInSelectedSlotGroup = useMemo(() => {
+    if (preparatory) {
+      return activeCompletedSessions
+        .filter((session) => session.slotType === "CALENDAR_PERIOD" && session.sessionDate === sessionDate && session.lessonPeriod !== null)
+        .sort((a, b) => (a.lessonPeriod ?? 0) - (b.lessonPeriod ?? 0))
+        .map((session) => {
+          const dateText = formatCompletedSessionDate(session);
+          return `${session.lessonPeriod}. ders: ${dateText ? `${dateText} tarihinde` : "daha önce"} yoklama alındı`;
+        });
+    }
+    return activeCompletedSessions
+      .filter((session) => session.slotType !== "CALENDAR_PERIOD" && session.weekNumber === weekNumber && session.sessionIndexInWeek !== null)
+      .sort((a, b) => (a.sessionIndexInWeek ?? 0) - (b.sessionIndexInWeek ?? 0))
+      .map((session) => {
+        const dateText = formatCompletedSessionDate(session);
+        return `Oturum ${session.sessionIndexInWeek}: ${dateText ? `${dateText} tarihinde` : "daha önce"} yoklama alındı`;
+      });
+  }, [activeCompletedSessions, preparatory, sessionDate, weekNumber]);
 
   function clearSelectionState() {
     setShowResetConfirmation(false);
@@ -249,7 +296,16 @@ export function AttendanceStartModal({
                   {selectedDayLessonCount === 0 ? (
                     <option value={1}>Seçilen gün ders yok</option>
                   ) : Array.from({ length: selectedDayLessonCount }, (_, index) => index + 1)
-                    .map((period) => <option key={period} value={period}>{period}. ders</option>)}
+                    .map((period) => {
+                      const completed = completedByKey.get(preparatorySlotKey(sessionDate, period));
+                      const dateText = completed ? formatCompletedSessionDate(completed) : null;
+                      const suffix = completed
+                        ? dateText
+                          ? ` · ${dateText} tarihinde alındı`
+                          : " · Yoklama alındı"
+                        : "";
+                      return <option key={period} value={period}>{period}. ders{suffix}</option>;
+                    })}
                 </select>
               </label>
             </div>
@@ -280,9 +336,29 @@ export function AttendanceStartModal({
                   className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
                 >
                   {Array.from({ length: weeklySessionCount }, (_, index) => index + 1)
-                    .map((index) => <option key={index} value={index}>Oturum {index}</option>)}
+                    .map((index) => {
+                      const completed = completedByKey.get(weeklySlotKey(weekNumber, index));
+                      const dateText = completed ? formatCompletedSessionDate(completed) : null;
+                      const suffix = completed
+                        ? dateText
+                          ? ` · ${dateText} tarihinde alındı`
+                          : " · Yoklama alındı"
+                        : "";
+                      return <option key={index} value={index}>Oturum {index}{suffix}</option>;
+                    })}
                 </select>
               </label>
+            </div>
+          )}
+
+          {completedInSelectedSlotGroup.length > 0 && (
+            <div className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-on-surface-variant">
+              {completedInSelectedSlotGroup.map((info) => (
+                <span key={info} className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-secondary" aria-hidden="true" />
+                  {info}
+                </span>
+              ))}
             </div>
           )}
 
