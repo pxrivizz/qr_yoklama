@@ -60,6 +60,20 @@ describe("ders API sözleşmesi", () => {
     expect(() => updateCourseSchema.parse({})).toThrow();
   });
 
+  it("fakülte dersinde gün ve saat dilimlerini doğrular", () => {
+    const parsed = createCourseSchema.parse({
+      ...validCourse,
+      scheduleSlots: [{ weekday: 2, startTime: "09:30", endTime: "11:20" }],
+    });
+    expect(parsed.scheduleSlots).toEqual([{ weekday: 2, startTime: "09:30", endTime: "11:20" }]);
+    expect(() =>
+      createCourseSchema.parse({
+        ...validCourse,
+        scheduleSlots: [{ weekday: 2, startTime: "11:30", endTime: "09:30" }],
+      }),
+    ).toThrow();
+  });
+
   it("hazırlık sınıfında günlere göre ders sayısı ister", () => {
     const preparatoryDayPlans = [
       { weekday: 1, lessonCount: 8 },

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
@@ -38,6 +39,7 @@ const courseSelect = {
     select: {
       id: true,
       status: true,
+      startedAt: true,
       weekNumber: true,
       sessionIndexInWeek: true,
       sessionDate: true,
@@ -48,6 +50,10 @@ const courseSelect = {
   preparatoryDayPlans: {
     orderBy: { weekday: "asc" as const },
     select: { weekday: true, lessonCount: true },
+  },
+  scheduleSlots: {
+    orderBy: [{ weekday: "asc" }, { startTime: "asc" }],
+    select: { weekday: true, startTime: true, endTime: true },
   },
   attendancePolicy: {
     select: {
@@ -60,13 +66,13 @@ const courseSelect = {
     },
   },
   members: {
-    orderBy: { createdAt: "asc" as const },
+    orderBy: { createdAt: "asc" },
     select: {
       role: true,
       user: { select: { id: true, name: true, email: true } },
     },
   },
-} as const;
+} satisfies Prisma.CourseSelect;
 
 function serializeCourse(course: Awaited<ReturnType<typeof findOwnedCourse>>) {
   if (!course) return null;
@@ -88,8 +94,10 @@ function serializeCourse(course: Awaited<ReturnType<typeof findOwnedCourse>>) {
         sessionIndexInWeek: session.sessionIndexInWeek,
         sessionDate: session.sessionDate ? sessionDateKey(session.sessionDate) : null,
         lessonPeriod: session.lessonPeriod,
+        startedAt: session.startedAt.toISOString(),
       })),
     preparatoryDayPlans: course.preparatoryDayPlans,
+    scheduleSlots: course.scheduleSlots,
     attendancePolicy: course.attendancePolicy ?? DEFAULT_ATTENDANCE_POLICY,
     members: course.members,
     attendanceSessions: undefined,
@@ -158,7 +166,15 @@ export async function createTeacherCourse(
   context: RequestContext,
   enrollments?: ParsedEnrollmentRow[],
 ) {
-  const { preparatoryDayPlans, attendancePolicy, ...courseInput } = input;
+  const { preparatoryDayPlans, scheduleSlots, attendancePolicy, ...courseInput } = input;
+  const normalizedScheduleSlots =
+    input.attendanceMode === "STANDARD"
+      ? (scheduleSlots ?? []).map((slot) => ({
+          weekday: slot.weekday,
+          startTime: slot.startTime,
+          endTime: slot.endTime ?? null,
+        }))
+      : [];
   const derivedWeeklySessionCount = input.attendanceMode === "PREPARATORY"
     ? preparatoryDayPlans.reduce((total, plan) => total + plan.lessonCount, 0)
     : input.weeklySessionCount;
@@ -180,6 +196,9 @@ export async function createTeacherCourse(
         weeklySessionCount: derivedWeeklySessionCount,
         preparatoryDayPlans: input.attendanceMode === "PREPARATORY"
           ? { create: preparatoryDayPlans }
+          : undefined,
+        scheduleSlots: normalizedScheduleSlots.length > 0
+          ? { create: normalizedScheduleSlots }
           : undefined,
         mandatoryAlertLimit: input.mandatoryAlertLimit ?? null,
         teacherId,
@@ -275,7 +294,16 @@ export async function updateTeacherCourse(
       courseUpdate.name = importedCourseName(courseNameWithoutBranch(name), branchCode) ?? name;
     }
     delete courseUpdate.preparatoryDayPlans;
+    delete courseUpdate.scheduleSlots;
     delete courseUpdate.attendancePolicy;
+    const normalizedUpdateSlots =
+      nextAttendanceMode === "STANDARD" && input.scheduleSlots !== undefined
+        ? input.scheduleSlots.map((slot) => ({
+            weekday: slot.weekday,
+            startTime: slot.startTime,
+            endTime: slot.endTime ?? null,
+          }))
+        : undefined;
     const updated = await tx.course.update({
       where: { id: courseId },
       data: {
@@ -287,6 +315,11 @@ export async function updateTeacherCourse(
               create: nextPlans,
             }
           : { deleteMany: {} },
+        scheduleSlots: nextAttendanceMode === "PREPARATORY"
+          ? { deleteMany: {} }
+          : normalizedUpdateSlots !== undefined
+            ? { deleteMany: {}, create: normalizedUpdateSlots }
+            : undefined,
         attendancePolicy: input.attendancePolicy
           ? { upsert: { create: input.attendancePolicy, update: input.attendancePolicy } }
           : undefined,

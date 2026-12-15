@@ -21,6 +21,23 @@ const preparatoryDayPlanSchema = z.object({
   lessonCount: z.number().int().min(0).max(16),
 }).strict();
 
+const scheduleTimeSchema = z
+  .string()
+  .trim()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Saat bilgisini SS:DD biçiminde girin.");
+
+export const courseScheduleSlotSchema = z
+  .object({
+    weekday: z.number().int().min(1).max(7),
+    startTime: scheduleTimeSchema,
+    endTime: scheduleTimeSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((slot) => !slot.endTime || slot.endTime > slot.startTime, {
+    path: ["endTime"],
+    message: "Bitiş saati başlangıç saatinden sonra olmalıdır.",
+  });
+
 const courseFields = {
   name: z.string().trim().min(2).max(120),
   code: z
@@ -43,6 +60,7 @@ const courseFields = {
   totalWeeks: z.number().int().min(1).max(52),
   attendanceMode: z.enum(["STANDARD", "PREPARATORY"]),
   preparatoryDayPlans: z.array(preparatoryDayPlanSchema).max(7),
+  scheduleSlots: z.array(courseScheduleSlotSchema).max(14).optional(),
   mandatoryAlertLimit: z.number().int().min(1).max(100),
   attendancePolicy: attendancePolicySchema.optional(),
 };

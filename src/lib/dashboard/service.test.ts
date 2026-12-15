@@ -101,3 +101,58 @@ it("seçilen akademik dönemi ders sorgusuna uygular", async () => {
     where: expect.objectContaining({ academicPeriodId: "period-1" }),
   }));
 });
+
+it("standart fakülte derslerinin gün ve saat programını Bugün ve yaklaşan planda saat sırasıyla gösterir", async () => {
+  findMany.mockResolvedValueOnce([
+    {
+      id: "afternoon",
+      name: "Veri Tabanı Yönetim Sistemleri - Şube 1",
+      code: "BSM205",
+      attendanceMode: "STANDARD",
+      totalWeeks: 15,
+      weeklySessionCount: 1,
+      preparatoryDayPlans: [],
+      scheduleSlots: [{ weekday: 2, startTime: "13:30", endTime: "15:20" }],
+      mandatoryAlertLimit: null,
+      enrollments: [],
+      attendanceSessions: [],
+    },
+    {
+      id: "morning",
+      name: "Nesne Yönelimli Programlama - Şube 1",
+      code: "BSM203",
+      attendanceMode: "STANDARD",
+      totalWeeks: 15,
+      weeklySessionCount: 2,
+      preparatoryDayPlans: [],
+      scheduleSlots: [
+        { weekday: 2, startTime: "09:30", endTime: "11:20" },
+        { weekday: 4, startTime: "10:30", endTime: null },
+      ],
+      mandatoryAlertLimit: null,
+      enrollments: [],
+      attendanceSessions: [],
+    },
+  ]);
+
+  // 2026-12-15 Salı (weekday = 2)
+  const dashboard = await getTeacherDashboardData("teacher", new Date("2026-12-15T08:00:00Z"));
+
+  expect(dashboard.hasSchedule).toBe(true);
+  expect(dashboard.todayCourses.map((c) => ({ id: c.id, label: c.scheduleLabel }))).toEqual([
+    { id: "morning", label: "09:30–11:20" },
+    { id: "afternoon", label: "13:30–15:20" },
+  ]);
+  expect(dashboard.upcoming).toEqual({
+    date: "2026-12-17",
+    courses: [
+      {
+        id: "morning",
+        name: "Nesne Yönelimli Programlama - Şube 1",
+        code: "BSM203",
+        lessonCount: 1,
+        scheduleLabel: "10:30",
+      },
+    ],
+  });
+});

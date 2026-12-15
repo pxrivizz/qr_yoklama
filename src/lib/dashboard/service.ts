@@ -2,10 +2,12 @@ import "server-only";
 
 import { calculatePlannedSessionCount } from "@/lib/attendance/schedule";
 import {
+  formatScheduleTimeRange,
   lessonCountForDate,
   parseSessionDate,
   sessionDateKey,
   todayInIstanbul,
+  weekdayForSessionDate,
 } from "@/lib/attendance/slot";
 import { absenceContribution } from "@/lib/attendance/status";
 import { courseAccessWhere } from "@/lib/courses/permissions";
@@ -17,6 +19,7 @@ export async function getTeacherDashboardData(
   academicPeriodId?: string,
 ) {
   const today = todayInIstanbul(now);
+  const todayWeekday = weekdayForSessionDate(today);
   const courses = await prisma.course.findMany({
     where: {
       ...courseAccessWhere(teacherId, "ATTENDANCE_MANAGE"),
@@ -33,6 +36,10 @@ export async function getTeacherDashboardData(
       preparatoryDayPlans: {
         orderBy: { weekday: "asc" },
         select: { weekday: true, lessonCount: true },
+      },
+      scheduleSlots: {
+        orderBy: [{ weekday: "asc" }, { startTime: "asc" }],
+        select: { weekday: true, startTime: true, endTime: true },
       },
       mandatoryAlertLimit: true,
       enrollments: {
@@ -86,6 +93,7 @@ export async function getTeacherDashboardData(
       code: course.code,
       attendanceMode: course.attendanceMode,
       preparatoryDayPlans: course.preparatoryDayPlans,
+      scheduleSlots: course.scheduleSlots ?? [],
       totalWeeks: course.totalWeeks,
       weeklySessionCount: course.weeklySessionCount,
       active: active ? { startedAt: active.startedAt } : null,
@@ -96,6 +104,7 @@ export async function getTeacherDashboardData(
         sessionIndexInWeek: session.sessionIndexInWeek,
         sessionDate: session.sessionDate ? sessionDateKey(session.sessionDate) : null,
         lessonPeriod: session.lessonPeriod,
+        startedAt: session.startedAt ? session.startedAt.toISOString() : null,
       })),
     };
   });
@@ -104,31 +113,111 @@ export async function getTeacherDashboardData(
     active ? [{ id, name, code, startedAt: active.startedAt }] : [],
   ).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
 
-  const preparatoryCourses = summaries.filter((course) => course.attendanceMode === "PREPARATORY");
-  const todayCourses = preparatoryCourses.flatMap((course) => {
-    const lessonCount = lessonCountForDate(course.preparatoryDayPlans, today);
-    if (lessonCount === 0) return [];
+  const hasSchedule = summaries.some((course) =>
+    course.attendanceMode === "PREPARATORY"
+      ? course.preparatoryDayPlans.some((plan) => plan.lessonCount > 0)
+      : course.scheduleSlots.length > 0,
+  );
 
-    const completedPeriods = new Set(course.completedSessions
-      .filter((session) => session.slotType === "CALENDAR_PERIOD" && session.sessionDate === today)
-      .map((session) => session.lessonPeriod));
-    const nextPeriod = Array.from({ length: lessonCount }, (_, index) => index + 1)
-      .find((period) => !completedPeriods.has(period));
+  const todayPreparatoryCourses = summaries
+    .filter((course) => course.attendanceMode === "PREPARATORY")
+    .flatMap((course) => {
+      const lessonCount = lessonCountForDate(course.preparatoryDayPlans, today);
+      if (lessonCount === 0) return [];
 
-    return [{ ...course, lessonCount, nextPeriod }];
-  });
+      const completedPeriods = new Set(
+        course.completedSessions
+          .filter((session) => session.slotType === "CALENDAR_PERIOD" && session.sessionDate === today)
+          .map((session) => session.lessonPeriod),
+      );
+      const nextPeriod = Array.from({ length: lessonCount }, (_, index) => index + 1)
+        .find((period) => !completedPeriods.has(period));
 
-  let upcoming: { date: string; courses: { id: string; name: string; code: string; lessonCount: number }[] } | null = null;
+      return [{
+        ...course,
+        lessonCount,
+        nextPeriod,
+        scheduleLabel: `${lessonCount} ders saati`,
+        sortTime: "99:99",
+        canStartToday: !course.active && Boolean(nextPeriod),
+      }];
+    });
+
+  const todayStandardCourses = summaries
+    .filter((course) => course.attendanceMode === "STANDARD")
+    .flatMap((course) => {
+      const daySlots = course.scheduleSlots.filter((slot) => slot.weekday === todayWeekday);
+      if (daySlots.length === 0) return [];
+
+      const plannedTotal = calculatePlannedSessionCount(course.weeklySessionCount, course.totalWeeks);
+      const hasRemaining = course.completedSessions.length < plannedTotal;
+      const scheduleLabel = daySlots
+        .map((slot) => formatScheduleTimeRange(slot.startTime, slot.endTime))
+        .join(", ");
+
+      return [{
+        ...course,
+        lessonCount: daySlots.length,
+        nextPeriod: undefined as number | undefined,
+        scheduleLabel,
+        sortTime: daySlots[0]?.startTime ?? "99:99",
+        canStartToday: !course.active && hasRemaining,
+      }];
+    });
+
+  const todayCourses = [...todayStandardCourses, ...todayPreparatoryCourses]
+    .sort((a, b) => a.sortTime.localeCompare(b.sortTime) || a.name.localeCompare(b.name, "tr-TR"));
+
+  let upcoming: {
+    date: string;
+    courses: { id: string; name: string; code: string; lessonCount: number; scheduleLabel: string }[];
+  } | null = null;
   const nextDate = parseSessionDate(today);
-  for (let offset = 1; preparatoryCourses.length > 0 && offset <= 7; offset++) {
+  for (let offset = 1; hasSchedule && offset <= 7; offset++) {
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
     const date = sessionDateKey(nextDate);
-    const scheduled = preparatoryCourses.flatMap(({ id, name, code, preparatoryDayPlans }) => {
-      const lessonCount = lessonCountForDate(preparatoryDayPlans, date);
-      return lessonCount > 0 ? [{ id, name, code, lessonCount }] : [];
-    });
+    const weekday = weekdayForSessionDate(nextDate);
+    const scheduled = summaries
+      .flatMap((course) => {
+        if (course.attendanceMode === "PREPARATORY") {
+          const lessonCount = lessonCountForDate(course.preparatoryDayPlans, date);
+          return lessonCount > 0
+            ? [{
+                id: course.id,
+                name: course.name,
+                code: course.code,
+                lessonCount,
+                scheduleLabel: `${lessonCount} ders saati`,
+                sortTime: "99:99",
+              }]
+            : [];
+        }
+        const daySlots = course.scheduleSlots.filter((slot) => slot.weekday === weekday);
+        if (daySlots.length === 0) return [];
+        return [{
+          id: course.id,
+          name: course.name,
+          code: course.code,
+          lessonCount: daySlots.length,
+          scheduleLabel: daySlots
+            .map((slot) => formatScheduleTimeRange(slot.startTime, slot.endTime))
+            .join(", "),
+          sortTime: daySlots[0]?.startTime ?? "99:99",
+        }];
+      })
+      .sort((a, b) => a.sortTime.localeCompare(b.sortTime) || a.name.localeCompare(b.name, "tr-TR"));
+
     if (scheduled.length > 0) {
-      upcoming = { date, courses: scheduled };
+      upcoming = {
+        date,
+        courses: scheduled.map((item) => ({
+          id: item.id,
+          name: item.name,
+          code: item.code,
+          lessonCount: item.lessonCount,
+          scheduleLabel: item.scheduleLabel,
+        })),
+      };
       break;
     }
   }
@@ -147,5 +236,6 @@ export async function getTeacherDashboardData(
     standardCourses,
     alertStudentCount,
     hasCourses: courses.length > 0,
+    hasSchedule,
   };
 }

@@ -4,10 +4,16 @@ import { useRouter } from "next/navigation";
 import { FormEvent, type ReactNode, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { MaterialIcon } from "@/components/ui/icons";
 import { Input, Textarea } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status-message";
 import { CourseLocationNetwork } from "@/components/teacher/course-location-network";
-import { WEEKDAYS, type PreparatoryDayPlan } from "@/lib/attendance/slot";
+import {
+  SCHEDULE_WEEKDAYS,
+  WEEKDAYS,
+  type CourseScheduleSlotItem,
+  type PreparatoryDayPlan,
+} from "@/lib/attendance/slot";
 import { courseNameWithoutBranch } from "@/lib/courses/imported-course-name";
 import { DEFAULT_CAMPUS_LOCATION } from "@/lib/locations/campus-locations";
 
@@ -26,6 +32,7 @@ type EditableCourse = {
   totalWeeks: number;
   attendanceMode: "STANDARD" | "PREPARATORY";
   preparatoryDayPlans: PreparatoryDayPlan[];
+  scheduleSlots?: CourseScheduleSlotItem[];
   mandatoryAlertLimit: number | null;
   attendancePolicy: {
     photoMode: VerificationMode;
@@ -144,6 +151,18 @@ export function CourseForm({
     (total, plan) => total + plan.lessonCount,
     0,
   );
+  const [scheduleSlots, setScheduleSlots] = useState<Array<{ weekday: number; startTime: string; endTime: string }>>(
+    () =>
+      course?.scheduleSlots?.length
+        ? course.scheduleSlots.map((slot) => ({
+            weekday: slot.weekday,
+            startTime: slot.startTime,
+            endTime: slot.endTime ?? "",
+          }))
+        : course
+          ? []
+          : [{ weekday: 0, startTime: "", endTime: "" }],
+  );
   const [schoolLat, setSchoolLat] = useState(() =>
     roundCoordinate(course?.schoolLat ?? DEFAULT_CAMPUS_LOCATION.latitude),
   );
@@ -200,6 +219,26 @@ export function CourseForm({
     if (attendanceMode === "PREPARATORY" && preparatoryWeeklyTotal === 0) {
       validationErrors.preparatoryDayPlans = "En az bir gün için ders sayısı girin.";
     }
+    const activeScheduleRows =
+      attendanceMode === "STANDARD"
+        ? scheduleSlots.filter((slot) => slot.weekday > 0 || slot.startTime.trim() !== "" || slot.endTime.trim() !== "")
+        : [];
+    if (attendanceMode === "STANDARD") {
+      if (!isEditing && activeScheduleRows.length === 0) {
+        validationErrors.scheduleSlots = "Dersin yapılacağı en az bir gün ve başlangıç saatini seçin.";
+      } else {
+        for (const slot of activeScheduleRows) {
+          if (slot.weekday < 1 || slot.weekday > 7 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.startTime)) {
+            validationErrors.scheduleSlots = "Her ders programı satırı için gün ve başlangıç saatini seçin.";
+            break;
+          }
+          if (slot.endTime && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.endTime) || slot.endTime <= slot.startTime)) {
+            validationErrors.scheduleSlots = "Bitiş saati başlangıç saatinden sonra olmalıdır.";
+            break;
+          }
+        }
+      }
+    }
     if (
       locationMode === "REQUIRED" && maxLocationAccuracyMeters !== "" &&
       (!Number.isInteger(maxLocationAccuracyMeters) || maxLocationAccuracyMeters < 10 || maxLocationAccuracyMeters > 5000)
@@ -245,6 +284,14 @@ export function CourseForm({
       totalWeeks: Number(values.get("totalWeeks")),
       attendanceMode,
       preparatoryDayPlans: attendanceMode === "PREPARATORY" ? preparatoryDayPlans : [],
+      scheduleSlots:
+        attendanceMode === "STANDARD"
+          ? activeScheduleRows.map((slot) => ({
+              weekday: slot.weekday,
+              startTime: slot.startTime,
+              endTime: slot.endTime || null,
+            }))
+          : [],
       mandatoryAlertLimit: Number(mandatoryLimit),
       attendancePolicy: {
         photoMode,
@@ -303,6 +350,7 @@ export function CourseForm({
         setTotalWeeks(9);
         setAttendanceMode("STANDARD");
         setPreparatoryDayPlans(WEEKDAYS.map(({ weekday }) => ({ weekday, lessonCount: 0 })));
+        setScheduleSlots([{ weekday: 0, startTime: "", endTime: "" }]);
         setSchoolLat(roundCoordinate(DEFAULT_CAMPUS_LOCATION.latitude));
         setSchoolLng(roundCoordinate(DEFAULT_CAMPUS_LOCATION.longitude));
         setAllowedRadiusMeters(100);
@@ -502,6 +550,122 @@ export function CourseForm({
     </div>
   );
 
+  const standardSchedule = attendanceMode === "STANDARD" ? (
+    <div className={presentation === "create" ? "" : "rounded-lg border border-outline-variant bg-surface-container-low p-4"}>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h3 className="font-label-md text-label-md text-on-surface">Ders günü ve saati</h3>
+          <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
+            Derslerim ekranındaki günlük ders planında gösterilir.
+          </p>
+        </div>
+        {scheduleSlots.length < 7 && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => {
+              setScheduleSlots((current) => [...current, { weekday: 0, startTime: "", endTime: "" }]);
+              clearFieldError("scheduleSlots");
+            }}
+          >
+            <MaterialIcon name="add" className="text-base" /> Gün / saat ekle
+          </Button>
+        )}
+      </div>
+
+      {scheduleSlots.length > 0 && (
+        <div className="mt-3 space-y-2.5">
+          {scheduleSlots.map((slot, index) => (
+            <div
+              key={index}
+              className="grid gap-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest p-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+            >
+              <label className="block font-label-sm text-label-sm text-on-surface">
+                Gün
+                <select
+                  aria-label={`Ders günü ${index + 1}`}
+                  value={slot.weekday}
+                  onChange={(event) => {
+                    const weekday = Number(event.target.value);
+                    setScheduleSlots((current) =>
+                      current.map((item, itemIndex) => (itemIndex === index ? { ...item, weekday } : item)),
+                    );
+                    clearFieldError("scheduleSlots");
+                  }}
+                  className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                >
+                  <option value={0}>Gün seçin</option>
+                  {SCHEDULE_WEEKDAYS.map((day) => (
+                    <option key={day.weekday} value={day.weekday}>
+                      {day.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block font-label-sm text-label-sm text-on-surface">
+                Başlangıç
+                <input
+                  type="time"
+                  aria-label={`Başlangıç saati ${index + 1}`}
+                  value={slot.startTime}
+                  onChange={(event) => {
+                    const startTime = event.target.value;
+                    setScheduleSlots((current) =>
+                      current.map((item, itemIndex) => (itemIndex === index ? { ...item, startTime } : item)),
+                    );
+                    clearFieldError("scheduleSlots");
+                  }}
+                  className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md tabular-nums text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                />
+              </label>
+
+              <label className="block font-label-sm text-label-sm text-on-surface">
+                Bitiş <span className="font-normal text-on-surface-variant">(opsiyonel)</span>
+                <input
+                  type="time"
+                  aria-label={`Bitiş saati ${index + 1}`}
+                  value={slot.endTime}
+                  onChange={(event) => {
+                    const endTime = event.target.value;
+                    setScheduleSlots((current) =>
+                      current.map((item, itemIndex) => (itemIndex === index ? { ...item, endTime } : item)),
+                    );
+                    clearFieldError("scheduleSlots");
+                  }}
+                  className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md tabular-nums text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                />
+              </label>
+
+              {(isEditing || scheduleSlots.length > 1) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScheduleSlots((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                    clearFieldError("scheduleSlots");
+                  }}
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-outline-variant px-2.5 text-on-surface-variant transition-colors hover:border-error/40 hover:bg-error-container/20 hover:text-error"
+                  title="Bu gün/saat satırını kaldır"
+                  aria-label={`Ders günü ${index + 1} satırını kaldır`}
+                >
+                  <MaterialIcon name="delete" className="text-lg" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {fieldErrors.scheduleSlots && (
+        <p className="mt-2 font-body-sm text-body-sm text-error" role="alert">
+          {fieldErrors.scheduleSlots}
+        </p>
+      )}
+    </div>
+  ) : null;
+
   const preparatorySchedule = attendanceMode === "PREPARATORY" ? (
     <div className={presentation === "create" ? "" : "rounded-lg border border-outline-variant bg-surface-container-low p-4"}>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
@@ -650,6 +814,7 @@ export function CourseForm({
               <h3 className="font-h3 text-h3 text-on-surface">Dönem planı</h3>
               <div className="mt-4">{scheduleFields}</div>
             </div>
+            {standardSchedule && <div className="mt-5">{standardSchedule}</div>}
             {preparatorySchedule && <div className="mt-5">{preparatorySchedule}</div>}
           </section>
 
@@ -670,6 +835,7 @@ export function CourseForm({
           {locationMode === "REQUIRED" && locationPicker}
           {locationMode === "REQUIRED" && coordinateFields}
           {scheduleFields}
+          {standardSchedule}
           {preparatorySchedule}
           {networkMode === "REQUIRED" && networkFields}
           {verificationFields}
@@ -691,29 +857,31 @@ export function CourseForm({
       )}
 
       <div className={presentation === "create"
-        ? "sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-outline-variant bg-surface-container-lowest/95 px-4 py-3 backdrop-blur sm:px-5 lg:px-6"
+        ? "sticky bottom-0 z-10 flex flex-col gap-2.5 border-t border-outline-variant bg-surface-container-lowest/95 px-4 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 lg:px-6"
         : "flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant pt-4"}
       >
         <p className={presentation === "create"
-          ? "min-w-0 flex-1 font-body-sm text-body-sm text-on-surface-variant"
+          ? "font-body-sm text-body-sm text-on-surface-variant"
           : "font-body-md text-body-md text-on-surface-variant"}
         >
           Planlanan toplam: <span className="font-semibold text-on-surface">{(attendanceMode === "PREPARATORY" ? preparatoryWeeklyTotal : weeklyCount) * totalWeeks} {attendanceMode === "PREPARATORY" ? "ders" : "oturum"}</span>
         </p>
-        {presentation === "create" && onCancel && (
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            Vazgeç
+        <div className="flex items-center justify-end gap-2 sm:shrink-0">
+          {presentation === "create" && onCancel && (
+            <Button type="button" variant="secondary" onClick={onCancel}>
+              Vazgeç
+            </Button>
+          )}
+          <Button type="submit" disabled={pending}>
+            {pending
+              ? enrollmentFile ? "Ders ve öğrenciler kaydediliyor…" : "Kaydediliyor…"
+              : isEditing
+                ? "Değişiklikleri kaydet"
+                : enrollmentFile
+                  ? "Ders ve öğrencileri oluştur"
+                  : "Dersi oluştur"}
           </Button>
-        )}
-        <Button type="submit" disabled={pending}>
-          {pending
-            ? enrollmentFile ? "Ders ve öğrenciler kaydediliyor…" : "Kaydediliyor…"
-            : isEditing
-              ? "Değişiklikleri kaydet"
-              : enrollmentFile
-                ? "Ders ve öğrencileri oluştur"
-                : "Dersi oluştur"}
-        </Button>
+        </div>
       </div>
     </form>
   );

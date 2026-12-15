@@ -204,6 +204,7 @@ model Course {
   enrollments         Enrollment[]
   attendanceSessions  AttendanceSession[]
   preparatoryDayPlans CoursePreparatoryDayPlan[]
+  scheduleSlots       CourseScheduleSlot[]
   qrScanLogs          QrScanLog[]
   notifications       Notification[]
 
@@ -260,6 +261,17 @@ model CoursePreparatoryDayPlan {
   course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@id([courseId, weekday])
+}
+
+model CourseScheduleSlot {
+  id        String  @id @default(cuid())
+  courseId  String
+  weekday   Int
+  startTime String
+  endTime   String?
+  course    Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, weekday])
 }
 
 model Enrollment {

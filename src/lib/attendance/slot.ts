@@ -15,6 +15,12 @@ export type PreparatoryDayPlan = {
   lessonCount: number;
 };
 
+export type CourseScheduleSlotItem = {
+  weekday: number;
+  startTime: string;
+  endTime?: string | null;
+};
+
 export const WEEKDAYS = [
   { weekday: 1, label: "Pazartesi", shortLabel: "Pzt" },
   { weekday: 2, label: "Salı", shortLabel: "Sal" },
@@ -23,6 +29,16 @@ export const WEEKDAYS = [
   { weekday: 5, label: "Cuma", shortLabel: "Cum" },
 
 ] as const;
+
+export const SCHEDULE_WEEKDAYS = [
+  ...WEEKDAYS,
+  { weekday: 6, label: "Cumartesi", shortLabel: "Cmt" },
+  { weekday: 7, label: "Pazar", shortLabel: "Paz" },
+] as const;
+
+export function formatScheduleTimeRange(startTime: string, endTime?: string | null): string {
+  return endTime ? `${startTime}–${endTime}` : startTime;
+}
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 

@@ -52,19 +52,25 @@ export default async function TeacherDashboard({
     ?? periods.find((period) => period.isActive)
     ?? periods[0];
   const now = new Date();
-  const { today, activeCourses, todayCourses, upcoming, standardCourses, alertStudentCount, hasCourses } =
+  const { today, activeCourses, todayCourses, upcoming, standardCourses, alertStudentCount, hasCourses, hasSchedule } =
     await getTeacherDashboardData(teacher.id, now, selectedPeriod?.id);
   const [activeCourse] = activeCourses;
   const hasMultipleActiveCourses = activeCourses.length > 1;
 
+  const startableTodayCourses = todayCourses.flatMap((course) => {
+    if (!course.canStartToday) return [];
+    return [{
+      ...course,
+      todayScheduleLabel: course.scheduleLabel,
+      ...(course.attendanceMode === "PREPARATORY" && course.nextPeriod
+        ? { initialCalendarSlot: { sessionDate: today, lessonPeriod: course.nextPeriod } }
+        : {}),
+    }];
+  });
+  const todayCourseIds = new Set(startableTodayCourses.map((course) => course.id));
   const attendanceCourses = [
-    ...todayCourses.flatMap((course) =>
-      !course.active && course.nextPeriod ? [{
-        ...course,
-        initialCalendarSlot: { sessionDate: today, lessonPeriod: course.nextPeriod },
-      }] : [],
-    ),
-    ...standardCourses,
+    ...startableTodayCourses,
+    ...standardCourses.filter((course) => !todayCourseIds.has(course.id)),
   ];
 
   return (
@@ -78,7 +84,7 @@ export default async function TeacherDashboard({
             Derslerim
           </h1>
         </div>
-        <div className="flex flex-wrap items-end justify-end gap-3">
+        <div className="flex w-full flex-wrap items-end justify-start gap-3 sm:w-auto sm:justify-end">
           {selectedPeriod && (
             <AcademicPeriodSelect
               periods={periods.map(({ id, name }) => ({ id, name }))}
@@ -156,17 +162,36 @@ export default async function TeacherDashboard({
             <div className="min-w-0 flex-1">
               <h3 className="text-base font-bold leading-6 text-on-surface">Bugün</h3>
               {todayCourses.length === 0 ? (
-                <p className="mt-1 text-sm text-on-surface-variant">
-                  {hasCourses && !upcoming ? "Ders programı tanımlı değil" : "Planlı ders yok"}
-                </p>
+                <div className="mt-1">
+                  <p className="text-sm text-on-surface-variant">
+                    {hasCourses && !hasSchedule ? "Ders programı tanımlı değil" : "Bugün planlı ders yok"}
+                  </p>
+                  {hasCourses && !hasSchedule && (
+                    <Link
+                      href="/ogretmen/dersler"
+                      className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                    >
+                      Ders ayarlarından gün ve saat ekleyin
+                      <MaterialIcon name="arrow_forward" className="text-sm" />
+                    </Link>
+                  )}
+                </div>
               ) : (
                 <ul className="mt-2 space-y-3">
                   {todayCourses.map((course) => (
                     <li key={course.id} className="[overflow-wrap:anywhere]">
-                      <p className="text-sm font-semibold text-on-surface">{course.name}</p>
+                      <p className="text-sm font-semibold text-on-surface">
+                        <span className="text-secondary">{course.code}</span> · {course.name}
+                      </p>
                       <p className="text-xs leading-5 text-on-surface-variant">
-                        {course.lessonCount} ders saati
-                        {course.active ? " · Yoklama açık" : !course.nextPeriod && " · Yoklamalar tamamlandı"}
+                        {course.scheduleLabel}
+                        {course.active
+                          ? " · Yoklama açık"
+                          : course.attendanceMode === "PREPARATORY" && !course.nextPeriod
+                            ? " · Yoklamalar tamamlandı"
+                            : !course.canStartToday
+                              ? " · Dönem oturumları tamamlandı"
+                              : ""}
                       </p>
                     </li>
                   ))}
@@ -184,8 +209,10 @@ export default async function TeacherDashboard({
                 <ul className="mt-2 space-y-3">
                   {upcoming.courses.map((course) => (
                     <li key={course.id} className="[overflow-wrap:anywhere]">
-                      <p className="text-sm font-semibold text-on-surface">{course.name}</p>
-                      <p className="text-xs leading-5 text-on-surface-variant">{course.lessonCount} ders saati</p>
+                      <p className="text-sm font-semibold text-on-surface">
+                        <span className="text-secondary">{course.code}</span> · {course.name}
+                      </p>
+                      <p className="text-xs leading-5 text-on-surface-variant">{course.scheduleLabel}</p>
                     </li>
                   ))}
                 </ul>
