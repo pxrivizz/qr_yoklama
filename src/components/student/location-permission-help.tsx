@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
 
 type PermissionKind = "location" | "camera";
-type BrowserFamily = "safari-ios" | "chrome-android" | "chrome" | "edge" | "firefox" | "other";
+type BrowserFamily = "google-app" | "safari-ios" | "chrome-android" | "chrome" | "edge" | "firefox" | "other";
 
 type Guide = {
   label: string;
@@ -17,6 +17,7 @@ function detectBrowser(): BrowserFamily {
   const userAgent = navigator.userAgent;
   const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent);
 
+  if (/\bGSA\/|GoogleApp/i.test(userAgent)) return "google-app";
   if (isAppleMobile && /Safari/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent)) return "safari-ios";
   if (/Android/i.test(userAgent) && /Chrome|CriOS/i.test(userAgent)) return "chrome-android";
   if (/EdgA?|EdgiOS/i.test(userAgent)) return "edge";
@@ -33,6 +34,15 @@ function guideFor(browser: BrowserFamily, permissionName: string): Guide {
   const permission = permissionName.toLocaleLowerCase("tr-TR");
 
   switch (browser) {
+    case "google-app":
+      return {
+        label: "Google Uygulaması / Google Lens",
+        steps: [
+          "Google uygulaması içi tarayıcıda izin listesinde yalnızca Mikrofon görünebilir; sağ üstteki üç nokta menüsünden Chrome'da aç (veya Tarayıcıda aç) seçeneğine dokunun.",
+          `Google uygulaması içinde devam edecekseniz telefonun Ayarlar > Uygulamalar > Google > İzinler bölümünden ${permissionName} iznini açın.`,
+          "Ardından sayfayı yenileyip tekrar deneyin.",
+        ],
+      };
     case "safari-ios":
       return {
         label: "iPhone / iPad Safari",
@@ -46,9 +56,9 @@ function guideFor(browser: BrowserFamily, permissionName: string): Guide {
       return {
         label: "Android Chrome",
         steps: [
-          "Sağ üstteki üç nokta menüsünü açın ve Ayarlar'a dokunun.",
-          `Site ayarları'ndan ${permissionName} bölümünü açın.`,
-          `Engellenen siteler içinde dersdevam.com.tr'yi seçip ${permission} iznini verin.`,
+          `Adres çubuğunun solundaki ayar simgesinde ${permissionName} görünmüyorsa sağ üstteki üç nokta > Ayarlar > Site ayarları > ${permissionName} bölümünü açın.`,
+          `Engellenen siteler içinde dersdevam.com.tr varsa seçip ${permission} iznini verin.`,
+          `Telefonun Ayarlar > Uygulamalar > Chrome > İzinler bölümünde de ${permissionName} izninin açık olduğunu kontrol edin.`,
         ],
       };
     case "chrome":
@@ -90,7 +100,14 @@ function guideFor(browser: BrowserFamily, permissionName: string): Guide {
   }
 }
 
-const alternativeBrowsers: Exclude<BrowserFamily, "other">[] = ["safari-ios", "chrome-android", "chrome", "edge", "firefox"];
+const alternativeBrowsers: Exclude<BrowserFamily, "other">[] = [
+  "google-app",
+  "safari-ios",
+  "chrome-android",
+  "chrome",
+  "edge",
+  "firefox",
+];
 
 export function LocationPermissionHelp({
   kind = "location",

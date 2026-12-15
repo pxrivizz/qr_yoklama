@@ -169,11 +169,45 @@ export async function decodeQrFromVideo(
 export const OPTIMAL_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   video: {
     facingMode: { ideal: "environment" },
-    width: { ideal: 1920, min: 1280 },
-    height: { ideal: 1080, min: 720 },
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
   },
-  audio: false,
 };
+
+const CAMERA_FALLBACK_CONSTRAINTS: MediaStreamConstraints[] = [
+  OPTIMAL_CAMERA_CONSTRAINTS,
+  { video: { facingMode: "environment" } },
+  { video: true },
+];
+
+function isExplicitPermissionRejection(error: unknown): boolean {
+  const name =
+    typeof error === "object" && error !== null && "name" in error
+      ? String((error as { name: unknown }).name)
+      : "";
+  return (
+    name === "NotAllowedError" ||
+    name === "PermissionDeniedError" ||
+    name === "SecurityError"
+  );
+}
+
+export async function openAttendanceCameraStream(
+  mediaDevices: Pick<MediaDevices, "getUserMedia"> = navigator.mediaDevices,
+): Promise<MediaStream> {
+  let lastError: unknown;
+  for (const constraints of CAMERA_FALLBACK_CONSTRAINTS) {
+    try {
+      return await mediaDevices.getUserMedia(constraints);
+    } catch (error) {
+      if (isExplicitPermissionRejection(error)) {
+        throw error;
+      }
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error("Kamera başlatılamadı.");
+}
 
 export type ZoomCapability = {
   supported: boolean;

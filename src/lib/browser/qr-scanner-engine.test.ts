@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { extractAttendanceQrFromRaw, extractTokenFromQrRaw } from "./qr-scanner-engine";
+import { describe, expect, it, vi } from "vitest";
+import {
+  extractAttendanceQrFromRaw,
+  extractTokenFromQrRaw,
+  openAttendanceCameraStream,
+} from "./qr-scanner-engine";
 
 describe("extractAttendanceQrFromRaw", () => {
   it("QR bağlantısından token ve ders kimliğini birlikte çıkarır", () => {
@@ -43,5 +47,29 @@ describe("extractTokenFromQrRaw", () => {
     expect(extractTokenFromQrRaw("   ")).toBe("");
     expect(extractTokenFromQrRaw("hello world")).toBe("");
     expect(extractTokenFromQrRaw("https://google.com/search?q=test")).toBe("");
+  });
+});
+
+describe("openAttendanceCameraStream", () => {
+  it("yüksek çözünürlük kısıtı reddedildiğinde esnek arka kamera kısıtına düşer", async () => {
+    const fakeStream = { id: "stream-1" } as MediaStream;
+    const overconstrained = Object.assign(new Error("Overconstrained"), { name: "OverconstrainedError" });
+    const getUserMedia = vi
+      .fn()
+      .mockRejectedValueOnce(overconstrained)
+      .mockResolvedValueOnce(fakeStream);
+
+    const stream = await openAttendanceCameraStream({ getUserMedia });
+    expect(stream).toBe(fakeStream);
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(getUserMedia).toHaveBeenNthCalledWith(2, { video: { facingMode: "environment" } });
+  });
+
+  it("kullanıcı izni açıkça reddettiğinde tekrar sormadan hatayı fırlatır", async () => {
+    const denied = Object.assign(new Error("Permission denied"), { name: "NotAllowedError" });
+    const getUserMedia = vi.fn().mockRejectedValueOnce(denied);
+
+    await expect(openAttendanceCameraStream({ getUserMedia })).rejects.toBe(denied);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
   });
 });

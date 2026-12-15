@@ -19,7 +19,7 @@ import {
   decodeAttendanceQrFromVideo,
   getCameraTorchCapability,
   getCameraZoomCapability,
-  OPTIMAL_CAMERA_CONSTRAINTS,
+  openAttendanceCameraStream,
   setCameraTorch,
   setCameraZoom,
   type ZoomCapability,
@@ -212,7 +212,7 @@ export function QrScanner({
     setMessage("Telefonunuz kamera erişimi sorarsa İzin Ver seçeneğine dokunun.");
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia(OPTIMAL_CAMERA_CONSTRAINTS);
+      const stream = await openAttendanceCameraStream();
       streamRef.current = stream;
 
       const zCap = getCameraZoomCapability(stream);

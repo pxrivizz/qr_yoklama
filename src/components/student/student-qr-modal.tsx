@@ -15,7 +15,7 @@ import {
   decodeQrFromVideo,
   getCameraTorchCapability,
   getCameraZoomCapability,
-  OPTIMAL_CAMERA_CONSTRAINTS,
+  openAttendanceCameraStream,
   setCameraTorch,
   setCameraZoom,
   type ZoomCapability,
@@ -203,7 +203,7 @@ export function StudentQrModal({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia(OPTIMAL_CAMERA_CONSTRAINTS);
+      const stream = await openAttendanceCameraStream();
 
       if (isCancelledRef.current) {
         stream.getTracks().forEach((track) => track.stop());
