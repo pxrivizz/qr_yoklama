@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/components/ui/table";
+import { ydoPhaseLabel } from "@/lib/ydo/absence";
 
 type PreviewRow = {
   rowNumber: number;
@@ -220,7 +221,7 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
                           ? "—"
                           : row.transfer?.hours == null
                             ? "Önceki kayıt yok"
-                            : `${row.transfer.hours} saat${row.transfer.branch ? ` · Şube ${row.transfer.branch}` : ""}${row.transfer.fromPhase ? ` (${row.transfer.fromPhase}. Etap)` : ""}`}
+                            : `${row.transfer.hours} saat${row.transfer.branch ? ` · Şube ${row.transfer.branch}` : ""}${row.transfer.fromPhase ? ` (${ydoPhaseLabel(row.transfer.fromPhase)})` : ""}`}
                       </Td>
                     )}
                   </TableRow>

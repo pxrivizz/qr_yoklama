@@ -1,10 +1,9 @@
 import { z } from "zod";
 
 export const ydoBlockSchema = z.object({
-  phase: z.union([z.literal(1), z.literal(2), z.literal(3)], {
-    error: "Hazırlık etabını (1, 2 veya 3. Etap) seçin.",
+  phase: z.union([z.literal(1), z.literal(2)], {
+    error: "Shuffle listesini (1. veya 2. Shuffle) seçin.",
   }),
-  startsOn: z.iso.date("Geçerli bir etap başlangıç tarihi seçin.").optional(),
 }).strict();
 
 export const ydoAbsenceSchema = z.object({

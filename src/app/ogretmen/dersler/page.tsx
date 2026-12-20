@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CourseCreateModal } from "@/components/teacher/course-create-modal";
 import { CourseListItem } from "@/components/teacher/course-list-item";
 import { listAcademicPeriods } from "@/lib/academic-periods/service";
+import { getYdoActivePeriod } from "@/lib/ydo/service";
 import { listTeacherCourses } from "@/lib/courses/service";
 import { requireTeacher } from "@/lib/auth/authorization";
 
@@ -18,6 +19,7 @@ export default async function TeacherCoursesPage({ searchParams }: PageProps) {
     listAcademicPeriods(),
   ]);
   const activePeriod = periods.find((period) => period.isActive);
+  const ydoActivePeriod = await getYdoActivePeriod(activePeriod);
 
   const allCourses = await listTeacherCourses(teacher.id);
   const search = params?.search?.trim().toLocaleLowerCase("tr-TR");
@@ -40,11 +42,7 @@ export default async function TeacherCoursesPage({ searchParams }: PageProps) {
           </p>
         </div>
         <CourseCreateModal
-          activePeriod={
-            activePeriod
-              ? { name: activePeriod.name, startsOn: activePeriod.startsOn.toISOString().slice(0, 10) }
-              : null
-          }
+          activePeriod={ydoActivePeriod}
         />
       </div>
 

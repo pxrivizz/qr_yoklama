@@ -53,7 +53,7 @@ function validateCourseSlot(course: AttendanceCourse, input: AttendanceSlot) {
       throw new ApiError(400, "INVALID_SESSION_DATE", "Geçerli bir yoklama tarihi seçin.");
     }
     if (!isInYdoDateRange(course, sessionDate)) {
-      throw new ApiError(409, "YDO_DATE_OUTSIDE_BLOCK", "Bu tarih dersin YDO etabının dışında.");
+      throw new ApiError(409, "YDO_DATE_OUTSIDE_BLOCK", "Bu tarih dersin YDO shuffle listesinin dışında.");
     }
     const lessonCount = lessonCountForDate(course.preparatoryDayPlans, sessionDate);
     if (lessonCount === 0) {
@@ -125,7 +125,7 @@ async function assertYdoSlotInTransaction(
   await lockYdoPeriod(tx, course.academicPeriodId);
   const current = await tx.course.findUniqueOrThrow({ where: { id: course.id }, select: ydoCourseDates });
   if (!isInYdoDateRange(current, date) || (live && !isInYdoDateRange(current, parseSessionDate(todayInIstanbul())))) {
-    throw new ApiError(409, "YDO_DATE_OUTSIDE_BLOCK", "Yoklama tarihi dersin geçerli YDO etabı içinde olmalıdır.");
+    throw new ApiError(409, "YDO_DATE_OUTSIDE_BLOCK", "Yoklama tarihi dersin geçerli YDO shuffle listesi içinde olmalıdır.");
   }
 }
 

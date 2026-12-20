@@ -74,7 +74,7 @@ export function buildAttendanceWorkbook(
     "Öğrenci",
     "Öğrenci No",
     "Zorunlu",
-    ...(isYdo ? ["Devreden (saat)", "Bu etaptaki (saat)"] : []),
+    ...(isYdo ? ["Devreden (saat)", "Bu shuffle'daki (saat)"] : []),
     ...sessionHeaders,
     "Var",
     isYdo ? "Dönem toplamı (saat)" : "Yok",

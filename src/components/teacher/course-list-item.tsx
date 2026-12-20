@@ -31,6 +31,7 @@ type CourseListItemProps = {
     academicPeriod?: { name: string } | null;
     ydoPhase?: number | null;
     ydoStartsOn?: Date | null;
+    ydoEndsOn?: Date | null;
     allAttendanceSessionCount: number;
     plannedSessionCount: number;
     _count: {
@@ -95,6 +96,7 @@ export function CourseListItem({ course }: CourseListItemProps) {
             completedSessions={course.completedSessions}
             ydoPhase={course.ydoPhase}
             ydoStartsOn={course.ydoStartsOn}
+            ydoEndsOn={course.ydoEndsOn}
             renderTrigger={(onOpen) => (
               <Button type="button" size="sm" onClick={onOpen}>
                 Yoklama başlat

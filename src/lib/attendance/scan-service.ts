@@ -49,7 +49,7 @@ async function resolveToken(token: string) {
   }
 
   if (!isInYdoDateRange(tokenRecord.session.course, parseSessionDate(todayInIstanbul()))) {
-    throw new ApiError(410, "YDO_BLOCK_ENDED", "Bu dersin YDO etabı aktif değil.");
+    throw new ApiError(410, "YDO_BLOCK_ENDED", "Bu dersin YDO shuffle listesi aktif değil.");
   }
   return { claims, tokenRecord };
 }

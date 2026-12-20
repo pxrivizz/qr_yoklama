@@ -153,7 +153,7 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
             </dd>
             {summary.ydo && (
               <dd className="text-xs text-on-surface-variant">
-                Devreden {summary.ydo.carried} · Bu etapta {summary.ydo.local} saat
+                Devreden {summary.ydo.carried} · Bu shuffle&apos;da {summary.ydo.local} saat
               </dd>
             )}
           </div>

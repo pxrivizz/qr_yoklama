@@ -158,7 +158,7 @@ export default async function AttendanceReportPage({
                 {isYdo && (
                   <>
                     <Th className="min-w-32 text-center">Devreden (saat)</Th>
-                    <Th className="min-w-32 text-center">Bu etaptaki (saat)</Th>
+                    <Th className="min-w-32 text-center">Bu shuffle&apos;daki (saat)</Th>
                   </>
                 )}
                 {report.sessions.map((attendanceSession) => (

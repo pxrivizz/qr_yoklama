@@ -82,7 +82,7 @@ function validateAttendanceMode(
     context.addIssue({
       code: "custom",
       path: ["ydo"],
-      message: "YDO etabı yalnızca hazırlık derslerinde seçilebilir.",
+      message: "YDO shuffle listesi yalnızca hazırlık derslerinde seçilebilir.",
     });
   }
   if (value.attendanceMode === "STANDARD" && (value.preparatoryDayPlans?.length ?? 0) > 0) {

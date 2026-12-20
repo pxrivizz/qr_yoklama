@@ -11,6 +11,7 @@ import { MaterialIcon } from "@/components/ui/icons";
 import { getTeacherCourse } from "@/lib/courses/service";
 import { requireTeacher } from "@/lib/auth/authorization";
 import { listAcademicPeriods } from "@/lib/academic-periods/service";
+import { getYdoActivePeriod } from "@/lib/ydo/service";
 import { parseSessionDate, todayInIstanbul } from "@/lib/attendance/slot";
 import { isInYdoDateRange } from "@/lib/ydo/service";
 import { CourseMembersManager } from "@/components/teacher/course-members-manager";
@@ -31,6 +32,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
   if (!course) redirect("/ogretmen");
 
   const activePeriod = periods.find((period) => period.isActive);
+  const ydoActivePeriod = await getYdoActivePeriod(activePeriod);
   const currentRole = course.members.find((member) => member.user.id === teacher.id)?.role;
   const canManageCourse = currentRole === "OWNER" || currentRole === "INSTRUCTOR";
   const canManageAttendance = canManageCourse || currentRole === "ASSISTANT";
@@ -71,6 +73,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
                 completedSessions={course.completedSessions}
                 ydoPhase={course.ydoPhase}
                 ydoStartsOn={course.ydoStartsOn}
+                ydoEndsOn={course.ydoEndsOn}
               />
             ) : null}
             {canManageAttendance && (
@@ -89,11 +92,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
               <div className="mt-5">
                 <CourseForm
                   course={course}
-                  activePeriod={
-                    activePeriod
-                      ? { name: activePeriod.name, startsOn: activePeriod.startsOn.toISOString().slice(0, 10) }
-                      : null
-                  }
+                  activePeriod={ydoActivePeriod}
                 />
               </div>
             </Card>

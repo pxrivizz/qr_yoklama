@@ -18,6 +18,7 @@ import {
 } from "@/lib/ydo/service";
 
 import { courseNameWithoutBranch, importedCourseName } from "./imported-course-name";
+import { ydoBlockWeeks } from "@/lib/ydo/absence";
 import type { CreateCourseInput, UpdateCourseInput } from "./schema";
 
 const courseSelect = {
@@ -181,7 +182,7 @@ export async function createTeacherCourse(
 ) {
   const { preparatoryDayPlans, scheduleSlots, attendancePolicy, ydo, ...courseInput } = input;
   if (input.attendanceMode === "PREPARATORY" && !ydo) {
-    throw new ApiError(422, "YDO_BLOCK_REQUIRED", "Hazırlık dersi için etap bilgilerini girin.");
+    throw new ApiError(422, "YDO_BLOCK_REQUIRED", "Hazırlık dersi için shuffle bilgilerini girin.");
   }
   const normalizedScheduleSlots =
     input.attendanceMode === "STANDARD"
@@ -222,7 +223,7 @@ export async function createTeacherCourse(
       data: {
         ...courseInput,
         ...ydoData,
-        totalWeeks: ydoData ? 8 : courseInput.totalWeeks,
+        totalWeeks: ydoData ? ydoBlockWeeks(ydoData.ydoStartsOn, ydoData.ydoEndsOn) : courseInput.totalWeeks,
         name: courseInput.branchCode
           ? (importedCourseName(courseNameWithoutBranch(courseInput.name), courseInput.branchCode) ?? courseInput.name)
           : courseInput.name,
@@ -279,10 +280,10 @@ export async function updateTeacherCourse(
 
     const nextAttendanceMode = input.attendanceMode ?? current.attendanceMode;
     if (current.ydoPhase && (input.ydo || nextAttendanceMode !== "PREPARATORY")) {
-      throw new ApiError(409, "YDO_BLOCK_LOCKED", "YDO etap bağlantısı değiştirilemez.");
+      throw new ApiError(409, "YDO_BLOCK_LOCKED", "YDO shuffle bağlantısı değiştirilemez.");
     }
     if (input.ydo && nextAttendanceMode !== "PREPARATORY") {
-      throw new ApiError(422, "YDO_REQUIRES_PREPARATORY", "YDO etabı yalnızca hazırlık derslerinde seçilebilir.");
+      throw new ApiError(422, "YDO_REQUIRES_PREPARATORY", "YDO shuffle listesi yalnızca hazırlık derslerinde seçilebilir.");
     }
     let ydoUpdate:
       | { academicPeriodId: string; ydoPhase: number; ydoStartsOn: Date; ydoEndsOn: Date }

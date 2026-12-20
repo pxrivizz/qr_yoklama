@@ -21,13 +21,13 @@ export async function POST(request: Request) {
 
     if (rawBlock !== null) {
       if (typeof rawBlock !== "string" || rawBlock.length > 500) {
-        throw new ApiError(422, "INVALID_YDO_BLOCK", "YDO etap bilgileri geçersiz.");
+        throw new ApiError(422, "INVALID_YDO_BLOCK", "YDO shuffle bilgileri geçersiz.");
       }
       let input: unknown;
       try {
         input = JSON.parse(rawBlock);
       } catch {
-        throw new ApiError(422, "INVALID_YDO_BLOCK", "YDO etap bilgileri okunamadı.");
+        throw new ApiError(422, "INVALID_YDO_BLOCK", "YDO shuffle bilgileri okunamadı.");
       }
       const block = await getYdoBlockFields(prisma, ydoBlockSchema.parse(input));
       periodName = block.periodName;

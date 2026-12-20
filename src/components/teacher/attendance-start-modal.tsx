@@ -14,7 +14,7 @@ import {
   type PreparatoryAttendanceSlot,
   type PreparatoryDayPlan,
 } from "@/lib/attendance/slot";
-import { ydoWeekNumber } from "@/lib/ydo/absence";
+import { isYdoWeekInPhase, ydoWeekNumber } from "@/lib/ydo/absence";
 
 type CompletedSession = {
   id: string;
@@ -53,6 +53,7 @@ type AttendanceStartModalProps = {
   initialCalendarSlot?: PreparatoryAttendanceSlot;
   ydoPhase?: number | null;
   ydoStartsOn?: Date | string | null;
+  ydoEndsOn?: Date | string | null;
   renderTrigger?: (onOpen: () => void) => ReactNode;
 };
 
@@ -75,6 +76,7 @@ export function AttendanceStartModal({
   initialCalendarSlot,
   ydoPhase,
   ydoStartsOn,
+  ydoEndsOn,
   renderTrigger,
 }: AttendanceStartModalProps) {
   const router = useRouter();
@@ -222,14 +224,13 @@ export function AttendanceStartModal({
   }
 
   const parsedYdoStart = ydoStartsOn ? new Date(ydoStartsOn) : null;
-  const computedYdoWeek = preparatory && ydoPhase && parsedYdoStart && sessionDate
+  const parsedYdoEnd = ydoEndsOn ? new Date(ydoEndsOn) : null;
+  const computedYdoWeek = preparatory && ydoPhase && parsedYdoStart && sessionDate &&
+    (!parsedYdoEnd || parseSessionDate(sessionDate) < parsedYdoEnd)
     ? ydoWeekNumber(ydoPhase, parsedYdoStart, parseSessionDate(sessionDate))
     : null;
   const selectedYdoWeek =
-    ydoPhase &&
-    computedYdoWeek !== null &&
-    computedYdoWeek > (ydoPhase - 1) * 8 &&
-    computedYdoWeek <= ydoPhase * 8
+    ydoPhase && computedYdoWeek !== null && isYdoWeekInPhase(ydoPhase, computedYdoWeek)
       ? computedYdoWeek
       : null;
 

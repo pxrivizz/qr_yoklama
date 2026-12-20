@@ -16,7 +16,7 @@ import {
 } from "@/lib/attendance/slot";
 import { courseNameWithoutBranch } from "@/lib/courses/imported-course-name";
 import { DEFAULT_CAMPUS_LOCATION } from "@/lib/locations/campus-locations";
-import { YDO_PHASES, ydoPhaseLabel, type YdoPhaseNumber } from "@/lib/ydo/absence";
+import { addYdoWeeks, suggestedYdoStart, YDO_PHASES, ydoBlockWeeks, ydoPhaseLabel, type YdoActivePeriod, type YdoPhaseNumber } from "@/lib/ydo/absence";
 import { ydoBlockSchema } from "@/lib/ydo/schema";
 
 type VerificationMode = "REQUIRED" | "DISABLED";
@@ -52,7 +52,7 @@ type EditableCourse = {
 
 type CourseFormProps = {
   course?: EditableCourse;
-  activePeriod?: { name: string; startsOn: string } | null;
+  activePeriod?: YdoActivePeriod | null;
   initialValues?: { name?: string; code?: string; branchCode?: string };
   enrollmentFile?: File;
   importedStudentCount?: number;
@@ -156,9 +156,22 @@ export function CourseForm({
   const [attendanceMode, setAttendanceMode] = useState<"STANDARD" | "PREPARATORY">(
     course?.attendanceMode ?? "STANDARD",
   );
-  const plannedWeeks = !course && attendanceMode === "PREPARATORY" ? 8 : totalWeeks;
   const [ydoPhase, setYdoPhase] = useState<YdoPhaseNumber>(1);
-  const [ydoStartsOn, setYdoStartsOn] = useState(() => activePeriod?.startsOn ?? "");
+  // Shuffle tarihleri otomatiktir: 1. shuffle dönem başı, 2. shuffle 8 hafta sonrası.
+  const ydoStartsOn = activePeriod ? suggestedYdoStart(activePeriod, ydoPhase) : "";
+  const ydoPlannedWeeks = (() => {
+    if (!activePeriod || !/^\d{4}-\d{2}-\d{2}$/.test(ydoStartsOn)) return 8;
+    const starts = new Date(`${ydoStartsOn}T00:00:00.000Z`);
+    const periodEndsBefore = addYdoWeeks(new Date(`${activePeriod.endsOn}T00:00:00.000Z`), 0);
+    periodEndsBefore.setUTCDate(periodEndsBefore.getUTCDate() + 1);
+    const nextStart = activePeriod.phaseStarts[ydoPhase + 1];
+    const defaultEnd = ydoPhase >= YDO_PHASES.length ? periodEndsBefore : addYdoWeeks(starts, 8);
+    const endsBefore = nextStart
+      ? new Date(`${nextStart}T00:00:00.000Z`)
+      : defaultEnd < periodEndsBefore ? defaultEnd : periodEndsBefore;
+    return ydoBlockWeeks(starts, endsBefore);
+  })();
+  const plannedWeeks = !course && attendanceMode === "PREPARATORY" ? ydoPlannedWeeks : totalWeeks;
   const [attachLegacyYdo, setAttachLegacyYdo] = useState(false);
   const [ydoPreview, setYdoPreview] = useState<{
     file: File;
@@ -167,9 +180,7 @@ export function CourseForm({
     invalid: number;
     periodName?: string;
   }>();
-  const ydoInput = ydoStartsOn.trim()
-    ? { phase: ydoPhase, startsOn: ydoStartsOn.trim() }
-    : { phase: ydoPhase };
+  const ydoInput = { phase: ydoPhase };
   const ydoKey = JSON.stringify(ydoInput);
   const activeYdoPreview =
     ydoPreview?.key === ydoKey && ydoPreview.file === enrollmentFile ? ydoPreview : undefined;
@@ -287,7 +298,7 @@ export function CourseForm({
       attendanceMode === "PREPARATORY" && !course?.ydoPhase && (!course || attachLegacyYdo);
     const block = configuringYdo ? ydoBlockSchema.safeParse(ydoInput) : undefined;
     if (block && !block.success) {
-      validationErrors.ydo = block.error.issues[0]?.message ?? "Etap bilgilerini kontrol edin.";
+      validationErrors.ydo = block.error.issues[0]?.message ?? "Shuffle bilgilerini kontrol edin.";
     }
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
@@ -417,7 +428,6 @@ export function CourseForm({
         setTotalWeeks(9);
         setAttendanceMode("STANDARD");
         setYdoPhase(1);
-        setYdoStartsOn(activePeriod?.startsOn ?? "");
         setAttachLegacyYdo(false);
         setYdoPreview(undefined);
         setPreparatoryDayPlans(WEEKDAYS.map(({ weekday }) => ({ weekday, lessonCount: 0 })));
@@ -507,7 +517,7 @@ export function CourseForm({
       <div className="mt-4 grid gap-3 rounded-lg border border-outline-variant bg-surface-container-low/50 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h4 className="font-semibold text-on-surface">Hazırlık etabı ve shuffle takibi</h4>
+            <h4 className="font-semibold text-on-surface">Hazırlık shuffle takibi</h4>
             <p className="mt-0.5 text-xs text-on-surface-variant">
               {periodDisplayName
                 ? `Aktif dönem: ${periodDisplayName} · Dönem değiştiğinde devamsızlık havuzu sıfırlanır.`
@@ -530,20 +540,15 @@ export function CourseForm({
           </label>
         )}
         {(!course || attachLegacyYdo) && (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2">
             <label className="block font-label-sm text-label-sm text-on-surface">
-              Etap (Her dönemde 2 shuffle / 3 etap)
+              Shuffle listesi (Her dönemde 2 shuffle)
               <select
                 name="ydoPhase"
                 value={ydoPhase}
                 onChange={(event) => {
                   const nextPhase = Number(event.target.value) as YdoPhaseNumber;
                   setYdoPhase(nextPhase);
-                  if (nextPhase === 1 && activePeriod?.startsOn && !ydoStartsOn) {
-                    setYdoStartsOn(activePeriod.startsOn);
-                  } else if (nextPhase > 1 && ydoStartsOn === activePeriod?.startsOn) {
-                    setYdoStartsOn("");
-                  }
                   clearFieldError("ydo");
                 }}
                 className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
@@ -555,21 +560,11 @@ export function CourseForm({
                 ))}
               </select>
             </label>
-            <Input
-              label={ydoPhase === 1 ? "Etap başlangıç tarihi" : "Etap başlangıç tarihi (opsiyonel)"}
-              type="date"
-              value={ydoStartsOn}
-              error={fieldErrors.ydo}
-              hint={
-                ydoPhase === 1
-                  ? "Boş bırakırsanız aktif dönemin başlangıç tarihi kullanılır."
-                  : "Boş bırakırsanız önceki etaptan 8 hafta sonrası alınır."
-              }
-              onChange={(event) => {
-                setYdoStartsOn(event.target.value);
-                clearFieldError("ydo");
-              }}
-            />
+            {fieldErrors.ydo && (
+              <p className="font-body-sm text-body-sm text-error" role="alert">
+                {fieldErrors.ydo}
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -1028,7 +1023,7 @@ export function CourseForm({
               <thead>
                 <tr>
                   <th className="p-2">Öğrenci</th>
-                  <th className="p-2">Önceki şube / etap</th>
+                  <th className="p-2">Önceki şube / shuffle</th>
                   <th className="p-2">Devreden</th>
                 </tr>
               </thead>
@@ -1039,7 +1034,7 @@ export function CourseForm({
                     <td className="p-2">
                       {[
                         row.transfer?.branch ? `Şube ${row.transfer.branch}` : null,
-                        row.transfer?.fromPhase ? `${row.transfer.fromPhase}. Etap` : null,
+                        row.transfer?.fromPhase ? ydoPhaseLabel(row.transfer.fromPhase) : null,
                       ]
                         .filter(Boolean)
                         .join(" · ") || "—"}

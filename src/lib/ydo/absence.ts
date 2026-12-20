@@ -1,13 +1,25 @@
+/** Her dönemde iki shuffle listesi vardır: 1. shuffle okul başındaki ilk liste, 2. shuffle 8 hafta sonrası. */
 export const YDO_PHASES = [
-  { phase: 1, label: "1. Etap · Dönem başı (İlk liste)", shortLabel: "1. Etap" },
-  { phase: 2, label: "2. Etap · 1. Shuffle sonrası", shortLabel: "2. Etap (1. Shuffle)" },
-  { phase: 3, label: "3. Etap · 2. Shuffle sonrası", shortLabel: "3. Etap (2. Shuffle)" },
+  { phase: 1, label: "1. Shuffle · Dönem başı (İlk liste)", shortLabel: "1. Shuffle" },
+  { phase: 2, label: "2. Shuffle · Dönem başından 8 hafta sonra", shortLabel: "2. Shuffle" },
 ] as const;
+
+export const YDO_SHUFFLE_WEEKS = 8;
+
+/** Ders formuna aktarılan aktif dönem bilgisi; kayıtlı shuffle tarihleri YYYY-MM-DD. */
+export type YdoActivePeriod = {
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  phaseStarts: Partial<Record<number, string>>;
+};
+export const YDO_LAST_PHASE = YDO_PHASES.length;
+const DAY_MS = 86_400_000;
 
 export type YdoPhaseNumber = (typeof YDO_PHASES)[number]["phase"];
 
 export function ydoPhaseLabel(phase: number | null | undefined) {
-  return YDO_PHASES.find((item) => item.phase === phase)?.shortLabel ?? `${phase}. Etap`;
+  return YDO_PHASES.find((item) => item.phase === phase)?.shortLabel ?? `${phase}. Shuffle`;
 }
 
 type YdoAbsence = {
@@ -23,6 +35,31 @@ export function ydoAbsenceTotals(recordedAbsences: number, enrollment: YdoAbsenc
 }
 
 export function ydoWeekNumber(phase: number, starts: Date, sessionDate: Date) {
-  const elapsedDays = Math.floor((sessionDate.getTime() - starts.getTime()) / 86_400_000);
-  return (phase - 1) * 8 + Math.floor(elapsedDays / 7) + 1;
+  const elapsedDays = Math.floor((sessionDate.getTime() - starts.getTime()) / DAY_MS);
+  return (phase - 1) * YDO_SHUFFLE_WEEKS + Math.floor(elapsedDays / 7) + 1;
+}
+
+/** Tarihe (UTC gün) hafta ekler; YYYY-MM-DD de kabul eder. */
+export function addYdoWeeks<T extends Date | string>(date: T, weeks: number): T {
+  const next = new Date(typeof date === "string" ? `${date}T00:00:00.000Z` : date);
+  next.setUTCDate(next.getUTCDate() + weeks * 7);
+  return (typeof date === "string" ? next.toISOString().slice(0, 10) : next) as T;
+}
+
+/** Shuffle listesinin kaç hafta süreceği (bitiş tarihi hariç). */
+export function ydoBlockWeeks(starts: Date, endsBefore: Date) {
+  return Math.max(1, Math.ceil((endsBefore.getTime() - starts.getTime()) / (7 * DAY_MS)));
+}
+
+/** Seçilen hafta numarası bu shuffle listesinin dilimine düşüyor mu? Son liste dönem sonuna kadar sürer. */
+export function isYdoWeekInPhase(phase: number, week: number) {
+  return week > (phase - 1) * YDO_SHUFFLE_WEEKS && (phase >= YDO_LAST_PHASE || week <= phase * YDO_SHUFFLE_WEEKS);
+}
+
+/** Formda seçilen shuffle için önerilen başlangıç: kayıtlıysa o tarih, değilse 1. shuffle (ya da dönem başı) + 8 hafta. */
+export function suggestedYdoStart(period: Pick<YdoActivePeriod, "startsOn" | "phaseStarts">, phase: number) {
+  const recorded = period.phaseStarts[phase];
+  if (recorded) return recorded;
+  const base = period.phaseStarts[1] ?? period.startsOn;
+  return phase === 1 ? base : addYdoWeeks(base, (phase - 1) * YDO_SHUFFLE_WEEKS);
 }

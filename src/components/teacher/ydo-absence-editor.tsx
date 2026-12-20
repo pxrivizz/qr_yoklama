@@ -25,7 +25,7 @@ export function YdoAbsenceEditor({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const label = field === "carried" ? "Devreden devamsızlık" : "Bu etaptaki devamsızlık";
+  const label = field === "carried" ? "Devreden devamsızlık" : "Bu shuffle'daki devamsızlık";
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

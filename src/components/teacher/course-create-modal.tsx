@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import type { YdoActivePeriod } from "@/lib/ydo/absence";
+
 import { CourseForm } from "@/components/teacher/course-form";
 import {
   CourseExcelImport,
@@ -14,7 +16,7 @@ import { Modal } from "@/components/ui/modal";
 export function CourseCreateModal({
   activePeriod,
 }: {
-  activePeriod?: { name: string; startsOn: string } | null;
+  activePeriod?: YdoActivePeriod | null;
 }) {
   const [open, setOpen] = useState(false);
   const [preparedImport, setPreparedImport] = useState<PreparedCourseImport>();
