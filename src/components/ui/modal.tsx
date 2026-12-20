@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import { MaterialIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
+
+const subscribeToNothing = () => () => {};
 
 type ModalProps = {
   open: boolean;
@@ -41,6 +44,9 @@ export function Modal({
   const [closing, setClosing] = useState(false);
   const titleId = useId();
   const descriptionId = useId();
+  // Diyalog body'ye taşınır: tablo hücresi veya form içinde açılsa da üst öğelerin hizalama
+  // ve yazı stillerini devralmaz, HTML yapısını da bozmaz. Sunucuda body olmadığı için yalnızca istemcide çizilir.
+  const isClient = useSyncExternalStore(subscribeToNothing, () => true, () => false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -52,7 +58,7 @@ export function Modal({
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, isClient]);
 
   useEffect(
     () => () => {
@@ -67,7 +73,9 @@ export function Modal({
     closeTimerRef.current = setTimeout(onClose, 160);
   }
 
-  return (
+  if (!isClient) return null;
+
+  return createPortal(
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
@@ -125,7 +133,7 @@ export function Modal({
       ) : (
       <div
         className={cn(
-          "mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto text-left overscroll-contain rounded-[20px] border border-line bg-surface-container-lowest shadow-[0_24px_80px_rgba(14,22,38,0.28)]",
+          "mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-[20px] border border-line bg-surface-container-lowest shadow-[0_24px_80px_rgba(14,22,38,0.28)]",
           className,
         )}
       >
@@ -152,6 +160,7 @@ export function Modal({
         <div className="p-5 sm:p-7">{children}</div>
       </div>
       )}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
