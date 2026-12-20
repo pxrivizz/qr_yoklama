@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 
 import { BrandMark } from "@/components/brand/brand-mark";
 import { MaterialIcon } from "@/components/ui/icons";
+import { institution } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 
 type NavItem = {
@@ -86,41 +87,29 @@ export function SideNav({ open = false, onClose }: SideNavProps) {
   }, [onClose, open]);
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0b0f17] border-r border-white/[0.08] text-white shadow-2xl lg:shadow-none">
-      <div className="relative border-b border-white/[0.08] px-6 py-6">
+    <div className="flex h-full flex-col gap-7 bg-ink px-4 py-6 text-white">
+      <div className="relative flex items-center gap-3 px-2">
+        <Link href="/ogretmen" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-white">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#1c2740]">
+            <BrandMark variant="sidebar" className="size-8" priority />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-display text-[15px] font-semibold">{institution.shortName}</span>
+            <span className="block text-xs text-ink-muted">DersDevam</span>
+          </span>
+        </Link>
         <button
           ref={closeButtonRef}
           type="button"
           onClick={onClose}
-          className="absolute right-3 top-3 grid size-10 place-items-center rounded-lg text-neutral-300 transition-colors hover:bg-white/[0.08] hover:text-white lg:hidden"
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-soft transition-colors hover:bg-[#1c2740] hover:text-white lg:hidden"
           aria-label="Menüyü kapat"
         >
           <MaterialIcon name="close" className="text-xl" />
         </button>
-        <Link href="/ogretmen" className="flex items-center gap-3 group">
-          <BrandMark
-            variant="sidebar"
-            className="size-10 transition-transform duration-200 group-hover:scale-105"
-            priority
-          />
-          <div className="min-w-0 flex-1">
-            <h1 className="text-base font-semibold tracking-tight text-white flex items-center gap-2">
-              DersDevam
-            </h1>
-            <p className="mt-0.5 text-xs text-neutral-400 truncate">
-              Öğretim Portalı
-            </p>
-          </div>
-        </Link>
       </div>
 
-      <div className="px-4 pt-4">
-        <p className="px-3 text-[11px] font-medium uppercase tracking-wider text-neutral-400">
-          Menü
-        </p>
-      </div>
-
-      <nav className="flex-1 space-y-1 px-3 py-2" aria-label="Ana menü">
+      <nav className="flex flex-1 flex-col gap-1 text-sm font-medium" aria-label="Ana menü">
         {mainNavItems.map((item) => {
           const active = isActive(pathname, item);
           return (
@@ -129,36 +118,16 @@ export function SideNav({ open = false, onClose }: SideNavProps) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "group relative flex items-center rounded-xl px-3.5 py-2.5 text-sm font-medium transition-[background-color,color,box-shadow,transform] duration-150 ease-out",
-                active
-                  ? "bg-white/[0.12] text-white shadow-sm backdrop-blur-md"
-                  : "text-neutral-400 hover:bg-white/[0.06] hover:text-white",
+                "flex min-h-11 items-center gap-3 rounded-[10px] px-3 transition-colors duration-150",
+                active ? "bg-[#1c2740] text-white" : "text-ink-soft hover:bg-white/[0.04] hover:text-white",
               )}
             >
-              {active && (
-                <span
-                  className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-white"
-                  aria-hidden="true"
-                />
-              )}
-              <MaterialIcon
-                name={item.icon}
-                className={cn(
-                  "mr-3.5 text-lg transition-transform duration-200 ease-out",
-                  active ? "text-white" : "text-neutral-400 group-hover:text-white group-hover:translate-x-0.5",
-                )}
-              />
+              <MaterialIcon name={item.icon} className={cn("text-[20px]", active && "filled")} />
               <span className="truncate">{item.label}</span>
             </Link>
           );
         })}
       </nav>
-
-      <div className="border-t border-white/[0.08] px-4 py-5">
-        <p className="text-center text-[10px] font-medium uppercase tracking-[0.16em] text-neutral-400">
-          DersDevam · Öğretim Portalı
-        </p>
-      </div>
 
     </div>
   );
@@ -167,7 +136,7 @@ export function SideNav({ open = false, onClose }: SideNavProps) {
     <>
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-ink/60 backdrop-blur-sm transition-opacity lg:hidden"
           onClick={onClose}
           aria-hidden="true"
         />

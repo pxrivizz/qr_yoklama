@@ -8,6 +8,7 @@ import { MaterialIcon } from "@/components/ui/icons";
 import { parseSessionDate, WEEKDAYS, weekdayForSessionDate } from "@/lib/attendance/slot";
 import { requireTeacher } from "@/lib/auth/authorization";
 import { getTeacherDashboardData } from "@/lib/dashboard/service";
+import { istanbulTimeOfDay, pickCurrentCourseId } from "@/lib/attendance/current-course";
 import { formatTurkeyDateTime } from "@/lib/date-time";
 import { listAcademicPeriods } from "@/lib/academic-periods/service";
 
@@ -57,11 +58,15 @@ export default async function TeacherDashboard({
   const [activeCourse] = activeCourses;
   const hasMultipleActiveCourses = activeCourses.length > 1;
 
+  const todayWeekday = weekdayForSessionDate(today);
   const startableTodayCourses = todayCourses.flatMap((course) => {
     if (!course.canStartToday) return [];
     return [{
       ...course,
       todayScheduleLabel: course.scheduleLabel,
+      todaySlots: course.attendanceMode === "STANDARD"
+        ? course.scheduleSlots.filter((slot) => slot.weekday === todayWeekday)
+        : [],
       ...(course.attendanceMode === "PREPARATORY" && course.nextPeriod
         ? { initialCalendarSlot: { sessionDate: today, lessonPeriod: course.nextPeriod } }
         : {}),
@@ -72,6 +77,7 @@ export default async function TeacherDashboard({
     ...startableTodayCourses,
     ...standardCourses.filter((course) => !todayCourseIds.has(course.id)),
   ];
+  const initialAttendanceCourseId = pickCurrentCourseId(attendanceCourses, istanbulTimeOfDay(now));
 
   return (
     <PageContainer width="wide" className="@container sm:py-9 lg:px-10">
@@ -132,7 +138,7 @@ export default async function TeacherDashboard({
           </h2>
           <div className="mt-auto pt-7">
             {attendanceCourses.length > 0 ? (
-              <DashboardAttendancePicker courses={attendanceCourses} />
+              <DashboardAttendancePicker courses={attendanceCourses} initialCourseId={initialAttendanceCourseId} />
             ) : (
               <>
                 <p className="mb-4 text-sm text-white/80">

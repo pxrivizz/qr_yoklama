@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 import { AttendanceStartModal } from "@/components/teacher/attendance-start-modal";
 import { MaterialIcon } from "@/components/ui/icons";
+import { istanbulTimeOfDay, pickCurrentCourseId, type TodaySlot } from "@/lib/attendance/current-course";
 
 type ModalProps = ComponentProps<typeof AttendanceStartModal>;
 
@@ -12,7 +13,11 @@ type AttendanceCourse = Omit<ModalProps, "courseId" | "courseName" | "renderTrig
   name: string;
   code: string;
   todayScheduleLabel?: string;
+  todaySlots?: TodaySlot[];
 };
+
+/** Ders saati gelen dersi seçmek için kontrol aralığı. */
+const AUTO_SELECT_INTERVAL_MS = 30_000;
 
 function StartAttendanceButton({ onClick }: { onClick?: () => void }) {
   return (
@@ -27,11 +32,25 @@ function StartAttendanceButton({ onClick }: { onClick?: () => void }) {
   );
 }
 
-export function DashboardAttendancePicker({ courses }: { courses: AttendanceCourse[] }) {
-  const defaultTodayCourse = courses.filter((item) => item.todayScheduleLabel);
-  const [courseId, setCourseId] = useState(() =>
-    defaultTodayCourse.length === 1 ? defaultTodayCourse[0].id : "",
-  );
+export function DashboardAttendancePicker({
+  courses,
+  initialCourseId = "",
+}: {
+  courses: AttendanceCourse[];
+  /** Sunucunun ders saatine göre seçtiği ders; hydration uyumu için sunucuda hesaplanır. */
+  initialCourseId?: string;
+}) {
+  const [courseId, setCourseId] = useState(initialCourseId);
+  const userPickedRef = useRef(false);
+
+  // Sayfa açık kalırsa ders saati gelen ders kendiliğinden seçilir; hoca elle seçtiyse dokunulmaz.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (userPickedRef.current) return;
+      setCourseId(pickCurrentCourseId(courses, istanbulTimeOfDay()));
+    }, AUTO_SELECT_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [courses]);
   const course = courses.find((item) => item.id === courseId) ??
     (courses.length === 1 ? courses[0] : undefined);
   const branch = course?.name.match(/^(.*?)\s+-\s+(Şube\s+.+)$/iu);
@@ -44,7 +63,10 @@ export function DashboardAttendancePicker({ courses }: { courses: AttendanceCour
           <select
             className="peer absolute inset-0 z-10 h-full w-full cursor-pointer bg-white text-slate-900 opacity-0 [color-scheme:light]"
             value={course?.id ?? ""}
-            onChange={(event) => setCourseId(event.target.value)}
+            onChange={(event) => {
+              userPickedRef.current = true;
+              setCourseId(event.target.value);
+            }}
           >
             <option value="" disabled className="bg-white text-slate-500">
               Ders seçin

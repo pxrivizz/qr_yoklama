@@ -30,7 +30,6 @@ const completedSessionDateFormatter = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
   day: "numeric",
   month: "short",
-  year: "numeric",
 });
 
 function formatCompletedSessionDate(session: CompletedSession): string | null {
@@ -136,25 +135,6 @@ export function AttendanceStartModal({
     ? preparatorySlotKey(sessionDate, lessonPeriod)
     : weeklySlotKey(weekNumber, sessionIndexInWeek);
   const selectedCompletedSession = completedByKey.get(selectedSessionKey);
-  const completedInSelectedSlotGroup = useMemo(() => {
-    if (preparatory) {
-      return activeCompletedSessions
-        .filter((session) => session.slotType === "CALENDAR_PERIOD" && session.sessionDate === sessionDate && session.lessonPeriod !== null)
-        .sort((a, b) => (a.lessonPeriod ?? 0) - (b.lessonPeriod ?? 0))
-        .map((session) => {
-          const dateText = formatCompletedSessionDate(session);
-          return `${session.lessonPeriod}. ders: ${dateText ? `${dateText} tarihinde` : "daha önce"} yoklama alındı`;
-        });
-    }
-    return activeCompletedSessions
-      .filter((session) => session.slotType !== "CALENDAR_PERIOD" && session.weekNumber === weekNumber && session.sessionIndexInWeek !== null)
-      .sort((a, b) => (a.sessionIndexInWeek ?? 0) - (b.sessionIndexInWeek ?? 0))
-      .map((session) => {
-        const dateText = formatCompletedSessionDate(session);
-        return `Oturum ${session.sessionIndexInWeek}: ${dateText ? `${dateText} tarihinde` : "daha önce"} yoklama alındı`;
-      });
-  }, [activeCompletedSessions, preparatory, sessionDate, weekNumber]);
-
   function clearSelectionState() {
     setShowResetConfirmation(false);
     setResetConfirmation("");
@@ -322,7 +302,7 @@ export function AttendanceStartModal({
                       const dateText = completed ? formatCompletedSessionDate(completed) : null;
                       const suffix = completed
                         ? dateText
-                          ? ` · ${dateText} tarihinde alındı`
+                          ? ` · Alındı: ${dateText}`
                           : " · Yoklama alındı"
                         : "";
                       return <option key={period} value={period}>{period}. ders{suffix}</option>;
@@ -362,24 +342,13 @@ export function AttendanceStartModal({
                       const dateText = completed ? formatCompletedSessionDate(completed) : null;
                       const suffix = completed
                         ? dateText
-                          ? ` · ${dateText} tarihinde alındı`
+                          ? ` · Alındı: ${dateText}`
                           : " · Yoklama alındı"
                         : "";
                       return <option key={index} value={index}>Oturum {index}{suffix}</option>;
                     })}
                 </select>
               </label>
-            </div>
-          )}
-
-          {completedInSelectedSlotGroup.length > 0 && (
-            <div className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-on-surface-variant">
-              {completedInSelectedSlotGroup.map((info) => (
-                <span key={info} className="inline-flex items-center gap-1.5">
-                  <span className="size-1.5 rounded-full bg-secondary" aria-hidden="true" />
-                  {info}
-                </span>
-              ))}
             </div>
           )}
 

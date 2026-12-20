@@ -92,6 +92,12 @@
   --color-error-container: #ffdad6;
   --color-on-secondary: #ffffff;
 
+  /* ── Kenar menü (redesign) ── */
+  --color-ink: #0e1626;
+  --color-ink-raised: #151f33;
+  --color-ink-muted: #8c9ab5;
+  --color-ink-soft: #b8c2d6;
+
   /* ── Spacing ── */
   --spacing-stack-sm: 8px;
   --spacing-stack-md: 16px;
