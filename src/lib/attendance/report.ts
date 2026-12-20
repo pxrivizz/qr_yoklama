@@ -1,5 +1,5 @@
 import type { AttendanceStatus } from "@/generated/prisma/enums";
-import { absenceContribution, countsAsAttended } from "@/lib/attendance/status";
+import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
 import { ydoAbsenceTotals } from "@/lib/ydo/absence";
 
 type ReportSession = {
@@ -71,28 +71,23 @@ export function buildStudentAttendanceRows(
           }
         : null;
     });
-    const presentCount = statuses.filter(countsAsAttended).length;
-    const rawAbsences = statuses.reduce(
-      (total, status) => total + absenceContribution(status),
-      0,
-    );
-    const ydo = enrollment.ydoPeriodId ? ydoAbsenceTotals(rawAbsences, enrollment) : undefined;
-    const absentCount = ydo?.total ?? rawAbsences;
-    const attendanceRate =
-      sessions.length === 0 ? 0 : Math.round(((presentCount) / sessions.length) * 100);
+    const summary = summarizeEnrollmentAttendance({
+      closedSessionCount: sessions.length,
+      statuses,
+      isMandatory: enrollment.isMandatory,
+      limit: mandatoryAlertLimit,
+      ydo: enrollment,
+    });
 
     return {
       ...enrollment,
       statuses,
       recordDetails,
-      presentCount,
-      absentCount,
-      ydo,
-      attendanceRate,
-      alert:
-        enrollment.isMandatory &&
-        mandatoryAlertLimit !== null &&
-        absentCount >= mandatoryAlertLimit,
+      presentCount: summary.attendedCount,
+      absentCount: summary.absentCount,
+      ydo: summary.ydo,
+      attendanceRate: summary.attendanceRate,
+      alert: summary.isFailed,
     };
   });
 }

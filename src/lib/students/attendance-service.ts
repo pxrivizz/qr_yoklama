@@ -2,7 +2,8 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
-import { calculateAbsenceLimitStatus, type AbsenceLimitLevel } from "@/lib/attendance/absence-limit";
+import type { AbsenceLimitLevel } from "@/lib/attendance/absence-limit";
+import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
 import { ydoAbsenceTotals } from "@/lib/ydo/absence";
 import { resolveYdoCarry } from "@/lib/ydo/service";
 import { countsAsAttended, isExcusedStatus } from "@/lib/attendance/status";
@@ -117,43 +118,33 @@ export async function getStudentCourseAttendanceDetail(
   });
 
   const closedSessions = sessions.filter((s) => s.status === "CLOSED");
-  let attendedCount = 0;
-  let excusedAbsenceCount = 0;
-  let unexcusedAbsenceCount = 0;
-
-  for (const session of closedSessions) {
-    const record = session.attendanceRecords[0];
-    if (!record) {
-      unexcusedAbsenceCount += 1;
-    } else if (countsAsAttended(record.status)) {
-      attendedCount += 1;
-    } else if (isExcusedStatus(record.status)) {
-      excusedAbsenceCount += 1;
-    } else {
-      unexcusedAbsenceCount += 1;
-    }
-  }
-
   const getCarry = await resolveYdoCarry(prisma, [enrollment]);
-  const ydo = enrollment.ydoPeriodId
-    ? ydoAbsenceTotals(unexcusedAbsenceCount, { ...enrollment, ydoCarriedHours: getCarry(enrollment) })
-    : undefined;
-  const totalAbsenceCount = ydo?.total ?? excusedAbsenceCount + unexcusedAbsenceCount;
-  const totalSessions = closedSessions.length;
-  const absencePercentage =
-    totalSessions > 0 ? Math.round(((excusedAbsenceCount + unexcusedAbsenceCount) / totalSessions) * 100) : 0;
-  const attendanceRate =
-    totalSessions > 0 ? Math.round((attendedCount / totalSessions) * 100) : 100;
-
   const limit = enrollment.course.mandatoryAlertLimit;
+  const attendance = summarizeEnrollmentAttendance({
+    closedSessionCount: closedSessions.length,
+    statuses: closedSessions.flatMap((session) => session.attendanceRecords.slice(0, 1).map((record) => record.status)),
+    isMandatory: enrollment.isMandatory,
+    limit,
+    ydo: { ...enrollment, ydoCarriedHours: getCarry(enrollment) },
+  });
   const {
+    totalSessions,
+    attendedCount,
+    excusedCount: excusedAbsenceCount,
+    unexcusedCount: unexcusedAbsenceCount,
+    absentCount: totalAbsenceCount,
+    ydo,
+    attendanceRate,
     hasLimit,
     isFailed,
     isAtLimit,
     isNearLimit,
     remainingAllowance,
     limitLevel,
-  } = calculateAbsenceLimitStatus(totalAbsenceCount, limit, enrollment.isMandatory);
+  } = attendance;
+  // Kaçırılan oturumların oranı (mazeretli dahil); sınıra yalnızca mazeretsiz devamsızlık sayılır.
+  const absencePercentage =
+    totalSessions > 0 ? Math.round(((excusedAbsenceCount + unexcusedAbsenceCount) / totalSessions) * 100) : 0;
 
   let limitStatusText = "Devamsızlık Durumu Güvenli";
   if (!enrollment.isMandatory) {

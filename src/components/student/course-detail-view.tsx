@@ -156,6 +156,11 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
                 Devreden {summary.ydo.carried} · Bu shuffle&apos;da {summary.ydo.local} saat
               </dd>
             )}
+            {summary.excusedAbsenceCount > 0 && (
+              <dd className="text-xs text-on-surface-variant">
+                {summary.excusedAbsenceCount} mazeretli devamsızlık sınıra sayılmaz
+              </dd>
+            )}
           </div>
 
           <div className="border-b border-l border-line-soft px-4 py-5 sm:border-b-0 sm:px-5">

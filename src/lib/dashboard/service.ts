@@ -9,11 +9,10 @@ import {
   todayInIstanbul,
   weekdayForSessionDate,
 } from "@/lib/attendance/slot";
-import { calculateAbsenceLimitStatus } from "@/lib/attendance/absence-limit";
-import { absenceContribution } from "@/lib/attendance/status";
+import type { AttendanceStatus } from "@/generated/prisma/enums";
+import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
-import { ydoAbsenceTotals } from "@/lib/ydo/absence";
 import { isInYdoDateRange, resolveYdoCarry, ydoCourseDates, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 /** Öğretmenin yoklama yönetebildiği derslerin bulunduğu akademik dönemler. */
@@ -101,23 +100,24 @@ export async function getTeacherDashboardData(
     const active = course.attendanceSessions.find((session) => session.status === "ACTIVE");
 
     if (course.mandatoryAlertLimit && course.mandatoryAlertLimit > 0 && isInYdoDateRange(course, todayDate)) {
-      const nonAbsentByEnrollment = new Map<string, number>();
+      const statusesByEnrollment = new Map<string, AttendanceStatus[]>();
       for (const session of closed) {
         for (const record of session.attendanceRecords) {
-          if (absenceContribution(record.status) === 0) {
-            const count = nonAbsentByEnrollment.get(record.enrollmentId) ?? 0;
-            nonAbsentByEnrollment.set(record.enrollmentId, count + 1);
-          }
+          const statuses = statusesByEnrollment.get(record.enrollmentId) ?? [];
+          statuses.push(record.status);
+          statusesByEnrollment.set(record.enrollmentId, statuses);
         }
       }
       const limit = course.mandatoryAlertLimit;
       for (const enrollment of course.enrollments) {
-        const count = closed.length - (nonAbsentByEnrollment.get(enrollment.id) ?? 0);
-        const total = enrollment.ydoPeriodId
-          ? ydoAbsenceTotals(count, { ...enrollment, ydoCarriedHours: getCarry(enrollment) }).total
-          : count;
         // Ders öğrenci listesindeki "Riskli" filtresiyle aynı ölçü: sınır doldu ya da son 1 hak.
-        const { isFailed, isNearLimit } = calculateAbsenceLimitStatus(total, limit, true);
+        const { absentCount: total, isFailed, isNearLimit } = summarizeEnrollmentAttendance({
+          closedSessionCount: closed.length,
+          statuses: statusesByEnrollment.get(enrollment.id) ?? [],
+          isMandatory: true,
+          limit,
+          ydo: { ...enrollment, ydoCarriedHours: getCarry(enrollment) },
+        });
         if (isFailed) alertStudentCount += 1;
         if (isFailed || isNearLimit) {
           atRiskStudents.push({

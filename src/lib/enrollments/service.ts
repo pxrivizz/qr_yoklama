@@ -4,9 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
-import { calculateAbsenceLimitStatus } from "@/lib/attendance/absence-limit";
-import { absenceContribution, countsAsAttended } from "@/lib/attendance/status";
-import { ydoAbsenceTotals } from "@/lib/ydo/absence";
+import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
 import {
   getYdoTransferRows,
   lockYdoPeriod,
@@ -322,29 +320,13 @@ export async function getCourseStudents(
 
   const getCarry = await resolveYdoCarry(prisma, course.enrollments);
   const students: CourseStudentItem[] = course.enrollments.map((enrollment) => {
-    const attendedCount = enrollment.attendanceRecords.filter((record) => countsAsAttended(record.status)).length;
-    const recordedAbsence = enrollment.attendanceRecords.reduce(
-      (total, record) => total + absenceContribution(record.status),
-      0,
-    );
-    const rawAbsences = recordedAbsence + Math.max(
-      0,
-      totalClosedSessions - enrollment.attendanceRecords.length,
-    );
-    const ydo = enrollment.ydoPeriodId
-      ? ydoAbsenceTotals(rawAbsences, { ...enrollment, ydoCarriedHours: getCarry(enrollment) })
-      : undefined;
-    const absentCount = ydo?.total ?? rawAbsences;
-    const attendanceRate =
-      totalClosedSessions > 0
-        ? Math.round((attendedCount / totalClosedSessions) * 100)
-        : 100;
-    const limit = course.mandatoryAlertLimit;
-    const { isFailed, isAtLimit, isNearLimit } = calculateAbsenceLimitStatus(
-      absentCount,
-      limit,
-      enrollment.isMandatory,
-    );
+    const summary = summarizeEnrollmentAttendance({
+      closedSessionCount: totalClosedSessions,
+      statuses: enrollment.attendanceRecords.map((record) => record.status),
+      isMandatory: enrollment.isMandatory,
+      limit: course.mandatoryAlertLimit,
+      ydo: { ...enrollment, ydoCarriedHours: getCarry(enrollment) },
+    });
 
     return {
       id: enrollment.id,
@@ -356,14 +338,14 @@ export async function getCourseStudents(
       matchedAt: enrollment.matchedAt,
       matchedUser: enrollment.matchedUser,
       stats: {
-        totalSessions: totalClosedSessions,
-        attendedCount,
-        absentCount,
-        ydo,
-        attendanceRate,
-        isFailed,
-        isAtLimit,
-        isNearLimit,
+        totalSessions: summary.totalSessions,
+        attendedCount: summary.attendedCount,
+        absentCount: summary.absentCount,
+        ydo: summary.ydo,
+        attendanceRate: summary.attendanceRate,
+        isFailed: summary.isFailed,
+        isAtLimit: summary.isAtLimit,
+        isNearLimit: summary.isNearLimit,
       },
     };
   });
