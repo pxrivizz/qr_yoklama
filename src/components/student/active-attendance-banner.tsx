@@ -50,34 +50,29 @@ export function ActiveAttendanceBanner({ initialSessions = [] }: ActiveAttendanc
           <section
             key={session.sessionId}
             aria-label={`${session.courseName} için açık yoklama`}
-            className="relative overflow-hidden rounded-xl border border-emerald-200 bg-surface-container-lowest shadow-[0_8px_24px_rgba(0,108,73,0.08)]"
+            className="flex flex-col gap-3.5 rounded-[20px] border border-success-line bg-surface-container-lowest p-5 text-on-surface sm:p-6"
           >
-            <div className="flex flex-col gap-5 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm font-medium text-emerald-800">
-                  <MaterialIcon name="sensors" className="text-lg" />
-                  <span>Yoklama şu anda açık</span>
-                </div>
-                <h2 className="mt-2 text-lg font-bold tracking-[-0.01em] text-on-surface sm:text-xl">
-                  {session.courseName}
-                </h2>
-                <p className="mt-1 text-sm text-on-surface-variant">
-                  {session.courseCode} <span aria-hidden="true">·</span>{" "}
-                  {session.slotType === "CALENDAR_PERIOD" && session.sessionDate && session.lessonPeriod
-                    ? formatPreparatorySlot(session.sessionDate, session.lessonPeriod)
-                    : `Hafta ${session.weekNumber}, ${session.sessionIndexInWeek}. oturum`}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedSession(session)}
-                className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 focus-visible:ring-offset-2 sm:w-auto"
-              >
-                <MaterialIcon name="qr_code_scanner" className="text-xl" />
-                QR Kodunu Tara
-              </button>
+            <p className="flex w-fit items-center gap-2 rounded-full bg-success-container px-3 py-1 text-xs font-bold uppercase tracking-wide text-success">
+              <MaterialIcon name="sensors" className="text-base" />
+              Yoklama şu anda açık
+            </p>
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <h2 className="font-display text-xl font-semibold leading-snug text-on-surface">{session.courseName}</h2>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                {session.courseCode} <span aria-hidden="true">·</span>{" "}
+                {session.slotType === "CALENDAR_PERIOD" && session.sessionDate && session.lessonPeriod
+                  ? formatPreparatorySlot(session.sessionDate, session.lessonPeriod)
+                  : `Hafta ${session.weekNumber}, ${session.sessionIndexInWeek}. oturum`}
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setSelectedSession(session)}
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-accent px-5 text-base font-bold text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <MaterialIcon name="qr_code_scanner" className="text-[22px]" />
+              QR Kodunu Tara
+            </button>
           </section>
         ))}
       </div>

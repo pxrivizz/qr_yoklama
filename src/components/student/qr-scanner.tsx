@@ -281,9 +281,9 @@ export function QrScanner({
   }
 
   return (
-    <main className="relative flex min-h-dvh flex-col overflow-hidden bg-primary-container text-on-primary">
-      <header className="relative z-10 flex items-center justify-between px-4 py-4">
-        <Link href="/" className="inline-flex items-center gap-2 rounded-lg px-2 py-2 font-label-sm text-label-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white">
+    <main className="relative flex min-h-dvh flex-col overflow-hidden bg-background text-on-surface">
+      <header className="relative z-10 flex items-center justify-between px-5 pb-3 pt-[max(1.25rem,env(safe-area-inset-top))]">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface-container-lowest pl-3 pr-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container">
           <MaterialIcon name="arrow_back" /> Çık
         </Link>
         <div className="flex items-center gap-3">
@@ -292,54 +292,54 @@ export function QrScanner({
               type="button"
               onClick={() => void handleTorchToggle()}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold backdrop-blur transition shadow-sm",
-                torchActive ? "bg-amber-400 text-neutral-900" : "bg-black/50 text-white/90 hover:bg-black/70"
+                "inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition",
+                torchActive ? "bg-warning-line text-on-warning-container" : "border border-line bg-surface-container-lowest text-on-surface hover:bg-surface-container"
               )}
             >
               <MaterialIcon name={torchActive ? "flashlight_on" : "flashlight_off"} className="text-sm" />
               <span>{torchActive ? "Flaş Açık" : "Flaş"}</span>
             </button>
           )}
-          <p className="flex items-center gap-2 font-label-sm text-label-sm text-white/80">
+          <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-on-surface">
             <BrandMark className="size-5" /> DersDevam
           </p>
         </div>
       </header>
 
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden py-12">
+      <div className={cn("relative flex flex-1 items-center justify-center overflow-hidden py-12", state === "scanning" && "mx-5 mb-4 rounded-[24px] border border-line bg-surface-container-high")}>
         {state === "scanning" ? (
           <>
             <video ref={videoRef} playsInline muted className="absolute inset-0 size-full object-cover" aria-label="QR kamera görüntüsü" />
             <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
-            <div className="absolute inset-0 bg-primary/25" aria-hidden="true" />
-            <div className="animate-viewfinder-pulse relative size-64 sm:size-72 rounded-2xl border-2 border-white/80 shadow-2xl" aria-hidden="true">
-              <span className="absolute -left-0.5 -top-0.5 size-10 border-l-4 border-t-4 border-emerald-400 rounded-tl-lg" />
-              <span className="absolute -right-0.5 -top-0.5 size-10 border-r-4 border-t-4 border-emerald-400 rounded-tr-lg" />
-              <span className="absolute -bottom-0.5 -left-0.5 size-10 border-b-4 border-l-4 border-emerald-400 rounded-bl-lg" />
-              <span className="absolute -bottom-0.5 -right-0.5 size-10 border-b-4 border-r-4 border-emerald-400 rounded-br-lg" />
+                        <div className="relative size-64 sm:size-72" aria-hidden="true">
+              <span className="absolute left-0 top-0 size-12 rounded-tl-[28px] border-l-4 border-t-4 border-accent" />
+              <span className="absolute right-0 top-0 size-12 rounded-tr-[28px] border-r-4 border-t-4 border-accent" />
+              <span className="absolute bottom-0 left-0 size-12 rounded-bl-[28px] border-b-4 border-l-4 border-accent" />
+              <span className="absolute bottom-0 right-0 size-12 rounded-br-[28px] border-b-4 border-r-4 border-accent" />
+              <span className="absolute inset-x-6 top-1/2 h-0.5 bg-accent/80" />
             </div>
 
             {/* Zoom Controls for distant/back-row scanning */}
             {zoomCap.supported && (
               <div className="absolute bottom-4 inset-x-0 flex flex-col items-center gap-2 z-20">
-                <div className="flex items-center gap-2 rounded-full bg-black/60 p-1.5 backdrop-blur-md border border-white/10">
+                <div className="flex items-center gap-1.5 rounded-full border border-line bg-surface-container-lowest p-1" role="group" aria-label="Yakınlaştırma">
                   {[1, 2, 3].filter((lvl) => lvl <= zoomCap.max).map((lvl) => (
                     <button
                       key={lvl}
                       type="button"
                       onClick={() => void handleZoomChange(lvl)}
                       className={cn(
-                        "size-9 rounded-full font-bold text-xs shadow transition active:scale-95 flex items-center justify-center",
+                        "min-h-9 min-w-12 rounded-full text-[13px] transition active:scale-95",
                         Math.abs(currentZoom - lvl) < 0.2
-                          ? "bg-white text-neutral-900 shadow-md ring-2 ring-emerald-400"
-                          : "text-white/80 hover:text-white hover:bg-white/10"
+                          ? "bg-ink font-bold text-white"
+                          : "font-semibold text-on-surface-variant hover:bg-surface-container"
                       )}
                     >
                       {lvl}x
                     </button>
                   ))}
                 </div>
-                <span className="text-[11px] font-medium text-white/80 bg-black/50 px-2.5 py-0.5 rounded-full backdrop-blur">
+                <span className="rounded-full bg-surface-container-lowest px-3 py-1 text-xs text-on-surface-variant">
                   En arka sıralar için 2x veya 3x yakınlaştırın
                 </span>
               </div>
@@ -348,33 +348,34 @@ export function QrScanner({
         ) : (
           <div
             className={cn(
-              "animate-scale-pop grid size-32 place-items-center rounded-full border-2 text-center",
-              state === "success" ? "border-secondary bg-secondary" : state === "error" ? "border-error bg-error" : "border-white/30",
+              "animate-scale-pop grid size-28 place-items-center rounded-full text-center ring-[18px]",
+              state === "success" ? "bg-success text-white ring-success-container" : state === "error" ? "bg-error text-white ring-error-container" : "bg-surface-container text-on-surface-variant ring-surface-container-low",
             )}
             aria-hidden="true"
           >
-            <span className="font-h1 text-h1">{state === "success" ? "✓" : state === "error" ? "!" : "QR"}</span>
+            <span className="font-display text-4xl font-semibold">{state === "success" ? "✓" : state === "error" ? "!" : "QR"}</span>
           </div>
         )}
       </div>
 
       <section
         className={cn(
-          "relative z-10 rounded-t-3xl px-6 pb-8 pt-6 text-center text-on-surface transition-[background-color,color,transform] duration-500 ease-in-out",
-          state === "success" ? "bg-secondary-container" : state === "error" ? "bg-error-container" : "bg-surface-container-lowest",
+          "relative z-10 rounded-t-[24px] border-t border-line px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6 text-center text-on-surface transition-[background-color,color] duration-300",
+          state === "success" ? "bg-success-container" : state === "error" ? "bg-error-container" : "bg-surface-container-lowest",
         )}
         aria-live="polite"
       >
-        {courseName && <p className="font-label-sm text-label-sm text-secondary">{courseName}</p>}
-        <h1 className="mt-1 font-h2 text-h2 text-on-surface">{title}</h1>
-        <p className="mx-auto mt-2 max-w-sm font-body-lg text-body-lg text-on-surface-variant">{message}</p>
+        {courseName && <p className="text-xs font-bold text-on-surface-variant">{courseName}</p>}
+        <h1 className="mt-1 font-display text-2xl font-semibold leading-tight text-on-surface">{title}</h1>
+        <p className="mx-auto mt-2 max-w-sm text-[15px] leading-6 text-on-surface-variant">{message}</p>
 
         {(state === "ready" || state === "error") && (
           <div className="flex flex-col items-center">
             <Button
               type="button"
               size="lg"
-              className="btn-lift press-scale mt-6 w-full max-w-sm"
+              variant="accent"
+              className="mt-6 w-full max-w-sm"
               onClick={() => void (initialToken ? verifyInitialToken() : startCamera())}
             >
               {state === "error"
@@ -389,7 +390,7 @@ export function QrScanner({
                   <LocationPermissionHelp kind={permissionDenied} onRetry={() => void (initialToken ? verifyInitialToken() : startCamera())} showRetry={false} />
                 </div>
               ) : (
-              <div className="mt-4 w-full max-w-sm rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-3.5 text-left text-xs text-on-surface-variant">
+              <div className="mt-4 w-full max-w-sm rounded-2xl border border-line bg-surface-container-lowest p-4 text-left text-xs text-on-surface-variant">
                 <p className="font-semibold text-on-surface flex items-center gap-1.5">
                   <MaterialIcon name="info" className="text-sm text-primary" />
                   İzin veya Bağlantı Sorunu mu Yaşıyorsunuz?
@@ -405,11 +406,11 @@ export function QrScanner({
           </div>
         )}
         {state === "checking" && (
-          <div className="mx-auto mt-6 h-1 w-full max-w-sm overflow-hidden rounded-full bg-outline-variant">
-            <div className="h-full w-1/2 animate-pulse bg-secondary" />
+          <div className="mx-auto mt-6 h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-surface-container">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-accent" />
           </div>
         )}
-        {state === "success" && <p className="mt-6 font-label-sm text-label-sm text-on-secondary-container">İşlem tamamlandı</p>}
+        {state === "success" && <p className="mt-6 text-sm font-semibold text-success">İşlem tamamlandı</p>}
       </section>
 
       <Modal

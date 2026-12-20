@@ -280,7 +280,7 @@ export function AttendanceStartModal({
                     setLessonPeriod(1);
                     clearSelectionState();
                   }}
-                  className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                  className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
                 />
               </label>
               <label className="block font-label-sm text-label-sm text-on-surface">
@@ -292,7 +292,7 @@ export function AttendanceStartModal({
                     setLessonPeriod(Number(event.target.value));
                     clearSelectionState();
                   }}
-                  className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                  className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
                 >
                   {selectedDayLessonCount === 0 ? (
                     <option value={1}>Seçilen gün ders yok</option>
@@ -320,7 +320,7 @@ export function AttendanceStartModal({
                     setWeekNumber(Number(event.target.value));
                     clearSelectionState();
                   }}
-                  className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                  className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
                 >
                   {Array.from({ length: totalWeeks }, (_, index) => index + 1)
                     .map((week) => <option key={week} value={week}>Hafta {week}</option>)}
@@ -334,7 +334,7 @@ export function AttendanceStartModal({
                     setSessionIndexInWeek(Number(event.target.value));
                     clearSelectionState();
                   }}
-                  className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                  className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
                 >
                   {Array.from({ length: weeklySessionCount }, (_, index) => index + 1)
                     .map((index) => {
@@ -397,18 +397,18 @@ export function AttendanceStartModal({
                   Bu oturumun yoklamasını sıfırla
                 </Button>
               ) : (
-                <div className="mt-4 rounded-xl border border-red-200 bg-red-50/70 p-4">
-                  <label className="block text-sm font-medium text-red-950">
+                <div className="mt-4 rounded-xl border border-error/30 bg-error-container/70 p-4">
+                  <label className="block text-sm font-medium text-on-error-container">
                     Onaylamak için <strong>SIFIRLA</strong> yazın
                     <input
                       value={resetConfirmation}
                       onChange={(event) => setResetConfirmation(event.target.value)}
                       autoComplete="off"
                       spellCheck={false}
-                      className="mt-2 min-h-11 w-full rounded-lg border border-red-300 bg-white px-3 text-sm text-on-surface outline-none focus:border-red-500 focus:ring-2 focus:ring-red-200"
+                      className="mt-2 min-h-11 w-full rounded-lg border border-error/30 bg-white px-3 text-sm text-on-surface outline-none focus:border-error focus:ring-2 focus:ring-error/30"
                     />
                   </label>
-                  <label className="mt-3 block text-sm font-medium text-red-950">
+                  <label className="mt-3 block text-sm font-medium text-on-error-container">
                     İptal nedeni
                     <textarea
                       value={resetReason}
@@ -416,7 +416,7 @@ export function AttendanceStartModal({
                       minLength={5}
                       maxLength={500}
                       placeholder="Örn. Yanlış hafta seçildi."
-                      className="mt-2 min-h-20 w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-on-surface outline-none focus:border-red-500 focus:ring-2 focus:ring-red-200"
+                      className="mt-2 min-h-20 w-full rounded-lg border border-error/30 bg-white px-3 py-2 text-sm text-on-surface outline-none focus:border-error focus:ring-2 focus:ring-error/30"
                     />
                   </label>
                   <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

@@ -104,7 +104,7 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
         <input
           type="file"
           accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="mt-2 block w-full rounded-lg border border-outline bg-surface-container-lowest p-2 font-body-md text-body-md file:mr-3 file:rounded-lg file:border-0 file:bg-primary/5 file:px-3 file:py-2 file:font-label-sm file:text-label-sm file:text-on-surface"
+          className="mt-2 block w-full rounded-[10px] border border-outline bg-surface-container-lowest p-2 font-body-md text-body-md file:mr-3 file:rounded-lg file:border-0 file:bg-primary/5 file:px-3 file:py-2 file:font-label-sm file:text-label-sm file:text-on-surface"
           onChange={(event) => {
             setFile(event.target.files?.[0]);
             setPreview(undefined);
@@ -164,7 +164,7 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
           )}
           <div className="flex flex-wrap gap-x-6 gap-y-1 border-b border-outline-variant bg-surface-container-low px-6 py-3 font-body-md text-body-md">
             <span>Toplam: <strong className="text-on-surface">{preview.summary.total}</strong></span>
-            <span>Geçerli: <strong className="text-secondary">{preview.summary.valid}</strong></span>
+            <span>Geçerli: <strong className="text-success">{preview.summary.valid}</strong></span>
             <span>Hatalı: <strong className="text-error">{preview.summary.invalid}</strong></span>
             {preview.summary.mandatoryCount !== undefined && (
               <span>Zorunlu: <strong className="text-primary">{preview.summary.mandatoryCount}</strong></span>
@@ -188,7 +188,7 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
               <TableBody>
                 {preview.rows.slice(0, 50).map((row) => (
                   <TableRow key={row.rowNumber}>
-                    <Td className="font-mono text-label-sm text-on-surface-variant">{row.rowNumber}</Td>
+                    <Td className="tabular-nums text-label-sm text-on-surface-variant">{row.rowNumber}</Td>
                     <Td className="font-medium text-on-surface">{row.fullName || "—"}</Td>
                     <Td>{row.schoolNumber || "—"}</Td>
                     <Td>
@@ -207,7 +207,7 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
                         </span>
                       </div>
                     </Td>
-                    <Td className={row.action === "ERROR" ? "text-error" : "text-secondary"}>
+                    <Td className={row.action === "ERROR" ? "text-error" : "text-success"}>
                       {row.errors.length > 0
                         ? row.errors.join(" ")
                         : row.action === "CREATE"

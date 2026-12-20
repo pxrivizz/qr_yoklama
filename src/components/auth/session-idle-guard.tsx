@@ -111,13 +111,13 @@ export function SessionIdleGuard() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] grid place-items-center bg-neutral-50 px-6 text-center"
+      className="fixed inset-0 z-[100] grid place-items-center bg-surface-container-low px-6 text-center"
       role="status"
       aria-live="assertive"
     >
       <div>
-        <p className="text-base font-semibold text-neutral-900">Oturumunuz sonlandırılıyor</p>
-        <p className="mt-1 text-sm text-neutral-600">
+        <p className="text-base font-semibold text-on-surface">Oturumunuz sonlandırılıyor</p>
+        <p className="mt-1 text-sm text-on-surface-variant">
           Güvenliğiniz için 20 dakikalık hareketsizlik süresi doldu.
         </p>
       </div>

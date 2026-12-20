@@ -57,7 +57,7 @@ export function CourseListItem({ course }: CourseListItemProps) {
             </Badge>
           )}
           {course.hasActiveSession && (
-            <span className="font-mono text-xs font-medium text-neutral-600">
+            <span className="tabular-nums text-xs font-medium text-on-surface-variant">
               Oturum Açık
             </span>
           )}

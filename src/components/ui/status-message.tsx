@@ -3,23 +3,23 @@ import { MaterialIcon } from "@/components/ui/icons";
 
 const variants = {
   info: {
-    container: "border-blue-200/90 bg-blue-50/80 text-blue-950",
-    icon: "bg-blue-100 text-blue-700",
+    container: "border-line bg-surface-container-low text-on-surface",
+    icon: "bg-surface-container-high text-on-surface",
     name: "info",
   },
   success: {
-    container: "border-emerald-200/90 bg-emerald-50/80 text-emerald-950",
-    icon: "bg-emerald-100 text-emerald-700",
+    container: "border-success-line bg-success-container text-on-success-container",
+    icon: "bg-success-strong text-success",
     name: "check_circle",
   },
   error: {
-    container: "border-red-200/90 bg-red-50/80 text-red-950",
-    icon: "bg-red-100 text-red-700",
+    container: "border-error-line bg-error-container text-on-error-container",
+    icon: "bg-error-strong text-error",
     name: "error",
   },
   warning: {
-    container: "border-amber-200/90 bg-amber-50/80 text-amber-950",
-    icon: "bg-amber-100 text-amber-700",
+    container: "border-warning-line bg-warning-container text-on-warning-container",
+    icon: "bg-warning-line text-warning",
     name: "warning",
   },
 } as const;
@@ -49,8 +49,8 @@ export function StatusMessage({
       className={cn(
         "flex border",
         isCompact
-          ? "items-center gap-2 rounded-lg p-2.5 text-sm leading-5"
-          : "items-start gap-3 rounded-xl p-3.5 font-body-md text-body-md",
+          ? "items-center gap-2 rounded-[10px] p-2.5 text-sm leading-5"
+          : "items-start gap-3 rounded-2xl p-4 font-body-md text-body-md",
         styles.container,
         className,
       )}
@@ -60,7 +60,7 @@ export function StatusMessage({
       <span
         className={cn(
           "grid shrink-0 place-items-center",
-          isCompact ? "size-7 rounded-md" : "size-9 rounded-lg",
+          isCompact ? "size-7 rounded-lg" : "size-9 rounded-[10px]",
           styles.icon,
         )}
         aria-hidden="true"

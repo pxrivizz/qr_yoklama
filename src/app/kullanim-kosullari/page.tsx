@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "DersDevam hizmetinin güvenli ve doğru kullanımına ilişkin koşullar.",
 };
 
-const listClass = "list-disc space-y-2 pl-5 marker:text-emerald-700";
+const listClass = "list-disc space-y-2 pl-5 marker:text-on-surface-variant";
 
 export default function TermsPage() {
   return (

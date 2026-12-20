@@ -26,11 +26,11 @@ const statusLabels: Record<AttendanceStatus, string> = {
 };
 
 const statusClasses: Record<AttendanceStatus, string> = {
-  PRESENT: "bg-secondary/10 text-secondary",
+  PRESENT: "bg-success-container text-success",
   ABSENT: "bg-error-container text-on-error-container",
-  LATE: "bg-amber-100 text-amber-800",
-  EXCUSED: "bg-blue-100 text-blue-800",
-  FLAGGED: "bg-violet-100 text-violet-800",
+  LATE: "bg-warning-line text-on-warning-container",
+  EXCUSED: "bg-surface-container text-on-surface",
+  FLAGGED: "bg-surface-container text-on-surface",
 };
 
 
@@ -86,7 +86,7 @@ export default async function AttendanceReportPage({
 
         <div className="mt-4 flex flex-col gap-4 border-b border-outline-variant/60 pb-5 sm:flex-row sm:items-end sm:justify-between sm:pb-6">
           <div>
-            <p className="font-label-sm text-label-sm uppercase tracking-wider text-secondary">{report.course.code}</p>
+            <p className="text-[13px] font-semibold text-on-surface-variant">{report.course.code}</p>
             <h1 className="mt-1 font-h1 text-h1 text-on-surface">{isYdo ? "Devamsızlık" : "Yoklama raporu"}</h1>
             <p className="mt-2 font-body-md text-body-md text-on-surface-variant">
               {report.course.name}
@@ -110,7 +110,7 @@ export default async function AttendanceReportPage({
         <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-y border-outline-variant/60 py-4 font-body-md text-body-md text-on-surface-variant">
           <span><strong className="text-on-surface">{report.summary.sessionCount}</strong> tamamlanan oturum</span>
           <span><strong className="text-on-surface">{report.summary.studentCount}</strong> öğrenci</span>
-          <span><strong className="text-secondary">%{report.summary.averageAttendanceRate}</strong> ortalama katılım</span>
+          <span><strong className="text-on-surface">%{report.summary.averageAttendanceRate}</strong> ortalama katılım</span>
           <span className={report.summary.alertCount > 0 ? "text-error" : undefined}>
             <strong>{report.summary.alertCount}</strong> eşik uyarısı
           </span>
@@ -136,7 +136,7 @@ export default async function AttendanceReportPage({
           <Card className="mt-5 overflow-hidden">
             <div className="border-b border-outline-variant px-4 py-4 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-5">
               <div>
-                <h2 className="font-h3 text-h3 text-on-surface">Öğrenci katılımları</h2>
+                <h2 className="text-[17px] font-bold text-on-surface">Öğrenci katılımları</h2>
                 <p className="mt-1 font-body-md text-body-md text-on-surface-variant">
                   Kapalı QR oturumunda kaydı olmayan öğrenci “Yok” kabul edilir.
                 </p>

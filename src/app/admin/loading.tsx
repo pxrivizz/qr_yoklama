@@ -10,10 +10,10 @@ export default function AdminLoading() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => (
-            <div key={index} className="h-28 rounded-xl border border-outline-variant bg-surface-container-lowest" />
+            <div key={index} className="h-28 rounded-[20px] border border-line bg-surface-container-lowest" />
           ))}
         </div>
-        <div className="h-72 rounded-xl border border-outline-variant bg-surface-container-lowest" />
+        <div className="h-72 rounded-[20px] border border-line bg-surface-container-lowest" />
       </div>
       <span className="sr-only">İçerik hazırlanıyor</span>
     </PageContainer>

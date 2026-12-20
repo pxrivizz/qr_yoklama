@@ -287,6 +287,8 @@ export function StudentQrModal({
     <Modal
       open={open}
       onClose={handleClose}
+      variant="immersive"
+      tone="light"
       title={
         state === "success"
           ? statusTitle
@@ -296,161 +298,148 @@ export function StudentQrModal({
               ? `QR Yoklama · ${targetCourseName}`
               : "Ders QR Kodu Oku"
       }
-      description={state === "success" ? undefined : statusMessage}
+      description={state === "success" || state === "error" || state === "checking" ? undefined : statusMessage}
     >
-      <div className="space-y-4">
+      <div className="flex flex-1 flex-col">
 
         {state === "scanning" && (
-          <div className="relative aspect-square w-full max-w-sm mx-auto overflow-hidden rounded-2xl border-2 border-neutral-800 bg-black shadow-inner">
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              className="h-full w-full object-cover"
-            />
-            <canvas ref={canvasRef} className="hidden" />
+          <div className="flex flex-col items-center gap-4">
+            <div className="relative aspect-square w-full max-w-[300px] overflow-hidden rounded-[28px] border border-line bg-surface-container-high">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                className="h-full w-full object-cover"
+              />
+              <canvas ref={canvasRef} className="hidden" />
 
-            {hasTorch && (
-              <div className="absolute top-3 right-3 z-10">
+              {/* Vizör köşeleri */}
+              <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                <span className="absolute left-0 top-0 size-12 rounded-tl-[28px] border-l-4 border-t-4 border-accent" />
+                <span className="absolute right-0 top-0 size-12 rounded-tr-[28px] border-r-4 border-t-4 border-accent" />
+                <span className="absolute bottom-0 left-0 size-12 rounded-bl-[28px] border-b-4 border-l-4 border-accent" />
+                <span className="absolute bottom-0 right-0 size-12 rounded-br-[28px] border-b-4 border-r-4 border-accent" />
+                <span className="absolute inset-x-6 top-1/2 h-0.5 bg-accent/80" />
+              </div>
+
+              {hasTorch && (
                 <button
                   type="button"
                   onClick={() => void handleTorchToggle()}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold backdrop-blur shadow transition",
-                    torchActive ? "bg-amber-400 text-neutral-900" : "bg-black/60 text-white/90 hover:bg-black/80"
+                    "absolute right-3 top-3 z-10 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold backdrop-blur transition",
+                    torchActive ? "bg-warning-line text-on-warning-container" : "bg-black/55 text-white hover:bg-black/75",
                   )}
                 >
                   <MaterialIcon name={torchActive ? "flashlight_on" : "flashlight_off"} className="text-sm" />
                   <span>{torchActive ? "Flaş Açık" : "Flaş"}</span>
                 </button>
-              </div>
-            )}
-
-            {/* Viewfinder Target Frame */}
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="relative size-52 sm:size-60 rounded-2xl border-2 border-emerald-400 bg-emerald-400/5 shadow-2xl">
-                <span className="absolute -top-1 -left-1 size-5 border-t-4 border-l-4 border-emerald-400 rounded-tl" />
-                <span className="absolute -top-1 -right-1 size-5 border-t-4 border-r-4 border-emerald-400 rounded-tr" />
-                <span className="absolute -bottom-1 -left-1 size-5 border-b-4 border-l-4 border-emerald-400 rounded-bl" />
-                <span className="absolute -bottom-1 -right-1 size-5 border-b-4 border-r-4 border-emerald-400 rounded-br" />
-                <div className="absolute inset-x-0 top-1/2 h-0.5 bg-emerald-400/80 shadow-[0_0_8px_#34d399] animate-pulse" />
-              </div>
+              )}
             </div>
 
-            {/* Zoom Controls for distance scanning */}
-            <div className="absolute bottom-3 inset-x-3 flex flex-col items-center gap-1.5 z-10">
-              {zoomCap.supported && (
-                <div className="flex items-center gap-1.5 rounded-full bg-black/60 p-1 backdrop-blur border border-white/10">
-                  {[1, 2, 3].filter((lvl) => lvl <= zoomCap.max).map((lvl) => (
+            {zoomCap.supported && (
+              <div className="flex gap-1.5 rounded-full border border-line bg-surface-container-lowest p-1" role="group" aria-label="Yakınlaştırma">
+                {[1, 2, 3].filter((lvl) => lvl <= zoomCap.max).map((lvl) => {
+                  const active = Math.abs(currentZoom - lvl) < 0.2;
+                  return (
                     <button
                       key={lvl}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => void handleZoomChange(lvl)}
                       className={cn(
-                        "size-8 rounded-full font-bold text-xs transition active:scale-95 flex items-center justify-center",
-                        Math.abs(currentZoom - lvl) < 0.2
-                          ? "bg-white text-neutral-900 shadow-sm ring-2 ring-emerald-400"
-                          : "text-white/80 hover:text-white hover:bg-white/10"
+                        "min-h-9 min-w-12 rounded-full text-[13px] transition active:scale-95",
+                        active ? "bg-ink font-bold text-white" : "font-semibold text-on-surface-variant hover:bg-surface-container",
                       )}
                     >
                       {lvl}x
                     </button>
-                  ))}
-                </div>
-              )}
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-0.5 text-[11px] font-medium text-white backdrop-blur">
-                <MaterialIcon name="center_focus_strong" className="text-sm text-emerald-400" />
-                {zoomCap.supported ? "En arka için 2x/3x yakınlaştırın" : "Kodu karenin içine getirin"}
-              </span>
-            </div>
+                  );
+                })}
+              </div>
+            )}
+            <span className="text-center text-xs text-on-surface-variant">
+              {zoomCap.supported ? "En arka için 2x/3x yakınlaştırın" : "Kodu karenin içine getirin"}
+            </span>
           </div>
         )}
 
         {state === "checking" && (
-          <div className="py-12 text-center space-y-3">
-            <div className="grid size-16 place-items-center rounded-2xl bg-blue-50 text-blue-600 mx-auto animate-pulse">
-              <MaterialIcon name="sync" className="text-3xl animate-spin" />
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center">
+            <div className="grid size-28 place-items-center rounded-full bg-surface-container">
+              <div className="size-16 rounded-full border-4 border-line border-t-accent animate-spin" aria-hidden="true" />
             </div>
-            <h3 className="text-base font-bold text-neutral-900">{statusTitle}</h3>
-            <p className="text-xs text-neutral-500 max-w-xs mx-auto">{statusMessage}</p>
+            <h3 className="font-display text-2xl font-semibold leading-tight text-on-surface">{statusTitle}</h3>
+            <p className="max-w-xs text-[15px] leading-6 text-on-surface-variant">{statusMessage}</p>
           </div>
         )}
 
         {state === "success" && (
-          <div className="py-8 text-center space-y-4">
-            <div className="grid size-16 place-items-center rounded-2xl bg-emerald-100 text-emerald-600 mx-auto shadow-md ring-8 ring-emerald-50">
-              <MaterialIcon name="check_circle" className="text-4xl" />
+          <div className="flex flex-1 flex-col items-center pt-10 text-center">
+            <div className="grid size-28 place-items-center rounded-full bg-success-container">
+              <div className="grid size-[76px] place-items-center rounded-full bg-success text-white">
+                <MaterialIcon name="check" className="text-[44px]" />
+              </div>
             </div>
-            <div className="pt-2">
-              <Button
-                type="button"
-                variant="primary"
-                onClick={handleClose}
-                className="w-full bg-emerald-700 hover:bg-emerald-800 text-white"
-              >
-                Tamamla ve Kapat
-              </Button>
-            </div>
+            <p aria-hidden="true" className="mt-7 font-display text-[26px] leading-[1.2] font-semibold text-on-surface [overflow-wrap:anywhere]">
+              {statusTitle}
+            </p>
+            <Button
+              type="button"
+              variant="accent"
+              size="lg"
+              onClick={handleClose}
+              className="mt-auto w-full"
+            >
+              Tamamla ve Kapat
+            </Button>
           </div>
         )}
 
         {state === "error" && (
-          <div className="py-8 text-center space-y-4">
-            <div className="grid size-16 place-items-center rounded-2xl bg-red-100 text-red-600 mx-auto shadow-md ring-8 ring-red-50">
-              <MaterialIcon name="error" className="text-4xl" />
+          <div className="flex flex-1 flex-col items-center pt-8 text-center">
+            <div className="grid size-28 place-items-center rounded-full bg-error-container">
+              <div className="grid size-[76px] place-items-center rounded-full bg-error text-white">
+                <MaterialIcon name="priority_high" className="text-[40px]" />
+              </div>
             </div>
-            <div>
-              <h3 className="text-base font-bold text-red-900">{statusTitle}</h3>
-              <p className="mt-1 text-xs text-red-700 font-medium max-w-sm mx-auto">
-                {statusMessage}
-              </p>
+            <h3 className="mt-7 font-display text-2xl font-semibold leading-tight text-on-surface">{statusTitle}</h3>
+            <p className="mt-2 max-w-sm text-[15px] leading-6 text-on-surface-variant">
+              {statusMessage}
+            </p>
+            <div className="mt-6 w-full text-left">
+              {permissionDenied ? (
+                <LocationPermissionHelp kind={permissionDenied} onRetry={handleRetry} showRetry={false} />
+              ) : (
+                <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-container-lowest p-4">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-container text-xs font-bold italic text-on-surface-variant">
+                    i
+                  </span>
+                  <p className="text-sm leading-5 text-on-surface-variant">
+                    <strong className="text-on-surface">Eğer konum hatası alırsanız (cihaz ile ilgili), tarayıcıyı değiştirin.</strong>
+                  </p>
+                </div>
+              )}
             </div>
-            {permissionDenied ? (
-              <LocationPermissionHelp kind={permissionDenied} onRetry={handleRetry} showRetry={false} />
-            ) : (
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-outline-variant bg-surface-container px-3 py-2">
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold italic text-on-primary">
-                i
-              </span>
-              <p className="font-body-md text-body-md text-on-surface-variant">
-                <strong>Eğer konum hatası alırsanız (cihaz ile ilgili), tarayıcıyı değiştirin.</strong>
-              </p>
-            </div>
-            )}
-            <div className="flex items-center gap-3 pt-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleClose}
-                className="flex-1 border border-neutral-200"
-              >
+            <div className="mt-auto flex w-full items-center gap-3 pt-6">
+              <Button type="button" variant="secondary" size="lg" onClick={handleClose} className="flex-1">
                 Kapat
               </Button>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={handleRetry}
-                className="flex-1 bg-neutral-900 text-white"
-              >
+              <Button type="button" variant="primary" size="lg" onClick={handleRetry} className="flex-1">
                 Tekrar Dene
               </Button>
             </div>
           </div>
         )}
 
-
         {state === "scanning" && (
-          <div className="flex justify-end pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleClose}
-              className="border border-neutral-200 text-xs px-4"
-            >
-              Vazgeç
-            </Button>
-          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="mt-auto min-h-12 w-full rounded-[14px] border border-line bg-surface-container-lowest text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container"
+          >
+            Vazgeç
+          </button>
         )}
       </div>
 

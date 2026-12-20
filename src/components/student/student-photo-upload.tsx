@@ -145,7 +145,7 @@ export function StudentPhotoUpload({ currentImage }: StudentPhotoUploadProps) {
   return (
     <div className="grid gap-4">
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-        <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-full border-2 border-outline-variant bg-surface-container shadow-sm sm:h-24 sm:w-24">
+        <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-full border-2 border-line bg-surface-container sm:h-24 sm:w-24">
           {activePhoto ? (
             <NextImage
               src={activePhoto}
@@ -164,11 +164,11 @@ export function StudentPhotoUpload({ currentImage }: StudentPhotoUploadProps) {
 
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-title-md text-title-md text-on-surface">
+            <h3 className="text-[15px] font-semibold text-on-surface">
               Profil Fotoğrafı
             </h3>
             {currentImage ? (
-              <span className="font-label-sm text-label-sm font-medium text-secondary">
+              <span className="font-label-sm text-label-sm font-medium text-success">
                 Kayıtlı
               </span>
             ) : (

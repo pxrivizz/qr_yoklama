@@ -17,7 +17,7 @@ export default async function AttendanceQrPage({ params }: PageProps) {
   if (!course) redirect("/ogretmen");
 
   return (
-    <main className="flex min-h-dvh flex-col bg-surface-container-lowest">
+    <main className="flex min-h-dvh flex-col bg-background">
       <QrDisplay key={courseId} courseId={courseId} />
     </main>
   );

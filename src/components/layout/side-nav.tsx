@@ -87,22 +87,22 @@ export function SideNav({ open = false, onClose }: SideNavProps) {
   }, [onClose, open]);
 
   const sidebarContent = (
-    <div className="flex h-full flex-col gap-7 bg-ink px-4 py-6 text-white">
+    <div className="flex h-full flex-col gap-7 border-r border-line bg-surface-container-lowest px-4 py-6 text-on-surface">
       <div className="relative flex items-center gap-3 px-2">
-        <Link href="/ogretmen" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-white">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#1c2740]">
-            <BrandMark variant="sidebar" className="size-8" priority />
+        <Link href="/ogretmen" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-ink">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-container">
+            <BrandMark className="size-8" priority />
           </span>
           <span className="min-w-0">
             <span className="block truncate font-display text-[15px] font-semibold">{institution.shortName}</span>
-            <span className="block text-xs text-ink-muted">DersDevam</span>
+            <span className="block text-xs text-on-surface-variant">DersDevam</span>
           </span>
         </Link>
         <button
           ref={closeButtonRef}
           type="button"
           onClick={onClose}
-          className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-soft transition-colors hover:bg-[#1c2740] hover:text-white lg:hidden"
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface lg:hidden"
           aria-label="Menüyü kapat"
         >
           <MaterialIcon name="close" className="text-xl" />
@@ -119,7 +119,7 @@ export function SideNav({ open = false, onClose }: SideNavProps) {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-h-11 items-center gap-3 rounded-[10px] px-3 transition-colors duration-150",
-                active ? "bg-[#1c2740] text-white" : "text-ink-soft hover:bg-white/[0.04] hover:text-white",
+                active ? "bg-surface-container text-on-surface font-semibold" : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface",
               )}
             >
               <MaterialIcon name={item.icon} className={cn("text-[20px]", active && "filled")} />

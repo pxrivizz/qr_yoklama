@@ -22,7 +22,7 @@ export function AcademicPeriodSelect({ periods, selectedId }: AcademicPeriodSele
           const periodId = event.target.value;
           startTransition(() => router.replace(`/ogretmen?period=${encodeURIComponent(periodId)}`));
         }}
-        className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 text-sm font-medium text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+        className="mt-1 min-h-10 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 text-sm font-medium text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
       >
         {periods.map((period) => (
           <option key={period.id} value={period.id}>{period.name}</option>

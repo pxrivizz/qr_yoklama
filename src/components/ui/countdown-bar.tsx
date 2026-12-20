@@ -17,11 +17,11 @@ export function CountdownBar({ totalSeconds, remainingSeconds, className }: Coun
 
   return (
     <div className={cn("w-full", className)} role="progressbar" aria-valuenow={remainingSeconds} aria-valuemin={0} aria-valuemax={totalSeconds}>
-      <div className="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+      <div className="flex items-center justify-between text-sm font-semibold text-on-surface-variant">
         <span>Yeni kod</span>
-        <span>{remainingSeconds} sn</span>
+        <span className="tabular-nums">{remainingSeconds} sn</span>
       </div>
-      <div className="mt-1 h-1 overflow-hidden rounded-full bg-outline-variant">
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-container">
         <div
           className={cn(
             "h-full rounded-full transition-[width,background-color] duration-1000 ease-linear",

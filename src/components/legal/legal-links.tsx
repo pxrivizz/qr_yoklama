@@ -9,7 +9,7 @@ export function LegalLinks({ className = "" }: { className?: string }) {
         <Link
           key={document.href}
           href={document.href}
-          className="underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-neutral-900 hover:decoration-neutral-500"
+          className="underline decoration-outline underline-offset-4 transition-colors hover:text-on-surface hover:decoration-on-surface-variant"
         >
           {document.label}
         </Link>

@@ -6,7 +6,7 @@ export function Card({ className, children, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-outline-variant bg-surface-container-lowest shadow-[0_4px_6px_rgba(0,0,0,0.04)] card-hover",
+        "rounded-[20px] border border-line bg-surface-container-lowest",
         className,
       )}
       {...props}

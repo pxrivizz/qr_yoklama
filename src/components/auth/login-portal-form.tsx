@@ -40,7 +40,7 @@ export function LoginPortalForm() {
       {/* ── 3-Way Role Selector ── */}
       <fieldset>
         <legend className="sr-only">Giriş türünü seçin</legend>
-        <div className="grid grid-cols-3 rounded-xl border border-neutral-200 bg-neutral-100 p-1">
+        <div className="grid grid-cols-3 rounded-xl border border-line bg-surface-container p-1">
         <button
           type="button"
           onClick={() => handleRoleChange("student")}
@@ -48,11 +48,11 @@ export function LoginPortalForm() {
           className={cn(
             "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150",
             selectedRole === "student"
-              ? "bg-white text-neutral-900 shadow-sm"
-              : "text-neutral-500 hover:text-neutral-900"
+              ? "bg-white text-on-surface shadow-sm"
+              : "text-on-surface-variant hover:text-on-surface"
           )}
         >
-          <MaterialIcon name="school" className="text-base text-emerald-600" />
+          <MaterialIcon name="school" className="text-base text-on-surface-variant" />
           <span>Öğrenci</span>
         </button>
 
@@ -63,11 +63,11 @@ export function LoginPortalForm() {
           className={cn(
             "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150",
             selectedRole === "academic"
-              ? "bg-white text-neutral-900 shadow-sm"
-              : "text-neutral-500 hover:text-neutral-900"
+              ? "bg-white text-on-surface shadow-sm"
+              : "text-on-surface-variant hover:text-on-surface"
           )}
         >
-          <MaterialIcon name="badge" className="text-base text-blue-600" />
+          <MaterialIcon name="badge" className="text-base text-on-surface-variant" />
           <span>Akademik</span>
         </button>
 
@@ -78,11 +78,11 @@ export function LoginPortalForm() {
           className={cn(
             "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150",
             selectedRole === "admin"
-              ? "bg-white text-neutral-900 shadow-sm"
-              : "text-neutral-500 hover:text-neutral-900"
+              ? "bg-white text-on-surface shadow-sm"
+              : "text-on-surface-variant hover:text-on-surface"
           )}
         >
-          <MaterialIcon name="admin_panel_settings" className="text-base text-amber-600" />
+          <MaterialIcon name="admin_panel_settings" className="text-base text-on-surface-variant" />
           <span>Yönetici</span>
         </button>
         </div>
@@ -99,8 +99,8 @@ export function LoginPortalForm() {
       {selectedRole === "student" && (
         <div className="space-y-4 animate-in fade-in duration-200">
           <div className="text-center">
-            <h2 className="text-base font-bold text-neutral-900">Öğrenci girişi</h2>
-            <p className="mt-1 text-xs text-neutral-500">
+            <h2 className="text-base font-bold text-on-surface">Öğrenci girişi</h2>
+            <p className="mt-1 text-xs text-on-surface-variant">
               Google hesabınızla giriş yapın
             </p>
           </div>
@@ -115,19 +115,19 @@ export function LoginPortalForm() {
       {selectedRole === "academic" && (
         <div className="space-y-4 animate-in fade-in duration-200">
           <div className="text-center">
-            <h2 className="text-base font-bold text-neutral-900">Akademik personel girişi</h2>
-            <p className="mt-1 text-xs text-neutral-500">
+            <h2 className="text-base font-bold text-on-surface">Akademik personel girişi</h2>
+            <p className="mt-1 text-xs text-on-surface-variant">
               E-posta ve şifrenizle giriş yapın
             </p>
           </div>
 
           <form onSubmit={handleCredentialsSubmit} className="space-y-3.5 pt-1">
             <div>
-              <label htmlFor="academic-email" className="mb-1 block text-xs font-semibold text-neutral-700">
+              <label htmlFor="academic-email" className="mb-1 block text-xs font-semibold text-on-surface">
                 E-posta
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-on-surface-variant">
                   <MaterialIcon name="mail" className="text-base" />
                 </span>
                 <input
@@ -137,17 +137,17 @@ export function LoginPortalForm() {
                   autoComplete="username"
                   required
                   placeholder="ad.soyad@mu.edu.tr"
-                  className="w-full rounded-lg border border-neutral-400 py-2 pl-9 pr-3 text-base text-neutral-900 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 sm:text-sm"
+                  className="w-full rounded-lg border border-outline py-2 pl-9 pr-3 text-base text-on-surface placeholder:text-on-surface-variant focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink sm:text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="academic-password" className="mb-1 block text-xs font-semibold text-neutral-700">
+              <label htmlFor="academic-password" className="mb-1 block text-xs font-semibold text-on-surface">
                 Şifre
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-on-surface-variant">
                   <MaterialIcon name="lock" className="text-base" />
                 </span>
                 <input
@@ -157,7 +157,7 @@ export function LoginPortalForm() {
                   autoComplete="current-password"
                   required
                   placeholder="••••••••"
-                  className="w-full rounded-lg border border-neutral-400 py-2 pl-9 pr-3 text-base text-neutral-900 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 sm:text-sm"
+                  className="w-full rounded-lg border border-outline py-2 pl-9 pr-3 text-base text-on-surface placeholder:text-on-surface-variant focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink sm:text-sm"
                 />
               </div>
             </div>
@@ -165,7 +165,7 @@ export function LoginPortalForm() {
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 disabled:opacity-50 shadow-sm"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:opacity-50 shadow-sm"
             >
               {isPending && <MaterialIcon name="progress_activity" className="animate-spin text-base" />}
               {isPending ? "Giriş yapılıyor…" : "Giriş yap"}
@@ -178,20 +178,20 @@ export function LoginPortalForm() {
       {selectedRole === "admin" && (
         <div className="space-y-4 animate-in fade-in duration-200">
           <div className="text-center">
-            <h2 className="text-base font-bold text-neutral-900">Yönetici girişi</h2>
-            <p className="mt-1 text-xs text-neutral-500">
+            <h2 className="text-base font-bold text-on-surface">Yönetici girişi</h2>
+            <p className="mt-1 text-xs text-on-surface-variant">
               Yönetici e-posta ve şifrenizle giriş yapın
             </p>
           </div>
 
           <form onSubmit={handleCredentialsSubmit} className="space-y-3.5 pt-1">
             <div>
-              <label htmlFor="admin-email" className="mb-1 block text-xs font-semibold text-neutral-700">
+              <label htmlFor="admin-email" className="mb-1 block text-xs font-semibold text-on-surface">
                 E-posta
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                  <MaterialIcon name="admin_panel_settings" className="text-base text-amber-600" />
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-on-surface-variant">
+                  <MaterialIcon name="admin_panel_settings" className="text-base text-on-surface-variant" />
                 </span>
                 <input
                   id="admin-email"
@@ -200,18 +200,18 @@ export function LoginPortalForm() {
                   autoComplete="username"
                   required
                   placeholder="admin@mu.edu.tr"
-                  className="w-full rounded-lg border border-neutral-400 py-2 pl-9 pr-3 text-base text-neutral-900 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 sm:text-sm"
+                  className="w-full rounded-lg border border-outline py-2 pl-9 pr-3 text-base text-on-surface placeholder:text-on-surface-variant focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink sm:text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="admin-password" className="mb-1 block text-xs font-semibold text-neutral-700">
+              <label htmlFor="admin-password" className="mb-1 block text-xs font-semibold text-on-surface">
                 Şifre
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                  <MaterialIcon name="key" className="text-base text-amber-600" />
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-on-surface-variant">
+                  <MaterialIcon name="key" className="text-base text-on-surface-variant" />
                 </span>
                 <input
                   id="admin-password"
@@ -220,7 +220,7 @@ export function LoginPortalForm() {
                   autoComplete="current-password"
                   required
                   placeholder="••••••••"
-                  className="w-full rounded-lg border border-neutral-400 py-2 pl-9 pr-3 text-base text-neutral-900 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 sm:text-sm"
+                  className="w-full rounded-lg border border-outline py-2 pl-9 pr-3 text-base text-on-surface placeholder:text-on-surface-variant focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink sm:text-sm"
                 />
               </div>
             </div>
@@ -228,7 +228,7 @@ export function LoginPortalForm() {
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 disabled:opacity-50 shadow-sm"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:opacity-50 shadow-sm"
             >
               {isPending && <MaterialIcon name="progress_activity" className="animate-spin text-base" />}
               {isPending ? "Giriş yapılıyor…" : "Giriş yap"}
@@ -253,8 +253,8 @@ export function LoginPortalForm() {
             </span>
           </div>
           <div className="relative text-center">
-            <p className="text-sm font-semibold text-neutral-900">Oturumunuz hazırlanıyor</p>
-            <p className="mt-1 text-xs text-neutral-500">Size uygun panel açılıyor…</p>
+            <p className="text-sm font-semibold text-on-surface">Oturumunuz hazırlanıyor</p>
+            <p className="mt-1 text-xs text-on-surface-variant">Size uygun panel açılıyor…</p>
           </div>
         </div>
       )}

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "DersDevam kapsamında işlenen kişisel verilere ilişkin aydınlatma metni.",
 };
 
-const listClass = "list-disc space-y-2 pl-5 marker:text-emerald-700";
+const listClass = "list-disc space-y-2 pl-5 marker:text-on-surface-variant";
 
 export default function KvkkPage() {
   if (!KVKK_NOTICE_ENABLED) notFound();

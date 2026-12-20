@@ -65,9 +65,9 @@ const actionLabels: Record<string, string> = {
 };
 
 const reportStatus = {
-  PENDING: { label: "Bekliyor", className: "bg-amber-50 text-amber-800" },
-  IN_PROGRESS: { label: "İşlemde", className: "bg-blue-50 text-blue-700" },
-  FIXED: { label: "Çözüldü", className: "bg-emerald-50 text-emerald-700" },
+  PENDING: { label: "Bekliyor", className: "bg-warning-container text-on-warning-container" },
+  IN_PROGRESS: { label: "İşlemde", className: "bg-surface-container text-on-surface" },
+  FIXED: { label: "Çözüldü", className: "bg-success-container text-success" },
 };
 
 export function AdminOverview({ stats, unresolvedReportCount, recentActivity, recentReports }: AdminOverviewProps) {
@@ -83,47 +83,47 @@ export function AdminOverview({ stats, unresolvedReportCount, recentActivity, re
     <section id="genel-bakis" aria-labelledby="overview-heading" className="scroll-mt-24">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-3xl">
-          <h2 id="overview-heading" className="text-2xl font-bold tracking-[-0.025em] text-neutral-950 sm:text-[32px]">Yönetim merkezi</h2>
-          <p className="mt-2 text-sm leading-6 text-neutral-600">Sistem hareketlerini izleyin, destek taleplerini yönetin ve öğretmen erişimlerini tek yerden kontrol edin.</p>
+          <h2 id="overview-heading" className="font-h1 text-h1 text-on-surface">Yönetim merkezi</h2>
+          <p className="mt-2 text-sm leading-6 text-on-surface-variant">Sistem hareketlerini izleyin, destek taleplerini yönetin ve öğretmen erişimlerini tek yerden kontrol edin.</p>
         </div>
-        <a href="#ogretmenler" className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg bg-[#075c50] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#064b42]">
+        <a href="#ogretmenler" className="inline-flex min-h-11 w-fit items-center gap-2 rounded-[10px] bg-ink px-4 text-sm font-semibold text-white transition-colors hover:bg-ink-line">
           <MaterialIcon name="person_add" className="text-lg" /> Öğretmen ekle
         </a>
       </div>
 
-      <dl className="mt-7 grid grid-cols-2 overflow-hidden rounded-xl border border-neutral-200 bg-white xl:grid-cols-4">
+      <dl className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrics.map((metric) => (
-          <div key={metric.label} className="flex items-center gap-3 border-b border-r border-neutral-200 px-4 py-4 even:border-r-0 [&:nth-child(n+3)]:border-b-0 xl:border-b-0 xl:border-r xl:px-5 xl:py-5 xl:even:border-r xl:last:border-r-0">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-neutral-100 text-neutral-600 sm:size-10"><MaterialIcon name={metric.icon} className="text-lg sm:text-xl" /></span>
-            <div><dt className="text-xs font-medium text-neutral-500">{metric.label}</dt><dd className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-neutral-950">{metric.value}</dd></div>
+          <div key={metric.label} className="flex items-center gap-3 rounded-[20px] border border-line bg-surface-container-lowest px-4 py-4 xl:px-5 xl:py-5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-container text-on-surface-variant sm:size-11"><MaterialIcon name={metric.icon} className="text-lg sm:text-xl" /></span>
+            <div><dt className="text-xs font-medium text-on-surface-variant">{metric.label}</dt><dd className="mt-1 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">{metric.value}</dd></div>
           </div>
         ))}
       </dl>
 
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
-        <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white" aria-labelledby="work-heading">
-          <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-4 sm:px-5">
-            <div><h3 id="work-heading" className="text-base font-semibold text-neutral-950">Bekleyen işler</h3><p className="mt-0.5 text-xs text-neutral-500">Öncelikli destek kayıtları ve müdahale durumu</p></div>
-            <a href="#destek" className="text-xs font-semibold text-[#075c50] hover:underline hover:underline-offset-4">Tümünü gör</a>
+        <section className="overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest" aria-labelledby="work-heading">
+          <div className="flex items-center justify-between border-b border-line px-4 py-4 sm:px-5">
+            <div><h3 id="work-heading" className="text-[17px] font-bold text-on-surface">Bekleyen işler</h3><p className="mt-0.5 text-xs text-on-surface-variant">Öncelikli destek kayıtları ve müdahale durumu</p></div>
+            <a href="#destek" className="text-[13px] font-semibold text-on-surface hover:underline hover:underline-offset-4">Tümünü gör</a>
           </div>
 
-          <div className="m-4 flex items-center gap-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-4 sm:m-5">
-            <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${unresolvedReportCount ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+          <div className="m-4 flex items-center gap-4 rounded-xl border border-line bg-surface-container-low px-4 py-4 sm:m-5">
+            <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${unresolvedReportCount ? "bg-warning-line text-on-warning-container" : "bg-success-container text-success"}`}>
               <MaterialIcon name={unresolvedReportCount ? "support_agent" : "task_alt"} className="text-xl" />
             </span>
-            <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-neutral-950">{unresolvedReportCount ? `${unresolvedReportCount} açık destek kaydı` : "Açık destek kaydı yok"}</p><p className="mt-0.5 text-xs text-neutral-500">{unresolvedReportCount ? "Yanıt bekleyen kayıtları inceleyin." : "Tüm destek talepleri yanıtlandı."}</p></div>
-            <a href="#destek" className="grid size-9 shrink-0 place-items-center rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:text-neutral-950" aria-label="Destek kayıtlarına git"><MaterialIcon name="arrow_forward" className="text-lg" /></a>
+            <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-on-surface">{unresolvedReportCount ? `${unresolvedReportCount} açık destek kaydı` : "Açık destek kaydı yok"}</p><p className="mt-0.5 text-xs text-on-surface-variant">{unresolvedReportCount ? "Yanıt bekleyen kayıtları inceleyin." : "Tüm destek talepleri yanıtlandı."}</p></div>
+            <a href="#destek" className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-white text-on-surface-variant hover:text-on-surface" aria-label="Destek kayıtlarına git"><MaterialIcon name="arrow_forward" className="text-lg" /></a>
           </div>
 
-          <div className="border-t border-neutral-100">
-            {recentReports.length === 0 ? <p className="px-4 py-8 text-center text-sm text-neutral-500 sm:px-5">Henüz destek kaydı bulunmuyor.</p> : (
-              <ul className="divide-y divide-neutral-100">
+          <div className="border-t border-line-soft">
+            {recentReports.length === 0 ? <p className="px-4 py-8 text-center text-sm text-on-surface-variant sm:px-5">Henüz destek kaydı bulunmuyor.</p> : (
+              <ul className="divide-y divide-line-soft">
                 {recentReports.map((report) => {
                   const status = reportStatus[report.status];
                   return <li key={report.id} className="grid gap-2 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <div className="min-w-0"><p className="truncate text-sm font-medium text-neutral-900">{report.subject}</p><p className="mt-0.5 truncate text-xs text-neutral-500">{report.reporter.name?.trim() || report.reporter.email}</p></div>
-                    <span className={`w-fit rounded-md px-2 py-1 text-[11px] font-medium ${status.className}`}>{status.label}</span>
-                    <time className="text-xs tabular-nums text-neutral-400" dateTime={new Date(report.createdAt).toISOString()}>{formatTurkeyDateTime(report.createdAt)}</time>
+                    <div className="min-w-0"><p className="truncate text-sm font-medium text-on-surface">{report.subject}</p><p className="mt-0.5 truncate text-xs text-on-surface-variant">{report.reporter.name?.trim() || report.reporter.email}</p></div>
+                    <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>{status.label}</span>
+                    <time className="text-xs tabular-nums text-on-surface-variant" dateTime={new Date(report.createdAt).toISOString()}>{formatTurkeyDateTime(report.createdAt)}</time>
                   </li>;
                 })}
               </ul>
@@ -132,28 +132,28 @@ export function AdminOverview({ stats, unresolvedReportCount, recentActivity, re
         </section>
 
         <div className="space-y-5">
-          <section className="rounded-xl border border-neutral-200 bg-white" aria-labelledby="pulse-heading">
-            <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-4 sm:px-5">
-              <h3 id="pulse-heading" className="text-base font-semibold text-neutral-950">Sistem Durumu</h3>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
-                <span className="size-2 rounded-full bg-[#075c50]" /> Anlık özet
+          <section className="rounded-[20px] border border-line bg-surface-container-lowest" aria-labelledby="pulse-heading">
+            <div className="flex items-center justify-between border-b border-line px-4 py-4 sm:px-5">
+              <h3 id="pulse-heading" className="text-[17px] font-bold text-on-surface">Sistem Durumu</h3>
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+                Anlık özet
               </span>
             </div>
-            <dl className="grid grid-cols-3 divide-x divide-neutral-200 px-2 py-5">
-              <div className="px-3"><dt className="text-[11px] leading-4 text-neutral-500">Aktif oturum</dt><dd className="mt-2 text-2xl font-semibold tabular-nums text-neutral-950">{stats.activeSessionCount}</dd></div>
-              <div className="px-3"><dt className="text-[11px] leading-4 text-neutral-500">Son 24 saat</dt><dd className="mt-2 text-2xl font-semibold tabular-nums text-neutral-950">{stats.recentAttendanceCount}</dd></div>
-              <div className="px-3"><dt className="text-[11px] leading-4 text-neutral-500">Eşleşme</dt><dd className="mt-2 text-2xl font-semibold tabular-nums text-neutral-950">%{linkedRate}</dd></div>
+            <dl className="grid grid-cols-3 divide-x divide-line px-2 py-5">
+              <div className="px-3"><dt className="text-[11px] leading-4 text-on-surface-variant">Aktif oturum</dt><dd className="mt-2 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">{stats.activeSessionCount}</dd></div>
+              <div className="px-3"><dt className="text-[11px] leading-4 text-on-surface-variant">Son 24 saat</dt><dd className="mt-2 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">{stats.recentAttendanceCount}</dd></div>
+              <div className="px-3"><dt className="text-[11px] leading-4 text-on-surface-variant">Eşleşme</dt><dd className="mt-2 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">%{linkedRate}</dd></div>
             </dl>
           </section>
 
-          <section className="rounded-xl border border-neutral-200 bg-white" aria-labelledby="activity-heading">
-            <div className="border-b border-neutral-200 px-4 py-4 sm:px-5"><h3 id="activity-heading" className="text-base font-semibold text-neutral-950">Son etkinlikler</h3></div>
-            {recentActivity.length === 0 ? <p className="px-4 py-8 text-center text-sm text-neutral-500 sm:px-5">Henüz yönetim hareketi kaydedilmedi.</p> : (
-              <ol className="divide-y divide-neutral-100">
+          <section className="rounded-[20px] border border-line bg-surface-container-lowest" aria-labelledby="activity-heading">
+            <div className="border-b border-line px-4 py-4 sm:px-5"><h3 id="activity-heading" className="text-[17px] font-bold text-on-surface">Son etkinlikler</h3></div>
+            {recentActivity.length === 0 ? <p className="px-4 py-8 text-center text-sm text-on-surface-variant sm:px-5">Henüz yönetim hareketi kaydedilmedi.</p> : (
+              <ol className="divide-y divide-line-soft">
                 {recentActivity.slice(0, 5).map((activity) => <li key={activity.id} className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><MaterialIcon name="history" className="text-base" /></span>
-                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-neutral-900">{actionLabels[activity.action] ?? activity.action.replaceAll("_", " ")}</p><p className="mt-0.5 truncate text-[11px] text-neutral-500">{activity.actor?.name?.trim() || activity.actor?.email || "Sistem"}</p></div>
-                  <time className="shrink-0 text-[11px] tabular-nums text-neutral-400" dateTime={new Date(activity.createdAt).toISOString()}>{formatTurkeyDateTime(activity.createdAt)}</time>
+                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-surface-container text-on-surface-variant"><MaterialIcon name="history" className="text-base" /></span>
+                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-on-surface">{actionLabels[activity.action] ?? activity.action.replaceAll("_", " ")}</p><p className="mt-0.5 truncate text-[11px] text-on-surface-variant">{activity.actor?.name?.trim() || activity.actor?.email || "Sistem"}</p></div>
+                  <time className="shrink-0 text-[11px] tabular-nums text-on-surface-variant" dateTime={new Date(activity.createdAt).toISOString()}>{formatTurkeyDateTime(activity.createdAt)}</time>
                 </li>)}
               </ol>
             )}

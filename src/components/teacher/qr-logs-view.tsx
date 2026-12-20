@@ -263,82 +263,82 @@ export function QrLogsView({
     <div className="space-y-6">
       {/* İstatistikler */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-sm">
+        <div className="rounded-[20px] border border-line bg-surface-container-lowest p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-neutral-500">Toplam Okutma</span>
-            <span className="grid size-8 place-items-center rounded-lg bg-neutral-100 text-neutral-600">
+            <span className="text-[13px] font-medium text-on-surface-variant">Toplam Okutma</span>
+            <span className="grid size-8 place-items-center rounded-lg bg-surface-container text-on-surface-variant">
               <MaterialIcon name="qr_code_scanner" className="text-base" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-neutral-900 tabular-nums">
+          <p className="mt-3 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">
             {stats.totalScans}
           </p>
-          <span className="mt-0.5 block text-[11px] text-neutral-400">Tüm oturumlar genelinde</span>
+          <span className="mt-1.5 block text-xs text-on-surface-variant">Tüm oturumlar genelinde</span>
         </div>
 
-        <div className="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-sm">
+        <div className="rounded-[20px] border border-line bg-surface-container-lowest p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-emerald-700">Başarılı Okutma</span>
-            <span className="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
+            <span className="text-[13px] font-medium text-on-surface-variant">Başarılı Okutma</span>
+            <span className="grid size-8 place-items-center rounded-lg bg-success-container text-success">
               <MaterialIcon name="check_circle" className="text-base" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-700 tabular-nums">
+          <p className="mt-3 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">
             {stats.successCount}
           </p>
-          <span className="mt-0.5 block text-[11px] text-neutral-400">
+          <span className="mt-1.5 block text-xs text-on-surface-variant">
             %{stats.totalScans > 0 ? Math.round((stats.successCount / stats.totalScans) * 100) : 0} başarı oranı
           </span>
         </div>
 
-        <div className="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-sm">
+        <div className="rounded-[20px] border border-line bg-surface-container-lowest p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-amber-700">Tekrar Okutma</span>
-            <span className="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-600">
+            <span className="text-[13px] font-medium text-on-surface-variant">Tekrar Okutma</span>
+            <span className="grid size-8 place-items-center rounded-lg bg-warning-container text-warning">
               <MaterialIcon name="replay" className="text-base" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-amber-700 tabular-nums">
+          <p className="mt-3 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">
             {stats.duplicateCount}
           </p>
-          <span className="mt-0.5 block text-[11px] text-neutral-400">Tekrar denemeler</span>
+          <span className="mt-1.5 block text-xs text-on-surface-variant">Tekrar denemeler</span>
         </div>
 
-        <div className="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-sm">
+        <div className="rounded-[20px] border border-line bg-surface-container-lowest p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-red-700">Hatalı / Engellenen</span>
-            <span className="grid size-8 place-items-center rounded-lg bg-red-50 text-red-600">
+            <span className="text-[13px] font-medium text-on-surface-variant">Hatalı / Engellenen</span>
+            <span className="grid size-8 place-items-center rounded-lg bg-error-container text-error">
               <MaterialIcon name="block" className="text-base" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-red-700 tabular-nums">
+          <p className="mt-3 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">
             {stats.failedCount}
           </p>
-          <span className="mt-0.5 block text-[11px] text-neutral-400">Konum, ağ veya süre ihlali</span>
+          <span className="mt-1.5 block text-xs text-on-surface-variant">Konum, ağ veya süre ihlali</span>
         </div>
       </div>
 
       {/* Filtre ve Arama Alanı */}
-      <div className="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-sm space-y-3">
+      <div className="rounded-[20px] border border-line bg-surface-container-lowest p-5 space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Hızlı Arama */}
           <div className="relative flex-1">
             <MaterialIcon
               name="search"
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-lg pointer-events-none"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg pointer-events-none"
             />
             <input
               type="text"
               placeholder="Öğrenci adı, soyadı veya öğrenci numarası ile hızlı ara..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-neutral-400 bg-neutral-50/50 py-2.5 pl-10 pr-4 text-sm text-neutral-900 placeholder:text-neutral-500 transition-colors focus:border-neutral-900 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-outline bg-surface-container-low/50 py-2.5 pl-10 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant transition-colors focus:border-ink focus:bg-white focus:outline-none"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface-variant"
               >
                 <MaterialIcon name="close" className="text-base" />
               </button>
@@ -350,7 +350,7 @@ export function QrLogsView({
             <select
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
-              className="rounded-xl border border-neutral-200 bg-neutral-50/50 px-3.5 py-2.5 text-xs font-medium text-neutral-800 transition-colors focus:border-neutral-900 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-line bg-surface-container-low/50 px-3.5 py-2.5 text-xs font-medium text-on-surface transition-colors focus:border-ink focus:bg-white focus:outline-none"
             >
               <option value="">Tüm dersler / sınıflar</option>
               {courses.map((c) => (
@@ -364,7 +364,7 @@ export function QrLogsView({
             <select
               value={actionType}
               onChange={(e) => setActionType(e.target.value)}
-              className="rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 py-2.5 text-xs font-medium text-neutral-800 transition-colors focus:border-neutral-900 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-line bg-surface-container-low/50 px-3 py-2.5 text-xs font-medium text-on-surface transition-colors focus:border-ink focus:bg-white focus:outline-none"
             >
               <option value="">İşlem Türü: Tümü</option>
               <option value="YOKLAMA">Yoklama</option>
@@ -376,7 +376,7 @@ export function QrLogsView({
             <select
               value={result}
               onChange={(e) => setResult(e.target.value)}
-              className="rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 py-2.5 text-xs font-medium text-neutral-800 transition-colors focus:border-neutral-900 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-line bg-surface-container-low/50 px-3 py-2.5 text-xs font-medium text-on-surface transition-colors focus:border-ink focus:bg-white focus:outline-none"
             >
               <option value="">Sonuç: Tümü</option>
               <option value="SUCCESS">Başarılı</option>
@@ -392,29 +392,29 @@ export function QrLogsView({
         </div>
 
         {/* Tarih Aralığı ve Temizleme */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-600">
-            <span className="font-medium text-neutral-500">Tarih Aralığı:</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+            <span className="font-medium text-on-surface-variant">Tarih Aralığı:</span>
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-800 focus:border-neutral-900 focus:outline-none"
+              className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs text-on-surface focus:border-ink focus:outline-none"
               title="Başlangıç Tarihi"
             />
-            <span className="text-neutral-400">-</span>
+            <span className="text-on-surface-variant">-</span>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-800 focus:border-neutral-900 focus:outline-none"
+              className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs text-on-surface focus:border-ink focus:outline-none"
               title="Bitiş Tarihi"
             />
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-200 transition-colors"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-container px-2.5 py-1.5 text-xs font-medium text-on-surface hover:bg-surface-container-high transition-colors"
               >
                 <MaterialIcon name="filter_alt_off" className="text-sm" />
                 Filtreleri Temizle
@@ -422,14 +422,14 @@ export function QrLogsView({
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-neutral-500">
+          <div className="flex items-center gap-2 text-xs text-on-surface-variant">
             {isPending && (
-              <span className="inline-flex items-center gap-1.5 text-neutral-500 animate-pulse">
+              <span className="inline-flex items-center gap-1.5 text-on-surface-variant animate-pulse">
                 <MaterialIcon name="sync" className="text-sm animate-spin" />
                 Yenileniyor...
               </span>
             )}
-            <span className="font-medium text-neutral-700 tabular-nums">
+            <span className="font-medium text-on-surface tabular-nums">
               Toplam {total} kayıt
             </span>
           </div>
@@ -437,7 +437,7 @@ export function QrLogsView({
       </div>
 
       {/* Masaüstü Tablo Görünümü */}
-      <div className="hidden md:block overflow-hidden rounded-xl border border-neutral-200/80 bg-white shadow-sm">
+      <div className="hidden md:block overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest">
         <Table ariaLabel="Sistem okutma kayıtları">
           <TableHead>
             <Th>Öğrenci</Th>
@@ -452,11 +452,11 @@ export function QrLogsView({
           <TableBody>
             {logs.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-sm text-neutral-500">
+                <td colSpan={8} className="py-12 text-center text-sm text-on-surface-variant">
                   <div className="flex flex-col items-center justify-center gap-2">
-                    <MaterialIcon name="search_off" className="text-3xl text-neutral-400" />
-                    <p className="font-medium text-neutral-700">Kayıt bulunamadı</p>
-                    <p className="text-xs text-neutral-400">
+                    <MaterialIcon name="search_off" className="text-3xl text-on-surface-variant" />
+                    <p className="font-medium text-on-surface">Kayıt bulunamadı</p>
+                    <p className="text-xs text-on-surface-variant">
                       {hasActiveFilters
                         ? "Uyguladığınız filtre kriterlerine uygun QR okutma kaydı yok."
                         : "Henüz sisteme kaydedilmiş bir QR okutma işlemi bulunmuyor."}
@@ -472,21 +472,21 @@ export function QrLogsView({
                 return (
                   <TableRow
                     key={item.id}
-                    className="hover:bg-neutral-50/70"
+                    className="hover:bg-surface-container-low/70"
                   >
                     {/* Öğrenci */}
                     <Td>
                       <div className="flex items-center gap-2.5">
-                        <div className="grid size-8 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-semibold text-neutral-700 border border-neutral-200">
+                        <div className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-container text-xs font-semibold text-on-surface border border-line">
                           {item.studentName
                             ? item.studentName.slice(0, 2).toLocaleUpperCase("tr-TR")
                             : "ÖG"}
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-neutral-900">
+                          <p className="truncate text-xs font-semibold text-on-surface">
                             {item.studentName ?? "Bilinmeyen Öğrenci"}
                           </p>
-                          <span className="font-mono text-[11px] text-neutral-400">
+                          <span className="tabular-nums text-[11px] text-on-surface-variant">
                             {item.studentNumber ? `No: ${item.studentNumber}` : "-"}
                           </span>
                         </div>
@@ -497,15 +497,15 @@ export function QrLogsView({
                     <Td>
                       <div className="min-w-0">
                         {item.course ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-700">
+                          <span className="inline-flex items-center gap-1 rounded bg-surface-container px-1.5 py-0.5 tabular-nums text-[11px] font-medium text-on-surface">
                             {item.course.code}
                           </span>
                         ) : (
-                          <span className="text-[11px] text-neutral-400 font-mono">
+                          <span className="text-[11px] text-on-surface-variant tabular-nums">
                             {item.className ?? "-"}
                           </span>
                         )}
-                        <p className="mt-0.5 truncate text-[11px] text-neutral-600 max-w-[140px]">
+                        <p className="mt-0.5 truncate text-[11px] text-on-surface-variant max-w-[140px]">
                           {item.course?.name ?? ""}
                         </p>
                       </div>
@@ -514,10 +514,10 @@ export function QrLogsView({
                     {/* Tarih & Saat */}
                     <Td>
                       <div className="min-w-0">
-                        <span className="block font-mono text-xs text-neutral-800" suppressHydrationWarning>
+                        <span className="block tabular-nums text-xs text-on-surface" suppressHydrationWarning>
                           {formatDateTime(item.scannedAt)}
                         </span>
-                        <span className="text-[11px] text-neutral-400" suppressHydrationWarning>
+                        <span className="text-[11px] text-on-surface-variant" suppressHydrationWarning>
                           {mounted ? formatRelativeTime(item.scannedAt) : ""}
                         </span>
                       </div>
@@ -531,14 +531,14 @@ export function QrLogsView({
                     {/* Okutma Kaynağı */}
                     <Td>
                       <div className="min-w-0">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-700">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-on-surface">
                           <MaterialIcon
                             name={item.scanSource?.includes("Telefon") ? "smartphone" : "photo_camera"}
-                            className="text-sm text-neutral-400"
+                            className="text-sm text-on-surface-variant"
                           />
                           {item.scanSource ?? "Kamera"}
                         </span>
-                        <p className="truncate text-[11px] text-neutral-400 max-w-[150px]" title={item.deviceInfo ?? ""}>
+                        <p className="truncate text-[11px] text-on-surface-variant max-w-[150px]" title={item.deviceInfo ?? ""}>
                           {item.deviceInfo ?? "Web Cihazı"}
                         </p>
                       </div>
@@ -548,13 +548,13 @@ export function QrLogsView({
                     <Td>
                       <div className="min-w-0">
                         {item.location ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-neutral-700" title={item.location}>
-                            <MaterialIcon name="location_on" className="text-sm text-emerald-600 shrink-0" />
+                          <span className="inline-flex items-center gap-1 text-xs text-on-surface" title={item.location}>
+                            <MaterialIcon name="location_on" className="text-sm text-success shrink-0" />
                             <span className="truncate max-w-[130px]">{item.location}</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs text-neutral-500">
-                            <MaterialIcon name="lan" className="text-sm text-neutral-400" />
+                          <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                            <MaterialIcon name="lan" className="text-sm text-on-surface-variant" />
                             {item.ipAddress ?? "IP Kayıtsız"}
                           </span>
                         )}
@@ -575,7 +575,7 @@ export function QrLogsView({
                         type="button"
                         size="sm"
                         variant="secondary"
-                        className="size-8 min-h-0 p-0 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                        className="size-8 min-h-0 p-0 rounded-lg border border-line text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
                         onClick={() => {
                           setSelectedLog(item);
                         }}
@@ -596,10 +596,10 @@ export function QrLogsView({
       {/* Mobil Kart Görünümü */}
       <div className="block md:hidden space-y-3">
         {logs.length === 0 ? (
-          <div className="rounded-xl border border-neutral-200/80 bg-white p-8 text-center text-sm text-neutral-500">
-            <MaterialIcon name="search_off" className="text-3xl text-neutral-400 mx-auto" />
-            <p className="mt-2 font-medium text-neutral-700">Kayıt bulunamadı</p>
-            <p className="mt-1 text-xs text-neutral-400">Filtre kriterlerinizi değiştirip tekrar deneyin.</p>
+          <div className="rounded-[20px] border border-line bg-surface-container-lowest p-8 text-center text-sm text-on-surface-variant">
+            <MaterialIcon name="search_off" className="text-3xl text-on-surface-variant mx-auto" />
+            <p className="mt-2 font-medium text-on-surface">Kayıt bulunamadı</p>
+            <p className="mt-1 text-xs text-on-surface-variant">Filtre kriterlerinizi değiştirip tekrar deneyin.</p>
           </div>
         ) : (
           logs.map((item) => {
@@ -611,17 +611,17 @@ export function QrLogsView({
                 type="button"
                 key={item.id}
                 onClick={() => setSelectedLog(item)}
-                className="w-full cursor-pointer space-y-2.5 rounded-xl border border-neutral-200/80 bg-white p-4 text-left shadow-sm transition-colors hover:bg-neutral-50 active:bg-neutral-100"
+                className="w-full cursor-pointer space-y-2.5 rounded-[20px] border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:bg-surface-container-low active:bg-surface-container"
                 aria-label={`${item.studentName ?? "Bilinmeyen öğrenci"} kaydının detaylarını aç`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="grid size-8 place-items-center rounded-full bg-neutral-100 text-xs font-semibold text-neutral-700 border border-neutral-200">
+                    <div className="grid size-8 place-items-center rounded-full bg-surface-container text-xs font-semibold text-on-surface border border-line">
                       {item.studentName ? item.studentName.slice(0, 2).toLocaleUpperCase("tr-TR") : "ÖG"}
                     </div>
                     <div>
-                      <h3 className="text-xs font-semibold text-neutral-900">{item.studentName ?? "Bilinmeyen Öğrenci"}</h3>
-                      <span className="font-mono text-[11px] text-neutral-400">
+                      <h3 className="text-xs font-semibold text-on-surface">{item.studentName ?? "Bilinmeyen Öğrenci"}</h3>
+                      <span className="tabular-nums text-[11px] text-on-surface-variant">
                         {item.studentNumber ? `No: ${item.studentNumber}` : "-"}
                       </span>
                     </div>
@@ -632,21 +632,21 @@ export function QrLogsView({
                   </Badge>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between text-xs text-neutral-600 gap-1 border-t border-neutral-100 pt-2">
+                <div className="flex flex-wrap items-center justify-between text-xs text-on-surface-variant gap-1 border-t border-line-soft pt-2">
                   <div className="flex items-center gap-1.5">
                     <Badge variant={actBadge.variant}>{actBadge.label}</Badge>
-                    <span className="font-mono text-[11px] text-neutral-600">
+                    <span className="tabular-nums text-[11px] text-on-surface-variant">
                       {item.course?.code ?? item.className ?? "Ders"}
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-neutral-400">
+                  <span className="tabular-nums text-[11px] text-on-surface-variant">
                     {formatDateTime(item.scannedAt)}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
                   <span className="truncate max-w-[200px]">{item.deviceInfo ?? item.scanSource}</span>
-                  <span className="text-neutral-700 font-medium hover:underline inline-flex items-center gap-0.5">
+                  <span className="text-on-surface font-medium hover:underline inline-flex items-center gap-0.5">
                     Detay <MaterialIcon name="chevron_right" className="text-sm" />
                   </span>
                 </div>
@@ -657,19 +657,19 @@ export function QrLogsView({
       </div>
 
       {/* Sayfalama (Pagination) */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-neutral-200/80 pt-4">
-        <div className="flex items-center gap-2 text-xs text-neutral-500">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-line pt-4">
+        <div className="flex items-center gap-2 text-xs text-on-surface-variant">
           <span>Sayfa başına kayıt:</span>
           <select
             value={pageSize}
             onChange={(e) => setPageSize(Number(e.target.value))}
-            className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs font-medium text-neutral-800 focus:border-neutral-900 focus:outline-none"
+            className="rounded-lg border border-line bg-white px-2 py-1 text-xs font-medium text-on-surface focus:border-ink focus:outline-none"
           >
             <option value={10}>10</option>
             <option value={20}>20</option>
             <option value={50}>50</option>
           </select>
-          <span className="text-neutral-400">|</span>
+          <span className="text-on-surface-variant">|</span>
           <span>
             {total === 0 ? "0" : (page - 1) * pageSize + 1} - {Math.min(page * pageSize, total)} / {total} kayıt
           </span>
@@ -682,12 +682,12 @@ export function QrLogsView({
             variant="secondary"
             disabled={page <= 1 || isPending}
             onClick={handlePrevPage}
-            className="border border-neutral-200 text-xs shadow-none px-3"
+            className="border border-line text-xs shadow-none px-3"
           >
             <MaterialIcon name="chevron_left" className="text-base mr-1" /> Önceki
           </Button>
 
-          <span className="px-2 text-xs font-medium text-neutral-700">
+          <span className="px-2 text-xs font-medium text-on-surface">
             {page} / {totalPages}
           </span>
 
@@ -697,7 +697,7 @@ export function QrLogsView({
             variant="secondary"
             disabled={page >= totalPages || isPending}
             onClick={handleNextPage}
-            className="border border-neutral-200 text-xs shadow-none px-3"
+            className="border border-line text-xs shadow-none px-3"
           >
             Sonraki <MaterialIcon name="chevron_right" className="text-base ml-1" />
           </Button>
@@ -705,10 +705,10 @@ export function QrLogsView({
       </div>
 
       {/* Güvenlik ve Silinemezlik Bildirimi */}
-      <div className="rounded-xl border border-neutral-200/70 bg-neutral-50/60 p-4 flex items-start gap-3">
-        <MaterialIcon name="verified_user" className="text-neutral-500 text-lg mt-0.5 shrink-0" />
-        <div className="text-xs text-neutral-600">
-          <p className="font-semibold text-neutral-800">Güvenlik ve Denetim Kaydı</p>
+      <div className="rounded-xl border border-line/70 bg-surface-container-low/60 p-4 flex items-start gap-3">
+        <MaterialIcon name="verified_user" className="text-on-surface-variant text-lg mt-0.5 shrink-0" />
+        <div className="text-xs text-on-surface-variant">
+          <p className="font-semibold text-on-surface">Güvenlik ve Denetim Kaydı</p>
           <p className="mt-0.5">
             Öğrencilerin QR okutma denemeleri sistem tarafından otomatik mühürlenir. Yanlışlıkla veri kaybını önlemek ve yasal/kurumsal denetim standartlarına uyum sağlamak amacıyla log kayıtları öğretmenler tarafından silinemez veya değiştirilemez.
           </p>
@@ -725,40 +725,40 @@ export function QrLogsView({
         {selectedLog && (
           <div className="space-y-5 text-sm">
             {/* Durum Özeti Başlığı */}
-            <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/80 p-4 flex items-center justify-between">
+            <div className="rounded-xl border border-line bg-surface-container-low/80 p-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-white border border-neutral-200 text-lg">
+                <span className="grid size-10 place-items-center rounded-xl bg-white border border-line text-lg">
                   <MaterialIcon
                     name={getResultBadge(selectedLog.result).icon}
                     className={
                       selectedLog.result === "SUCCESS"
-                        ? "text-emerald-600"
+                        ? "text-success"
                         : selectedLog.result === "DUPLICATE_SCAN"
-                          ? "text-amber-600"
-                          : "text-red-600"
+                          ? "text-warning"
+                          : "text-error"
                     }
                   />
                 </span>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-neutral-900">
+                    <h3 className="text-sm font-bold text-on-surface">
                       {getResultBadge(selectedLog.result).label}
                     </h3>
                     <Badge variant={getActionTypeBadge(selectedLog.actionType).variant}>
                       {getActionTypeBadge(selectedLog.actionType).label}
                     </Badge>
                   </div>
-                  <p className="text-xs text-neutral-500 mt-0.5">
+                  <p className="text-xs text-on-surface-variant mt-0.5">
                     {selectedLog.resultMessage ?? "İşlem detay açıklaması bulunmuyor."}
                   </p>
                 </div>
               </div>
 
               <div className="text-right">
-                <span className="block font-mono text-xs font-semibold text-neutral-800" suppressHydrationWarning>
+                <span className="block tabular-nums text-xs font-semibold text-on-surface" suppressHydrationWarning>
                   {formatDateTime(selectedLog.scannedAt)}
                 </span>
-                <span className="text-[11px] text-neutral-400" suppressHydrationWarning>
+                <span className="text-[11px] text-on-surface-variant" suppressHydrationWarning>
                   {mounted ? formatRelativeTime(selectedLog.scannedAt) : ""}
                 </span>
               </div>
@@ -767,55 +767,55 @@ export function QrLogsView({
             {/* Bölümler Grid */}
             <div className="grid gap-4 sm:grid-cols-2">
               {/* Öğrenci Bilgileri */}
-              <div className="rounded-xl border border-neutral-200/80 bg-white p-4 space-y-2.5">
-                <div className="flex items-center gap-2 border-b border-neutral-100 pb-2">
-                  <MaterialIcon name="person" className="text-base text-neutral-500" />
-                  <h4 className="text-xs font-semibold text-neutral-900 uppercase tracking-wider">
+              <div className="rounded-2xl border border-line bg-surface-container-lowest p-4 space-y-2.5">
+                <div className="flex items-center gap-2 border-b border-line-soft pb-2">
+                  <MaterialIcon name="person" className="text-base text-on-surface-variant" />
+                  <h4 className="text-xs font-semibold text-on-surface uppercase tracking-wider">
                     Öğrenci Bilgileri
                   </h4>
                 </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Adı Soyadı:</span>
-                    <strong className="text-neutral-900">{selectedLog.studentName ?? "-"}</strong>
+                    <span className="text-on-surface-variant">Adı Soyadı:</span>
+                    <strong className="text-on-surface">{selectedLog.studentName ?? "-"}</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Öğrenci Numarası:</span>
-                    <strong className="font-mono text-neutral-900">{selectedLog.studentNumber ?? "-"}</strong>
+                    <span className="text-on-surface-variant">Öğrenci Numarası:</span>
+                    <strong className="tabular-nums text-on-surface">{selectedLog.studentNumber ?? "-"}</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Sistem E-postası:</span>
-                    <span className="text-neutral-700">{selectedLog.user?.email ?? "-"}</span>
+                    <span className="text-on-surface-variant">Sistem E-postası:</span>
+                    <span className="text-on-surface">{selectedLog.user?.email ?? "-"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Okutmayı Yapan:</span>
-                    <span className="text-neutral-700">{selectedLog.scannedBy ?? "-"}</span>
+                    <span className="text-on-surface-variant">Okutmayı Yapan:</span>
+                    <span className="text-on-surface">{selectedLog.scannedBy ?? "-"}</span>
                   </div>
                 </div>
               </div>
 
               {/* Ders ve Oturum Bilgileri */}
-              <div className="rounded-xl border border-neutral-200/80 bg-white p-4 space-y-2.5">
-                <div className="flex items-center gap-2 border-b border-neutral-100 pb-2">
-                  <MaterialIcon name="school" className="text-base text-neutral-500" />
-                  <h4 className="text-xs font-semibold text-neutral-900 uppercase tracking-wider">
+              <div className="rounded-2xl border border-line bg-surface-container-lowest p-4 space-y-2.5">
+                <div className="flex items-center gap-2 border-b border-line-soft pb-2">
+                  <MaterialIcon name="school" className="text-base text-on-surface-variant" />
+                  <h4 className="text-xs font-semibold text-on-surface uppercase tracking-wider">
                     Ders & Sınıf Bilgileri
                   </h4>
                 </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Ders Kodu:</span>
-                    <strong className="font-mono text-neutral-900">
+                    <span className="text-on-surface-variant">Ders Kodu:</span>
+                    <strong className="tabular-nums text-on-surface">
                       {selectedLog.course?.code ?? selectedLog.className ?? "-"}
                     </strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Ders Adı:</span>
-                    <strong className="text-neutral-900">{selectedLog.course?.name ?? "-"}</strong>
+                    <span className="text-on-surface-variant">Ders Adı:</span>
+                    <strong className="text-on-surface">{selectedLog.course?.name ?? "-"}</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Oturum Bilgisi:</span>
-                    <span className="text-neutral-700">
+                    <span className="text-on-surface-variant">Oturum Bilgisi:</span>
+                    <span className="text-on-surface">
                       {selectedLog.session
                         ? selectedLog.session.slotType === "CALENDAR_PERIOD"
                           ? `${selectedLog.session.lessonPeriod}. ders`
@@ -824,8 +824,8 @@ export function QrLogsView({
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Oturum Durumu:</span>
-                    <span className="text-neutral-700">
+                    <span className="text-on-surface-variant">Oturum Durumu:</span>
+                    <span className="text-on-surface">
                       {!selectedLog.session
                         ? "-"
                         : selectedLog.session.status === "ACTIVE"
@@ -837,25 +837,25 @@ export function QrLogsView({
               </div>
 
               {/* Okutma Kaynağı ve Cihaz */}
-              <div className="rounded-xl border border-neutral-200/80 bg-white p-4 space-y-2.5">
-                <div className="flex items-center gap-2 border-b border-neutral-100 pb-2">
-                  <MaterialIcon name="devices" className="text-base text-neutral-500" />
-                  <h4 className="text-xs font-semibold text-neutral-900 uppercase tracking-wider">
+              <div className="rounded-2xl border border-line bg-surface-container-lowest p-4 space-y-2.5">
+                <div className="flex items-center gap-2 border-b border-line-soft pb-2">
+                  <MaterialIcon name="devices" className="text-base text-on-surface-variant" />
+                  <h4 className="text-xs font-semibold text-on-surface uppercase tracking-wider">
                     Kaynak & Cihaz Analizi
                   </h4>
                 </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Okutma Kaynağı:</span>
-                    <span className="font-medium text-neutral-800">{selectedLog.scanSource ?? "Kamera"}</span>
+                    <span className="text-on-surface-variant">Okutma Kaynağı:</span>
+                    <span className="font-medium text-on-surface">{selectedLog.scanSource ?? "Kamera"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Cihaz Türü & Tarayıcı:</span>
-                    <span className="font-medium text-neutral-800">{selectedLog.deviceInfo ?? "-"}</span>
+                    <span className="text-on-surface-variant">Cihaz Türü & Tarayıcı:</span>
+                    <span className="font-medium text-on-surface">{selectedLog.deviceInfo ?? "-"}</span>
                   </div>
                   <div className="space-y-1 pt-1">
-                    <span className="text-neutral-400 block text-[10px]">User-Agent:</span>
-                    <p className="font-mono text-[10px] text-neutral-600 bg-neutral-50 p-2 rounded border border-neutral-200/60 break-all">
+                    <span className="text-on-surface-variant block text-[10px]">User-Agent:</span>
+                    <p className="font-mono text-[10px] text-on-surface-variant bg-surface-container-low p-2 rounded border border-line/60 break-all">
                       {selectedLog.userAgent ?? "Kayıtlı değil"}
                     </p>
                   </div>
@@ -863,42 +863,42 @@ export function QrLogsView({
               </div>
 
               {/* Konum ve Ağ Bilgisi */}
-              <div className="rounded-xl border border-neutral-200/80 bg-white p-4 space-y-2.5">
-                <div className="flex items-center gap-2 border-b border-neutral-100 pb-2">
-                  <MaterialIcon name="pin_drop" className="text-base text-neutral-500" />
-                  <h4 className="text-xs font-semibold text-neutral-900 uppercase tracking-wider">
+              <div className="rounded-2xl border border-line bg-surface-container-lowest p-4 space-y-2.5">
+                <div className="flex items-center gap-2 border-b border-line-soft pb-2">
+                  <MaterialIcon name="pin_drop" className="text-base text-on-surface-variant" />
+                  <h4 className="text-xs font-semibold text-on-surface uppercase tracking-wider">
                     Konum & Ağ Bilgisi
                   </h4>
                 </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">IP Adresi:</span>
-                    <strong className="font-mono text-neutral-800">{selectedLog.ipAddress ?? "Bilinmiyor"}</strong>
+                    <span className="text-on-surface-variant">IP Adresi:</span>
+                    <strong className="tabular-nums text-on-surface">{selectedLog.ipAddress ?? "Bilinmiyor"}</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-neutral-500">Konum Özeti:</span>
-                    <span className="text-neutral-800">{selectedLog.location ?? "Konum verisi yok"}</span>
+                    <span className="text-on-surface-variant">Konum Özeti:</span>
+                    <span className="text-on-surface">{selectedLog.location ?? "Konum verisi yok"}</span>
                   </div>
                   {selectedLog.distanceMeters !== null && selectedLog.distanceMeters !== undefined && (
                     <div className="flex justify-between">
-                      <span className="text-neutral-500">Okul Merkezine Mesafe:</span>
-                      <strong className="text-neutral-800 tabular-nums">
+                      <span className="text-on-surface-variant">Okul Merkezine Mesafe:</span>
+                      <strong className="text-on-surface tabular-nums">
                         {Math.round(selectedLog.distanceMeters)} metre
                       </strong>
                     </div>
                   )}
                   {selectedLog.accuracyMeters !== null && selectedLog.accuracyMeters !== undefined && (
                     <div className="flex justify-between">
-                      <span className="text-neutral-500">GPS Hassasiyeti:</span>
-                      <span className="text-neutral-700 tabular-nums">
+                      <span className="text-on-surface-variant">GPS Hassasiyeti:</span>
+                      <span className="text-on-surface tabular-nums">
                         ±{Math.round(selectedLog.accuracyMeters)} metre
                       </span>
                     </div>
                   )}
                   {selectedLog.latitude !== null && selectedLog.longitude !== null && (
                     <div className="flex justify-between">
-                      <span className="text-neutral-500">GPS Koordinatları:</span>
-                      <span className="font-mono text-[11px] text-neutral-700">
+                      <span className="text-on-surface-variant">GPS Koordinatları:</span>
+                      <span className="tabular-nums text-[11px] text-on-surface">
                         {selectedLog.latitude?.toFixed(6)}, {selectedLog.longitude?.toFixed(6)}
                       </span>
                     </div>
@@ -908,8 +908,8 @@ export function QrLogsView({
             </div>
 
             {/* Alt Kısım Bilgilendirme ve Kapat Butonu */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-neutral-100 pt-4">
-              <div className="flex items-center gap-2 text-[11px] text-neutral-400">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-line-soft pt-4">
+              <div className="flex items-center gap-2 text-[11px] text-on-surface-variant">
                 <MaterialIcon name="lock" className="text-sm" />
                 <span>Kayıt ID: <span className="font-mono">{selectedLog.id}</span> (Silinemez Salt-Okunur Denetim Kaydı)</span>
               </div>

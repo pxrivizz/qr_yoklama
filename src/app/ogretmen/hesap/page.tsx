@@ -17,8 +17,8 @@ export default async function TeacherAccountPage() {
           <h1 className="font-h1 text-h1 text-on-surface">Hesap güvenliği</h1>
           <p className="mt-2 text-on-surface-variant">Giriş şifrenizi doğrulayarak güvenle değiştirebilirsiniz.</p>
         </div>
-        <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 sm:p-5">
-          <h2 className="font-h3 text-h3 text-on-surface">Şifre değiştir</h2>
+        <section className="rounded-[20px] border border-line bg-surface-container-lowest p-4 sm:p-5">
+          <h2 className="text-[17px] font-bold text-on-surface">Şifre değiştir</h2>
           <p className="mt-1 text-sm text-on-surface-variant">Değişiklik denetim kaydına işlenir ve diğer açık oturumlar kapatılır.</p>
           <div className="mt-5">
             <PasswordChangeForm />

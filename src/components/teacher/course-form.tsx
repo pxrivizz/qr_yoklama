@@ -477,7 +477,7 @@ export function CourseForm({
             clearFieldError("weeklySessionCount");
             clearFieldError("ydo");
           }}
-          className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <option value="STANDARD">Fakülte dersi</option>
           <option value="PREPARATORY">Yabancı Diller M.Y.O. / Hazırlık</option>
@@ -546,7 +546,7 @@ export function CourseForm({
                   }
                   clearFieldError("ydo");
                 }}
-                className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
               >
                 {YDO_PHASES.map((option) => (
                   <option key={option.phase} value={option.phase}>
@@ -608,7 +608,7 @@ export function CourseForm({
         <select
           value={locationMode}
           onChange={(event) => setLocationMode(event.target.value as VerificationMode)}
-          className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+          className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
         >
           <option value="REQUIRED">Açık</option>
           <option value="DISABLED">Kapalı</option>
@@ -619,7 +619,7 @@ export function CourseForm({
         <select
           value={networkMode}
           onChange={(event) => setNetworkMode(event.target.value as VerificationMode)}
-          className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+          className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
         >
           <option value="REQUIRED">Açık</option>
           <option value="DISABLED">Kapalı</option>
@@ -754,7 +754,7 @@ export function CourseForm({
                     );
                     clearFieldError("scheduleSlots");
                   }}
-                  className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                  className="mt-1 min-h-10 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
                 >
                   <option value={0}>Gün seçin</option>
                   {SCHEDULE_WEEKDAYS.map((day) => (
@@ -778,7 +778,7 @@ export function CourseForm({
                     );
                     clearFieldError("scheduleSlots");
                   }}
-                  className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md tabular-nums text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                  className="mt-1 min-h-10 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md tabular-nums text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
                 />
               </label>
 
@@ -795,7 +795,7 @@ export function CourseForm({
                     );
                     clearFieldError("scheduleSlots");
                   }}
-                  className="mt-1 min-h-10 w-full rounded-lg border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md tabular-nums text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                  className="mt-1 min-h-10 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-2.5 font-body-md text-body-md tabular-nums text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
                 />
               </label>
 
@@ -860,7 +860,7 @@ export function CourseForm({
                     ));
                     clearFieldError("preparatoryDayPlans");
                   }}
-                  className="min-h-10 w-20 rounded-lg border border-outline bg-surface-container-lowest px-3 text-center font-body-md text-body-md tabular-nums outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+                  className="min-h-10 w-20 rounded-[10px] border border-outline bg-surface-container-lowest px-3 text-center font-body-md text-body-md tabular-nums outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
                 />
                 <span className="w-10 font-body-sm text-body-sm text-on-surface-variant">ders</span>
               </span>
@@ -918,7 +918,7 @@ export function CourseForm({
             <select
               value={value}
               onChange={(event) => setValue(event.target.value as VerificationMode)}
-              className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md"
+              className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md"
             >
               <option value="REQUIRED">Zorunlu</option>
               <option value="DISABLED">Kapalı</option>
@@ -967,12 +967,12 @@ export function CourseForm({
       {presentation === "create" ? (
         <div className="grid gap-6 p-4 sm:p-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 lg:p-6">
           <section id="new-course-details" className="min-w-0 scroll-mt-32">
-            <h3 className="font-h3 text-h3 text-on-surface">Ders bilgileri</h3>
+            <h3 className="text-[17px] font-bold text-on-surface">Ders bilgileri</h3>
             <div className="mt-4">{identityFields}</div>
             {historyNotice}
             {ydoFields}
             <div className="mt-6 border-t border-outline-variant pt-5">
-              <h3 className="font-h3 text-h3 text-on-surface">Dönem planı</h3>
+              <h3 className="text-[17px] font-bold text-on-surface">Dönem planı</h3>
               <div className="mt-4">{scheduleFields}</div>
             </div>
             {standardSchedule && <div className="mt-5">{standardSchedule}</div>}
@@ -1015,7 +1015,7 @@ export function CourseForm({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-semibold text-on-surface">YDO devamsızlık aktarımı</h3>
             {activeYdoPreview.periodName && (
-              <span className="text-xs font-medium text-secondary">
+              <span className="text-xs font-medium text-on-surface-variant">
                 {activeYdoPreview.periodName} · {ydoPhaseLabel(ydoPhase)}
               </span>
             )}

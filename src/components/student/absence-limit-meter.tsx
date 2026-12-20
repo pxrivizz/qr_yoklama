@@ -11,9 +11,9 @@ type AbsenceLimitMeterProps = {
 };
 
 const stages = [
-  { level: "safe", label: "Güvenli", color: "bg-emerald-500", muted: "bg-emerald-100" },
-  { level: "warning", label: "Dikkat", color: "bg-amber-500", muted: "bg-amber-100" },
-  { level: "danger", label: "Kritik", color: "bg-red-500", muted: "bg-red-100" },
+  { level: "safe", label: "Güvenli", color: "bg-success", muted: "bg-line" },
+  { level: "warning", label: "Dikkat", color: "bg-warning", muted: "bg-line" },
+  { level: "danger", label: "Kritik", color: "bg-error", muted: "bg-line" },
 ] as const;
 
 export function AbsenceLimitMeter({
@@ -25,6 +25,9 @@ export function AbsenceLimitMeter({
   compact = false,
 }: AbsenceLimitMeterProps) {
   const activeIndex = stages.findIndex((stage) => stage.level === level);
+  const activeColor = isFailed ? "bg-error" : stages[activeIndex]?.color ?? "bg-success";
+  // Kartlarda her devamsızlık hakkı bir dilim; sınır çok büyükse orantılı tek çubuk.
+  const segmentCount = limit > 0 && limit <= 10 ? limit : 0;
   const remaining = Math.max(0, limit - absenceCount);
   const statusText = isFailed
     ? "Devamsızlıktan kaldınız"
@@ -35,8 +38,7 @@ export function AbsenceLimitMeter({
   return (
     <div
       className={cn(
-        "rounded-xl border border-outline-variant bg-surface-container-lowest",
-        compact ? "p-3" : "p-4",
+        !compact && "rounded-2xl border border-line bg-surface-container-lowest p-4",
         className,
       )}
       aria-label={`Devamsızlık durumu: ${stages[activeIndex]?.label ?? "Bilinmiyor"}. ${absenceCount}/${limit}`}
@@ -50,17 +52,37 @@ export function AbsenceLimitMeter({
         </span>
       </div>
 
-      <div className={cn("grid grid-cols-3 gap-1.5", compact ? "mt-2" : "mt-3")} aria-hidden="true">
-        {stages.map((stage, index) => (
-          <span
-            key={stage.level}
-            className={cn(
-              "h-2 rounded-full transition-colors",
-              index <= activeIndex ? stage.color : stage.muted,
-            )}
-          />
-        ))}
-      </div>
+      {compact ? (
+        <div className="mt-2 flex items-center gap-1" aria-hidden="true">
+          {segmentCount > 0 ? (
+            Array.from({ length: segmentCount }, (_, index) => (
+              <span
+                key={index}
+                className={cn("h-1.5 flex-1 rounded-full", index < absenceCount ? activeColor : "bg-line")}
+              />
+            ))
+          ) : (
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+              <span
+                className={cn("block h-full rounded-full", activeColor)}
+                style={{ width: `${Math.min(100, limit > 0 ? (absenceCount / limit) * 100 : 0)}%` }}
+              />
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-3 gap-1.5" aria-hidden="true">
+          {stages.map((stage, index) => (
+            <span
+              key={stage.level}
+              className={cn(
+                "h-2 rounded-full transition-colors",
+                index <= activeIndex ? stage.color : stage.muted,
+              )}
+            />
+          ))}
+        </div>
+      )}
 
       {!compact && (
         <div className="mt-2 grid grid-cols-3 gap-1.5 text-[11px] font-medium">

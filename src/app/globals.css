@@ -46,57 +46,80 @@
 
   --color-on-tertiary: #ffffff;
   --color-on-error: #ffffff;
-  --color-tertiary-container: #2a3a4f;
-  --color-background: #f7f9fb;
-  --color-primary: #022448;
-  --color-surface-bright: #f7f9fb;
-  --color-on-error-container: #93000a;
+  --color-tertiary-container: #1e2d43;
+  --color-background: #f3f6fa;
+  --color-primary: #0c1728;
+  --color-surface-bright: #f3f6fa;
+  --color-on-error-container: #791a18;
   --color-secondary-fixed: #6ffbbe;
   --color-on-primary: #ffffff;
-  --color-primary-container: #1e3a5f;
-  --color-surface-tint: #455f87;
-  --color-on-tertiary-container: #94a4bd;
+  --color-primary-container: #1e2d43;
+  --color-surface-tint: #1e2d43;
+  --color-on-tertiary-container: #99a6b8;
   --color-on-secondary-fixed-variant: #005236;
   --color-on-tertiary-fixed-variant: #38485d;
   --color-on-secondary-fixed: #002113;
   --color-secondary-fixed-dim: #4edea3;
   --color-tertiary-fixed-dim: #b7c8e1;
-  --color-secondary-container: #6cf8bb;
-  --color-error: #ba1a1a;
-  --color-surface-container-high: #e6e8ea;
-  --color-on-secondary-container: #00714d;
-  --color-surface-variant: #e0e3e5;
-  --color-primary-fixed: #d5e3ff;
-  --color-secondary: #006c49;
-  --color-on-primary-container: #8aa4cf;
-  --color-surface: #f7f9fb;
-  --color-on-surface-variant: #43474e;
+  --color-secondary-container: #e1f8e6;
+  --color-error: #bc2826;
+  --color-surface-container-high: #e3e8ef;
+  --color-on-secondary-container: #1f6f3d;
+  --color-surface-variant: #e3e8ef;
+  --color-primary-fixed: #e8f0ff;
+  --color-secondary: #1f6f3d;
+  --color-on-primary-container: #c2cbd9;
+  --color-surface: #f3f6fa;
+  --color-on-surface-variant: #515c6c;
   --color-inverse-on-surface: #eff1f3;
-  --color-surface-container-low: #f2f4f6;
-  --color-on-surface: #191c1e;
-  --color-surface-container-highest: #e0e3e5;
-  --color-surface-container: #eceef0;
+  --color-surface-container-low: #f8fafc;
+  --color-on-surface: #101b2b;
+  --color-surface-container-highest: #d7dde6;
+  --color-surface-container: #edf1f6;
   --color-surface-container-lowest: #ffffff;
   --color-on-tertiary-fixed: #0b1c30;
   --color-inverse-primary: #adc8f5;
   --color-primary-fixed-dim: #adc8f5;
-  --color-outline: #74777f;
-  --color-on-primary-fixed-variant: #2d486d;
+  --color-outline: #8993a1;
+  --color-on-primary-fixed-variant: #1844b9;
   --color-tertiary-fixed: #d3e4fe;
-  --color-on-background: #191c1e;
-  --color-inverse-surface: #2d3133;
-  --color-tertiary: #142538;
-  --color-outline-variant: #c4c6cf;
-  --color-surface-dim: #d8dadc;
+  --color-on-background: #101b2b;
+  --color-inverse-surface: #0c1728;
+  --color-tertiary: #132134;
+  --color-outline-variant: #dee3ea;
+  --color-surface-dim: #d7dde6;
   --color-on-primary-fixed: #001c3b;
-  --color-error-container: #ffdad6;
+  --color-error-container: #ffebea;
   --color-on-secondary: #ffffff;
 
-  /* ── Kenar menü (redesign) ── */
-  --color-ink: #0e1626;
-  --color-ink-raised: #151f33;
-  --color-ink-muted: #8c9ab5;
-  --color-ink-soft: #b8c2d6;
+  /* ── Redesign: kurum vurgu rengi (beyaz etiket) ve yardımcı tonlar ── */
+  --color-accent: var(--brand-accent);
+  --color-accent-hover: var(--brand-accent-hover);
+  --color-on-accent: #ffffff;
+  --color-accent-container: #e8f0ff;
+  --color-accent-on-ink: #94b7fe;
+  --color-ink: #0c1728;
+  --color-ink-raised: #132134;
+  --color-ink-line: #1e2d43;
+  --color-ink-line-strong: #2c3c55;
+  --color-ink-muted: #99a6b8;
+  --color-ink-soft: #c2cbd9;
+  --color-line: #dee3ea;
+  --color-line-soft: #eaeef3;
+  --color-success: #1f6f3d;
+  --color-success-container: #e1f8e6;
+  --color-success-on-ink: #85e3a0;
+  --color-success-ink-container: #12361e;
+  --color-success-line: #bbe4c4;
+  --color-success-strong: #c8f1d1;
+  --color-on-success-container: #0d4322;
+  --color-error-line: #facac7;
+  --color-error-strong: #ffdad7;
+  --color-accent-line: #c0d5fd;
+  --color-warning: #a35300;
+  --color-on-warning-container: #6f3600;
+  --color-warning-container: #fff5e7;
+  --color-warning-line: #f5d5b0;
 
   /* ── Spacing ── */
   --spacing-stack-sm: 8px;
@@ -112,17 +135,19 @@
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
   --radius-full: 9999px;
 
   /* ── Font Family ── */
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: var(--font-sans);
+  --font-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-sans);
   --font-body-md: var(--font-sans);
-  --font-h1: var(--font-sans);
-  --font-h2: var(--font-sans);
-  --font-h3: var(--font-sans);
+  --font-h1: var(--font-display);
+  --font-h2: var(--font-display);
+  --font-h3: var(--font-display);
   --font-label-sm: var(--font-sans);
   --font-body-lg: var(--font-sans);
+  --font-body-sm: var(--font-sans);
 
   /* ── Font Size ── */
   --text-body-md: 14px;
@@ -137,7 +162,7 @@
   --text-h1: 30px;
   --text-h1--line-height: 38px;
   --text-h1--letter-spacing: -0.02em;
-  --text-h1--font-weight: 700;
+  --text-h1--font-weight: 600;
 
   --text-h3: 20px;
   --text-h3--line-height: 28px;
@@ -147,12 +172,22 @@
   --text-label-sm--line-height: 16px;
   --text-label-sm--font-weight: 500;
 
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--font-weight: 400;
+
   --text-body-lg: 16px;
   --text-body-lg--line-height: 24px;
   --text-body-lg--font-weight: 400;
 }
 
 /* ─── Base Styles ─── */
+
+:root {
+  /* Kurum başına değişen vurgu rengi. Varsayılan: MSKÜ kırmızısı. */
+  --brand-accent: #2456d3;
+  --brand-accent-hover: #1844b9;
+}
 
 body {
   background: var(--color-background);
@@ -162,8 +197,8 @@ body {
 
 select option,
 select optgroup {
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--color-surface-container-lowest);
+  color: var(--color-on-surface);
 }
 
 html {
@@ -198,18 +233,18 @@ a {
 }
 
 ::selection {
-  background: var(--color-secondary-container);
+  background: var(--color-accent-container);
   color: var(--color-on-surface);
 }
 
 .legal-copy p,
 .legal-copy li,
 .legal-copy td {
-  color: #525752;
+  color: var(--color-on-surface-variant);
 }
 
 .legal-copy strong {
-  color: #202320;
+  color: var(--color-on-surface);
   font-weight: 650;
 }
 
@@ -341,21 +376,6 @@ a {
 }
 
 /* ── Live pulse ── */
-@keyframes pulse-live {
-
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.4;
-  }
-}
-
-.animate-pulse-live {
-  animation: pulse-live 2s ease-in-out infinite;
-}
 
 
 /* ── Shimmer for CTAs ── */
@@ -517,9 +537,7 @@ a {
 }
 
 .card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
-  border-color: var(--color-primary-fixed-dim);
+  border-color: var(--color-outline);
 }
 
 /* Interactive press feedback */
@@ -539,8 +557,7 @@ a {
 }
 
 .btn-lift:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  transform: none;
 }
 
 .btn-lift:active {
@@ -549,21 +566,15 @@ a {
 }
 
 /* Gradient text */
-.gradient-text {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-surface-tint));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
 
 /* Gradient progress bar */
 .progress-gradient {
-  background: linear-gradient(90deg, var(--color-secondary), var(--color-secondary-fixed-dim));
+  background: var(--color-accent);
 }
 
 /* Urgency progress — last 5 seconds */
 .progress-urgent {
-  background: linear-gradient(90deg, #e67e22, var(--color-error));
+  background: var(--color-warning);
 }
 
 /* ─── Modal Animations (improved) ─── */
@@ -624,7 +635,7 @@ dialog.modal-is-closing>div {
     left: 0;
     right: 0;
     height: 3px;
-    background: linear-gradient(90deg, var(--color-secondary), var(--color-primary));
+    background: var(--color-accent);
     transform-origin: left;
     animation: grow-x linear both;
     animation-timeline: scroll(root block);
@@ -643,27 +654,10 @@ dialog.modal-is-closing>div {
 }
 
 /* ─── Sidebar gradient ─── */
-.sidebar-gradient {
-  background: linear-gradient(180deg, #1e3a5f 0%, #142538 100%);
-}
 
 /* ─── Hero gradient ─── */
-.hero-gradient {
-  background: linear-gradient(135deg, #022448 0%, #1e3a5f 40%, #2a3a4f 70%, #022448 100%);
-  background-size: 200% 200%;
-}
 
 /* ─── Login brand gradient (animated) ─── */
-.login-brand-gradient {
-  background: linear-gradient(135deg,
-      #022448 0%,
-      #1e3a5f 25%,
-      #2a3a4f 50%,
-      #1e3a5f 75%,
-      #022448 100%);
-  background-size: 300% 300%;
-  animation: gradient-shift 12s ease-in-out infinite;
-}
 
 /* ─── Accessibility ─── */
 
@@ -780,7 +774,7 @@ dialog.modal-is-closing>div {
   height: 3.5rem;
   place-items: center;
   border-radius: 1rem;
-  background: #171717;
+  background: var(--color-ink);
   color: white;
   box-shadow: 0 12px 32px rgb(23 23 23 / 0.18);
 }
@@ -789,7 +783,7 @@ dialog.modal-is-closing>div {
   position: absolute;
   inset: 0;
   border: 2px solid rgb(212 212 212 / 0.72);
-  border-top-color: #171717;
+  border-top-color: var(--color-ink);
   border-radius: 999px;
   animation: signin-orbit 900ms linear infinite;
 }

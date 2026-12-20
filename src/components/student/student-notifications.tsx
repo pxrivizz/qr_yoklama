@@ -173,25 +173,25 @@ export function StudentNotifications({ initialUnreadCount = 0 }: StudentNotifica
       <button
         type="button"
         onClick={handleToggle}
-        className="relative grid size-9 place-items-center rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+        className="relative grid size-11 place-items-center rounded-xl border border-line bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
         title="Bildirimler"
         aria-label="Bildirimler"
       >
         <MaterialIcon name="notifications" className="text-xl" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 grid min-w-5 h-5 place-items-center rounded-full bg-red-600 px-1 font-mono text-[10px] font-bold text-white shadow-sm ring-2 ring-white animate-pulse">
+          <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-error px-1 text-[10px] font-bold tabular-nums text-white ring-2 ring-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="fixed inset-x-4 top-16 z-[100] rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl animate-fade-in-up sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96">
-          <div className="flex items-center justify-between border-b border-neutral-100 px-3 py-2.5">
+        <div className="fixed inset-x-4 top-16 z-[100] rounded-2xl border border-line bg-white p-2 shadow-xl animate-fade-in-up sm:absolute sm:inset-x-auto sm:right-0 sm:top-[52px] sm:w-96">
+          <div className="flex items-center justify-between border-b border-line-soft px-3 py-2.5">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-neutral-900">Bildirimler</span>
+              <span className="text-xs font-bold text-on-surface">Bildirimler</span>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                <span className="rounded-full bg-error-container px-2 py-0.5 text-[10px] font-bold text-error">
                   {unreadCount} yeni
                 </span>
               )}
@@ -200,22 +200,22 @@ export function StudentNotifications({ initialUnreadCount = 0 }: StudentNotifica
               <button
                 type="button"
                 onClick={handleMarkAllAsRead}
-                className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900 transition-colors"
+                className="text-[11px] font-medium text-on-surface-variant hover:text-on-surface transition-colors"
               >
                 Tümünü Okundu Say
               </button>
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-neutral-100">
+          <div className="max-h-80 overflow-y-auto divide-y divide-line-soft">
             {isLoading && notifications.length === 0 ? (
-              <div className="py-8 text-center text-xs text-neutral-400">
-                <MaterialIcon name="sync" className="text-lg animate-spin mx-auto text-neutral-400" />
+              <div className="py-8 text-center text-xs text-on-surface-variant">
+                <MaterialIcon name="sync" className="text-lg animate-spin mx-auto text-on-surface-variant" />
                 <p className="mt-1">Bildirimler yükleniyor...</p>
               </div>
             ) : notifications.length === 0 ? (
-              <div className="py-8 text-center text-xs text-neutral-400">
-                <MaterialIcon name="notifications_off" className="text-2xl mx-auto text-neutral-300" />
+              <div className="py-8 text-center text-xs text-on-surface-variant">
+                <MaterialIcon name="notifications_off" className="text-2xl mx-auto text-on-surface-variant" />
                 <p className="mt-1">Henüz bildiriminiz yok.</p>
               </div>
             ) : (
@@ -225,14 +225,14 @@ export function StudentNotifications({ initialUnreadCount = 0 }: StudentNotifica
                   <div
                     className={cn(
                       "flex items-start gap-3 p-3 rounded-xl transition-colors cursor-pointer",
-                      item.isRead ? "hover:bg-neutral-50" : "bg-blue-50/50 hover:bg-blue-50/80",
+                      item.isRead ? "hover:bg-surface-container-low" : "bg-surface-container/50 hover:bg-surface-container/80",
                     )}
                     onClick={() => void handleNotificationClick(item.id)}
                   >
                     <div
                       className={cn(
                         "grid size-8 shrink-0 place-items-center rounded-lg text-sm",
-                        isAttendance ? "bg-emerald-100 text-emerald-700" : "bg-neutral-100 text-neutral-700",
+                        isAttendance ? "bg-success-container text-success" : "bg-surface-container text-on-surface",
                       )}
                     >
                       <MaterialIcon
@@ -242,17 +242,17 @@ export function StudentNotifications({ initialUnreadCount = 0 }: StudentNotifica
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <h4 className="truncate text-xs font-semibold text-neutral-900">
+                        <h4 className="truncate text-xs font-semibold text-on-surface">
                           {item.title}
                         </h4>
                         {!item.isRead && (
-                          <span className="size-2 shrink-0 rounded-full bg-blue-600" />
+                          <span className="size-2 shrink-0 rounded-full bg-accent" />
                         )}
                       </div>
-                      <p className="mt-0.5 text-xs text-neutral-600 line-clamp-2">
+                      <p className="mt-0.5 text-xs text-on-surface-variant line-clamp-2">
                         {item.message}
                       </p>
-                      <span className="mt-1 block text-[10px] text-neutral-400 font-medium" suppressHydrationWarning>
+                      <span className="mt-1 block text-[10px] text-on-surface-variant font-medium" suppressHydrationWarning>
                         {mounted ? formatRelativeTime(item.createdAt) : ""}
                       </span>
                     </div>
@@ -289,8 +289,8 @@ export function StudentNotifications({ initialUnreadCount = 0 }: StudentNotifica
         className="max-w-md"
       >
         <div className="grid gap-5">
-          <div className="flex items-start gap-3 rounded-xl border border-secondary/25 bg-secondary-container/45 p-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary">
+          <div className="flex items-start gap-3 rounded-xl border border-success-line bg-success-container p-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success text-white">
               <MaterialIcon name="notifications_active" />
             </span>
             <div>
@@ -312,7 +312,7 @@ export function StudentNotifications({ initialUnreadCount = 0 }: StudentNotifica
               <Link
                 href={`/ogrenci/ders/${attendancePopup.courseId}`}
                 onClick={() => void handleNotificationClick(attendancePopup.id)}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 font-label-sm text-label-sm text-white transition-colors hover:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2 font-label-sm text-label-sm text-white transition-colors hover:bg-ink focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2"
               >
                 <MaterialIcon name="qr_code_scanner" />
                 Yoklamaya Git

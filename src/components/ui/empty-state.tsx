@@ -13,11 +13,11 @@ export function EmptyState({ title, description, action, children, className }: 
   return (
     <div
       className={cn(
-        "animate-fade-in-up rounded-xl border-2 border-dashed border-outline-variant/60 px-6 py-12 text-center",
+        "animate-fade-in-up rounded-[20px] border border-dashed border-outline-variant bg-surface-container-lowest px-6 py-12 text-center",
         className,
       )}
     >
-      <h2 className="font-h3 text-h3 text-on-surface">{title}</h2>
+      <h2 className="font-display text-xl font-semibold text-on-surface">{title}</h2>
       <p className="mx-auto mt-2 max-w-sm font-body-md text-body-md leading-6 text-on-surface-variant">
         {description}
       </p>

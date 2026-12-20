@@ -125,38 +125,38 @@ export function LocationPermissionHelp({
 
   return (
     <section
-      className="w-full rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-sm text-amber-950"
+      className="w-full rounded-2xl border border-warning-line bg-warning-container p-4 text-left text-sm text-on-warning-container"
       aria-labelledby="location-permission-help-title"
     >
       <div className="flex gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-800" aria-hidden="true">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-warning-line text-warning" aria-hidden="true">
           <MaterialIcon name={icon} className="text-xl" />
         </span>
         <div className="min-w-0">
           <h2 id="location-permission-help-title" className="font-semibold leading-5">
             {permissionName} izni kapalı
           </h2>
-          <p className="mt-1 leading-5 text-amber-900/80">
+          <p className="mt-1 leading-5 text-on-warning-container/80">
             Yoklamaya devam etmek için DersDevam&apos;a {permissionName.toLocaleLowerCase("tr-TR")} izni verin.
           </p>
         </div>
       </div>
 
-      <div className="mt-4 border-t border-amber-200 pt-3">
-        <p className="text-xs font-semibold text-amber-950">{guide.label} için</p>
-        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs leading-5 text-amber-950/85">
+      <div className="mt-4 border-t border-warning-line pt-3">
+        <p className="text-xs font-semibold text-on-warning-container">{guide.label} için</p>
+        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs leading-5 text-on-warning-container/85">
           {guide.steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
       </div>
 
-      <details className="mt-3 border-t border-amber-200 pt-3 text-xs text-amber-950/85">
-        <summary className="cursor-pointer font-semibold text-amber-900">Başka bir tarayıcı kullanıyorum</summary>
+      <details className="mt-3 border-t border-warning-line pt-3 text-xs text-on-warning-container/85">
+        <summary className="cursor-pointer font-semibold text-on-warning-container">Başka bir tarayıcı kullanıyorum</summary>
         <div className="mt-3 space-y-3">
           {alternativeBrowsers.filter((alternative) => alternative !== browser).map((alternative) => {
             const alternativeGuide = guideFor(alternative, permissionName);
             return (
               <div key={alternative}>
-                <p className="font-semibold text-amber-950">{alternativeGuide.label}</p>
+                <p className="font-semibold text-on-warning-container">{alternativeGuide.label}</p>
                 <ol className="mt-1 list-decimal space-y-1 pl-5 leading-5">
                   {alternativeGuide.steps.map((step) => <li key={step}>{step}</li>)}
                 </ol>
@@ -167,7 +167,7 @@ export function LocationPermissionHelp({
       </details>
 
       {showRetry && (
-        <Button type="button" variant="secondary" className="mt-4 w-full border-amber-300 bg-white hover:bg-amber-100" onClick={onRetry}>
+        <Button type="button" variant="secondary" className="mt-4 w-full border-warning-line bg-white hover:bg-warning-container" onClick={onRetry}>
           İzni kontrol ettim, tekrar dene
         </Button>
       )}

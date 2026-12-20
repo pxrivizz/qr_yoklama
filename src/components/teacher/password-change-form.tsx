@@ -51,23 +51,23 @@ export function PasswordChangeForm() {
 
       <label className="block text-sm font-medium text-on-surface">
         Mevcut şifre
-        <input name="currentPassword" type="password" required autoComplete="current-password" className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-white px-3 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20" />
+        <input name="currentPassword" type="password" required autoComplete="current-password" className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 outline-none focus:border-ink focus:ring-4 focus:ring-ink/10" />
       </label>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium text-on-surface">
           Yeni şifre
-          <input name="newPassword" type="password" required minLength={10} autoComplete="new-password" className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-white px-3 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20" />
+          <input name="newPassword" type="password" required minLength={10} autoComplete="new-password" className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 outline-none focus:border-ink focus:ring-4 focus:ring-ink/10" />
         </label>
         <label className="block text-sm font-medium text-on-surface">
           Yeni şifre tekrar
-          <input name="confirmPassword" type="password" required minLength={10} autoComplete="new-password" className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-white px-3 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20" />
+          <input name="confirmPassword" type="password" required minLength={10} autoComplete="new-password" className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 outline-none focus:border-ink focus:ring-4 focus:ring-ink/10" />
         </label>
       </div>
 
       <div className="rounded-xl border border-outline-variant bg-surface-container-low p-4">
         <div className="flex items-start gap-3">
-          <MaterialIcon name="shield" className="mt-0.5 text-secondary" />
+          <MaterialIcon name="shield" className="mt-0.5 text-on-surface-variant" />
           <div>
             <p className="text-sm font-semibold text-on-surface">Güçlü şifre gereksinimi</p>
             <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">En az 10 karakter; en az bir büyük harf, bir küçük harf ve bir rakam kullanın.</p>

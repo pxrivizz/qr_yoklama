@@ -32,19 +32,19 @@ export default function CookiePolicyPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] border-collapse text-left text-xs leading-5">
                 <thead>
-                  <tr className="border-b border-neutral-300 text-neutral-950">
+                  <tr className="border-b border-line text-on-surface">
                     <th className="py-3 pr-4 font-semibold">Kayıt</th>
                     <th className="py-3 pr-4 font-semibold">Amaç</th>
                     <th className="py-3 pr-4 font-semibold">Süre</th>
                     <th className="py-3 font-semibold">Tür</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200">
-                  <tr><td className="py-3 pr-4 font-medium text-neutral-900">Giriş ve oturum güvenliği</td><td className="py-3 pr-4">Hesabınıza güvenli giriş yapılmasını ve giriş sonrasında doğru sayfaya yönlendirilmenizi sağlar.</td><td className="py-3 pr-4">Oturum süresince, en fazla 20 dakika</td><td className="py-3">Zorunlu çerez</td></tr>
-                  <tr><td className="py-3 pr-4 font-medium text-neutral-900">Cihaz doğrulama</td><td className="py-3 pr-4">Aynı cihazdan tekrar veya farklı hesaplarla yoklama gönderilmesini önlemeye yardımcı olur.</td><td className="py-3 pr-4">1 yıl</td><td className="py-3">Zorunlu çerez</td></tr>
-                  <tr><td className="py-3 pr-4 font-medium text-neutral-900">Öğretmen hesabını görüntüleme</td><td className="py-3 pr-4">Yöneticinin destek verirken öğretmen panelini kısa süreli ve güvenli biçimde görüntülemesini sağlar.</td><td className="py-3 pr-4">15 dakika</td><td className="py-3">Zorunlu çerez</td></tr>
-                  <tr><td className="py-3 pr-4 font-medium text-neutral-900">Çerez bildirimi tercihi</td><td className="py-3 pr-4">Bu bilgilendirmeyi gördüğünüzü hatırlar ve aynı bildirimin gereksiz yere tekrar gösterilmesini önler.</td><td className="py-3 pr-4">Politika güncellenene kadar</td><td className="py-3">Zorunlu tarayıcı kaydı</td></tr>
-                  <tr><td className="py-3 pr-4 font-medium text-neutral-900">Oturum etkinliği</td><td className="py-3 pr-4">Uzun süre işlem yapılmayan oturumları güvenli biçimde kapatmak için son etkinlik zamanını hatırlar.</td><td className="py-3 pr-4">Aktif oturum boyunca</td><td className="py-3">Zorunlu tarayıcı kaydı</td></tr>
+                <tbody className="divide-y divide-line">
+                  <tr><td className="py-3 pr-4 font-medium text-on-surface">Giriş ve oturum güvenliği</td><td className="py-3 pr-4">Hesabınıza güvenli giriş yapılmasını ve giriş sonrasında doğru sayfaya yönlendirilmenizi sağlar.</td><td className="py-3 pr-4">Oturum süresince, en fazla 20 dakika</td><td className="py-3">Zorunlu çerez</td></tr>
+                  <tr><td className="py-3 pr-4 font-medium text-on-surface">Cihaz doğrulama</td><td className="py-3 pr-4">Aynı cihazdan tekrar veya farklı hesaplarla yoklama gönderilmesini önlemeye yardımcı olur.</td><td className="py-3 pr-4">1 yıl</td><td className="py-3">Zorunlu çerez</td></tr>
+                  <tr><td className="py-3 pr-4 font-medium text-on-surface">Öğretmen hesabını görüntüleme</td><td className="py-3 pr-4">Yöneticinin destek verirken öğretmen panelini kısa süreli ve güvenli biçimde görüntülemesini sağlar.</td><td className="py-3 pr-4">15 dakika</td><td className="py-3">Zorunlu çerez</td></tr>
+                  <tr><td className="py-3 pr-4 font-medium text-on-surface">Çerez bildirimi tercihi</td><td className="py-3 pr-4">Bu bilgilendirmeyi gördüğünüzü hatırlar ve aynı bildirimin gereksiz yere tekrar gösterilmesini önler.</td><td className="py-3 pr-4">Politika güncellenene kadar</td><td className="py-3">Zorunlu tarayıcı kaydı</td></tr>
+                  <tr><td className="py-3 pr-4 font-medium text-on-surface">Oturum etkinliği</td><td className="py-3 pr-4">Uzun süre işlem yapılmayan oturumları güvenli biçimde kapatmak için son etkinlik zamanını hatırlar.</td><td className="py-3 pr-4">Aktif oturum boyunca</td><td className="py-3">Zorunlu tarayıcı kaydı</td></tr>
                 </tbody>
               </table>
             </div>

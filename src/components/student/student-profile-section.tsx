@@ -24,15 +24,15 @@ export function StudentProfileSection({ student }: StudentProfileSectionProps) {
   return (
     <section
       aria-labelledby="student-profile-heading"
-      className="overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-[0_8px_24px_rgba(25,28,30,0.06)]"
+      className="overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest"
     >
-      <header className="flex flex-col gap-3 border-b border-outline-variant bg-surface-container-low/55 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-5">
+      <header className="flex flex-col gap-3 border-b border-line-soft px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-5">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="grid size-10 shrink-0 place-items-center rounded-lg border border-outline-variant bg-surface-container-lowest text-primary shadow-sm">
+          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-container text-on-surface">
             <MaterialIcon name="badge" className="text-xl" />
           </div>
           <div className="min-w-0">
-            <h2 id="student-profile-heading" className="font-h3 text-h3 text-on-surface">
+            <h2 id="student-profile-heading" className="text-[17px] font-bold text-on-surface">
               Öğrenci Profili
             </h2>
             <p className="mt-0.5 text-sm font-medium text-on-surface [overflow-wrap:anywhere]">
@@ -54,16 +54,16 @@ export function StudentProfileSection({ student }: StudentProfileSectionProps) {
           <StudentPhotoUpload currentImage={student.image} />
         </div>
 
-        <div className="border-t border-outline-variant px-4 py-4 sm:px-5 sm:py-5 md:border-l md:border-t-0">
+        <div className="border-t border-line-soft px-4 py-4 sm:px-5 sm:py-5 md:border-l md:border-t-0">
           {isNumberVerified ? (
             <div className="grid h-full content-start gap-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2 text-secondary">
+                  <div className="flex items-center gap-2 text-success">
                     <MaterialIcon name="verified" filled className="text-lg" />
                     <p className="text-sm font-semibold">Doğrulanmış numara</p>
                   </div>
-                  <p className="mt-2 font-title-md text-title-md font-semibold tabular-nums text-on-surface">
+                  <p className="mt-2 font-display text-2xl font-semibold tabular-nums text-on-surface">
                     {student.schoolNumber}
                   </p>
                   <p className="mt-1 text-sm leading-5 text-on-surface-variant">
@@ -85,7 +85,7 @@ export function StudentProfileSection({ student }: StudentProfileSectionProps) {
               </div>
 
               {isEditingNumber && (
-                <div className="border-t border-outline-variant pt-4">
+                <div className="border-t border-line-soft pt-4">
                   <p className="mb-3 text-sm leading-5 text-on-surface-variant">
                     Numaranızı güncellediğinizde kayıtlı dersleriniz yeniden eşleştirilecektir:
                   </p>

@@ -15,6 +15,15 @@ import { prisma } from "@/lib/db";
 import { ydoAbsenceTotals } from "@/lib/ydo/absence";
 import { isInYdoDateRange, resolveYdoCarry, ydoCourseDates, ydoEnrollmentFields } from "@/lib/ydo/service";
 
+/** Öğretmenin yoklama yönetebildiği derslerin bulunduğu akademik dönemler. */
+export async function listTeacherCoursePeriodIds(teacherId: string): Promise<Set<string>> {
+  const groups = await prisma.course.groupBy({
+    by: ["academicPeriodId"],
+    where: courseAccessWhere(teacherId, "ATTENDANCE_MANAGE"),
+  });
+  return new Set(groups.flatMap(({ academicPeriodId }) => (academicPeriodId ? [academicPeriodId] : [])));
+}
+
 export async function getTeacherDashboardData(
   teacherId: string,
   now = new Date(),
@@ -248,6 +257,7 @@ export async function getTeacherDashboardData(
     todayCourses,
     upcoming,
     standardCourses,
+    allCourses: summaries.map(({ active, ...course }) => ({ ...course, hasActiveSession: Boolean(active) })),
     alertStudentCount,
     hasCourses: courses.length > 0,
     hasSchedule,

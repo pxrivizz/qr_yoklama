@@ -32,9 +32,9 @@ type Enrollment = {
 };
 
 const options: Array<{ value: AttendanceStatus; label: string; activeClass: string }> = [
-  { value: "PRESENT", label: "Var", activeClass: "border-secondary bg-secondary text-on-secondary" },
+  { value: "PRESENT", label: "Var", activeClass: "border-success bg-success text-white" },
   { value: "ABSENT", label: "Yok", activeClass: "border-error bg-error text-on-error" },
-  { value: "LATE", label: "Geç", activeClass: "border-amber-600 bg-amber-100 text-amber-950 ring-1 ring-inset ring-amber-600" },
+  { value: "LATE", label: "Geç", activeClass: "border-warning bg-warning text-white" },
 ];
 
 export function ManualAttendanceForm({
@@ -231,11 +231,11 @@ export function ManualAttendanceForm({
           <>
             <label className="font-label-sm text-label-sm text-on-surface">
               Yoklama tarihi
-              <input type="date" disabled={loadingSlot || pending} value={sessionDate} onChange={(event) => changeSessionDate(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md disabled:opacity-60" />
+              <input type="date" disabled={loadingSlot || pending} value={sessionDate} onChange={(event) => changeSessionDate(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md disabled:opacity-60" />
             </label>
             <label className="font-label-sm text-label-sm text-on-surface">
               Ders sırası
-              <select disabled={loadingSlot || pending || selectedDayLessonCount === 0} value={lessonPeriod} onChange={(event) => changeLessonPeriod(Number(event.target.value))} className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md disabled:opacity-60">
+              <select disabled={loadingSlot || pending || selectedDayLessonCount === 0} value={lessonPeriod} onChange={(event) => changeLessonPeriod(Number(event.target.value))} className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md disabled:opacity-60">
                 {selectedDayLessonCount === 0 ? (
                   <option value={1}>Seçilen gün ders yok</option>
                 ) : Array.from({ length: selectedDayLessonCount }, (_, index) => index + 1).map((period) => <option key={period} value={period}>{period}. ders</option>)}
@@ -246,13 +246,13 @@ export function ManualAttendanceForm({
           <>
             <label className="font-label-sm text-label-sm text-on-surface">
               Hafta
-              <select disabled={loadingSlot || pending} value={weekNumber} onChange={(event) => changeWeek(Number(event.target.value))} className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md disabled:opacity-60">
+              <select disabled={loadingSlot || pending} value={weekNumber} onChange={(event) => changeWeek(Number(event.target.value))} className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md disabled:opacity-60">
                 {Array.from({ length: totalWeeks }, (_, index) => index + 1).map((week) => <option key={week} value={week}>Hafta {week}</option>)}
               </select>
             </label>
             <label className="font-label-sm text-label-sm text-on-surface">
               Ders oturumu
-              <select disabled={loadingSlot || pending} value={sessionIndexInWeek} onChange={(event) => changeSession(Number(event.target.value))} className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md disabled:opacity-60">
+              <select disabled={loadingSlot || pending} value={sessionIndexInWeek} onChange={(event) => changeSession(Number(event.target.value))} className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md disabled:opacity-60">
                 {Array.from({ length: weeklySessionCount }, (_, index) => index + 1).map((sessionIndex) => <option key={sessionIndex} value={sessionIndex}>Oturum {sessionIndex}</option>)}
               </select>
             </label>
@@ -270,15 +270,15 @@ export function ManualAttendanceForm({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant bg-surface-container-low px-6 py-4">
         <p className="font-body-md text-body-md text-on-surface-variant">
-          <strong className="text-secondary">{counts.PRESENT} var</strong>
+          <strong className="text-success">{counts.PRESENT} var</strong>
           <span aria-hidden="true"> · </span>
           <strong className="text-error">{counts.ABSENT} yok</strong>
           <span aria-hidden="true"> · </span>
-          <strong className="text-amber-900">{counts.LATE} geç</strong>
+          <strong className="text-on-warning-container">{counts.LATE} geç</strong>
         </p>
         <div className="flex items-center gap-2 font-label-sm text-label-sm">
           <span className="text-on-surface-variant">Tümünü:</span>
-          <button disabled={loadingSlot || pending} type="button" className="rounded-md px-2 py-1 font-semibold text-secondary hover:bg-secondary-container disabled:opacity-60" onClick={() => markAll("PRESENT")}>Var</button>
+          <button disabled={loadingSlot || pending} type="button" className="rounded-md px-2 py-1 font-semibold text-success hover:bg-success-container disabled:opacity-60" onClick={() => markAll("PRESENT")}>Var</button>
           <button disabled={loadingSlot || pending} type="button" className="rounded-md px-2 py-1 font-semibold text-error hover:bg-error-container disabled:opacity-60" onClick={() => markAll("ABSENT")}>Yok</button>
         </div>
       </div>
@@ -363,7 +363,7 @@ export function ManualAttendanceForm({
               required
               disabled={pending || loadingSlot}
               placeholder="Örn. Öğrencinin mazeret belgesi doğrulandı."
-              className="mt-1.5 min-h-20 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 font-body-md text-body-md"
+              className="mt-1.5 min-h-20 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 py-2 font-body-md text-body-md"
             />
           </label>
         </div>

@@ -1,14 +1,14 @@
 import { cn } from "@/lib/cn";
 
 const variants = {
-  default: "border border-neutral-200 bg-neutral-100 text-neutral-800",
-  info: "border border-blue-200 bg-blue-50 text-blue-800",
-  code: "border border-neutral-200/90 bg-neutral-100/80 font-mono text-neutral-800",
-  live: "border border-emerald-200 bg-emerald-50 text-emerald-800",
-  success: "border border-emerald-200 bg-emerald-50 text-emerald-800",
-  warning: "border border-amber-200 bg-amber-50 text-amber-800",
-  error: "border border-red-200 bg-red-50 text-red-800",
-  critical: "border border-red-200 bg-red-50 text-red-800",
+  default: "bg-surface-container text-on-surface-variant",
+  info: "bg-surface-container text-on-surface",
+  code: "bg-surface-container font-mono text-on-surface",
+  live: "bg-success-container text-success",
+  success: "bg-success-container text-success",
+  warning: "bg-warning-container text-warning",
+  error: "bg-error-container text-error",
+  critical: "bg-error text-on-error",
 } as const;
 
 type BadgeProps = {
@@ -21,7 +21,7 @@ export function Badge({ variant = "default", className, children }: BadgeProps) 
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md px-2 py-0.5 font-label-sm text-[11px] font-medium",
+        "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold",
         variants[variant],
         className,
       )}
@@ -43,7 +43,7 @@ export function StatusDotBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 font-label-sm text-[11px] font-medium text-neutral-800",
+        "inline-flex items-center rounded-full bg-surface-container px-2.5 py-1 text-xs font-semibold text-on-surface-variant",
         className,
       )}
     >

@@ -22,7 +22,7 @@ export function Table({ className, children, ariaLabel = "Tablo" }: TableProps) 
 export function TableHead({ children }: { children: React.ReactNode }) {
   return (
     <thead>
-      <tr className="border-b border-outline-variant bg-gradient-to-r from-surface-container-low to-surface-container-lowest">
+      <tr className="border-b border-line-soft">
         {children}
       </tr>
     </thead>
@@ -37,7 +37,7 @@ export function Th({ className, children }: { className?: string; children: Reac
   return (
     <th
       className={cn(
-        "px-6 py-4 font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant",
+        "px-6 py-3 text-xs font-semibold text-on-surface-variant",
         className,
       )}
     >
@@ -48,7 +48,7 @@ export function Th({ className, children }: { className?: string; children: Reac
 
 export function Td({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <td className={cn("px-6 py-3 font-body-md text-body-md", className)}>
+    <td className={cn("px-6 py-3.5 text-sm", className)}>
       {children}
     </td>
   );
@@ -64,7 +64,7 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        "group border-b border-outline-variant last:border-b-0 transition-colors duration-150 hover:bg-surface-container-low",
+        "group border-b border-line-soft last:border-b-0 transition-colors duration-150 hover:bg-surface-container-low",
         className,
       )}
     >

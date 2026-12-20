@@ -178,10 +178,10 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
     <section aria-labelledby="bug-reports-heading">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 id="bug-reports-heading" className="text-lg font-bold text-neutral-900">
+          <h2 id="bug-reports-heading" className="text-[17px] font-bold text-on-surface">
             Hata bildirimleri
           </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-neutral-600">
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-on-surface-variant">
             Kullanıcı bildirimlerini inceleyin, yanıtlayın ve çözüm durumunu manuel olarak yönetin.
           </p>
         </div>
@@ -191,7 +191,7 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
         </Button>
       </div>
 
-      <div className="mt-5 grid overflow-hidden rounded-xl border border-neutral-200 bg-white sm:grid-cols-3">
+      <div className="mt-5 grid overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest sm:grid-cols-3">
         {(["PENDING", "IN_PROGRESS", "FIXED"] as const).map((status, index) => {
           const meta = statusMeta[status];
           return (
@@ -200,16 +200,16 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
               type="button"
               onClick={() => chooseFilter(status)}
               className={cn(
-                "flex items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900",
-                index > 0 && "border-t border-neutral-200 sm:border-l sm:border-t-0",
-                filter === status && "bg-neutral-50",
+                "flex items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink",
+                index > 0 && "border-t border-line sm:border-l sm:border-t-0",
+                filter === status && "bg-surface-container-low",
               )}
             >
               <span>
-                <span className="block text-sm font-semibold text-neutral-900">{meta.label}</span>
-                <span className="mt-0.5 block text-xs text-neutral-500">{meta.description}</span>
+                <span className="block text-sm font-semibold text-on-surface">{meta.label}</span>
+                <span className="mt-0.5 block text-xs text-on-surface-variant">{meta.description}</span>
               </span>
-              <span className="tabular-nums text-2xl font-bold text-neutral-900">{summary[status]}</span>
+              <span className="tabular-nums text-2xl font-bold text-on-surface">{summary[status]}</span>
             </button>
           );
         })}
@@ -223,10 +223,10 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
             onClick={() => chooseFilter(item.value)}
             aria-pressed={filter === item.value}
             className={cn(
-              "min-h-10 shrink-0 rounded-lg border px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2",
+              "min-h-10 shrink-0 rounded-lg border px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2",
               filter === item.value
-                ? "border-neutral-900 bg-neutral-900 text-white"
-                : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50",
+                ? "border-ink bg-ink text-white"
+                : "border-line bg-white text-on-surface hover:bg-surface-container-low",
             )}
           >
             {item.label}
@@ -236,14 +236,14 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
 
       {actionError && !selected && <StatusMessage variant="error" className="mt-4">{actionError}</StatusMessage>}
 
-      <div className={cn("mt-3 overflow-hidden rounded-xl border border-neutral-200 bg-white", isRefreshing && "opacity-60")} aria-busy={isRefreshing}>
+      <div className={cn("mt-3 overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest", isRefreshing && "opacity-60")} aria-busy={isRefreshing}>
         {reports.length === 0 ? (
           <div className="px-5 py-12 text-center">
-            <MaterialIcon name={filter === "FIXED" ? "task_alt" : "bug_report"} className="text-4xl text-neutral-300" />
-            <p className="mt-3 text-sm font-semibold text-neutral-800">
+            <MaterialIcon name={filter === "FIXED" ? "task_alt" : "bug_report"} className="text-4xl text-on-surface-variant" />
+            <p className="mt-3 text-sm font-semibold text-on-surface">
               {filter === "ALL" ? "Henüz hata bildirimi yok" : "Bu durumda kayıt yok"}
             </p>
-            <p className="mt-1 text-xs text-neutral-500">Filtreyi değiştirerek diğer bildirimleri görebilirsiniz.</p>
+            <p className="mt-1 text-xs text-on-surface-variant">Filtreyi değiştirerek diğer bildirimleri görebilirsiniz.</p>
           </div>
         ) : (
           reports.map((report) => {
@@ -257,11 +257,11 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
                   setReply("");
                   setSelected(report);
                 }}
-                className="flex w-full items-start justify-between gap-4 border-b border-neutral-200 px-5 py-4 text-left transition-colors last:border-b-0 hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900"
+                className="flex w-full items-start justify-between gap-4 border-b border-line px-5 py-4 text-left transition-colors last:border-b-0 hover:bg-surface-container-low focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold text-neutral-900">{report.subject}</span>
-                  <span className="mt-1 block truncate text-xs text-neutral-500">
+                  <span className="block truncate text-sm font-semibold text-on-surface">{report.subject}</span>
+                  <span className="mt-1 block truncate text-xs text-on-surface-variant">
                     {displayName(report.reporter)} · {formatDate(report.createdAt)}
                     {report.responses.length > 0 ? ` · ${report.responses.length} yanıt` : ""}
                   </span>
@@ -274,7 +274,7 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
           })
         )}
       </div>
-      <p className="mt-2 text-right text-xs text-neutral-500">{total} kayıt gösteriliyor</p>
+      <p className="mt-2 text-right text-xs text-on-surface-variant">{total} kayıt gösteriliyor</p>
 
       {selected && (
         <Modal
@@ -286,7 +286,7 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
         >
           <div className="space-y-6">
             <div>
-              <h3 className="text-sm font-semibold text-neutral-900">Durum</h3>
+              <h3 className="text-sm font-semibold text-on-surface">Durum</h3>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {(["PENDING", "IN_PROGRESS", "FIXED"] as const).map((status) => {
                   const meta = statusMeta[status];
@@ -299,8 +299,8 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
                       disabled={isSaving}
                       aria-pressed={active}
                       className={cn(
-                        "flex min-h-12 items-center gap-2 rounded-lg border px-3 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
-                        active ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50",
+                        "flex min-h-12 items-center gap-2 rounded-lg border px-3 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
+                        active ? "border-ink bg-ink text-white" : "border-line bg-white text-on-surface hover:bg-surface-container-low",
                       )}
                     >
                       <MaterialIcon name={meta.icon} className="text-lg" />
@@ -310,46 +310,46 @@ export function BugReportsView({ initialReports, initialTotal, initialSummary }:
                 })}
               </div>
               {selected.handledBy && (
-                <p className="mt-2 text-xs text-neutral-500">Son işlem: {displayName(selected.handledBy)}</p>
+                <p className="mt-2 text-xs text-on-surface-variant">Son işlem: {displayName(selected.handledBy)}</p>
               )}
             </div>
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]">
               <div className="min-w-0 space-y-5">
                 <div>
-                  <h3 className="text-sm font-semibold text-neutral-900">Kullanıcının açıklaması</h3>
-                  <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-neutral-700">{selected.description}</p>
+                  <h3 className="text-sm font-semibold text-on-surface">Kullanıcının açıklaması</h3>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-on-surface">{selected.description}</p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-neutral-900">Ekran görüntüsü</h3>
+                  <h3 className="text-sm font-semibold text-on-surface">Ekran görüntüsü</h3>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={`/api/bug-reports/${selected.id}/screenshot`}
                     alt={`${selected.subject} hata bildirimi ekran görüntüsü`}
-                    className="mt-2 max-h-[32rem] w-full rounded-xl border border-neutral-200 bg-neutral-50 object-contain"
+                    className="mt-2 max-h-[32rem] w-full rounded-xl border border-line bg-surface-container-low object-contain"
                   />
                 </div>
               </div>
 
-              <div className="min-w-0 lg:border-l lg:border-neutral-200 lg:pl-6">
-                <h3 className="text-sm font-semibold text-neutral-900">Yetkili yanıtları</h3>
+              <div className="min-w-0 lg:border-l lg:border-line lg:pl-6">
+                <h3 className="text-sm font-semibold text-on-surface">Yetkili yanıtları</h3>
                 {selected.responses.length === 0 ? (
-                  <p className="mt-2 rounded-lg bg-neutral-50 px-3 py-4 text-sm leading-6 text-neutral-500">Henüz yanıt eklenmedi.</p>
+                  <p className="mt-2 rounded-lg bg-surface-container-low px-3 py-4 text-sm leading-6 text-on-surface-variant">Henüz yanıt eklenmedi.</p>
                 ) : (
                   <ol className="mt-3 space-y-4">
                     {selected.responses.map((response) => (
-                      <li key={response.id} className="border-b border-neutral-200 pb-4 last:border-b-0">
+                      <li key={response.id} className="border-b border-line pb-4 last:border-b-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-neutral-900">{displayName(response.author)}</span>
-                          <span className="text-xs text-neutral-500">{formatDate(response.createdAt)}</span>
+                          <span className="text-xs font-semibold text-on-surface">{displayName(response.author)}</span>
+                          <span className="text-xs text-on-surface-variant">{formatDate(response.createdAt)}</span>
                         </div>
-                        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-neutral-700">{response.message}</p>
+                        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-on-surface">{response.message}</p>
                       </li>
                     ))}
                   </ol>
                 )}
 
-                <form onSubmit={submitReply} className="mt-5 border-t border-neutral-200 pt-5">
+                <form onSubmit={submitReply} className="mt-5 border-t border-line pt-5">
                   <Textarea
                     id="bug-report-reply"
                     label="Yeni yanıt"

@@ -14,6 +14,12 @@ type ModalProps = {
   className?: string;
   closeOnBackdrop?: boolean;
   closeOnEscape?: boolean;
+  /**
+   * "immersive": mobilde tam ekran, masaüstünde dar bir panel; başlık ortada, kapatma solda.
+   * Kamera gibi tam odak isteyen akışlar için. `tone` zemin rengini belirler.
+   */
+  variant?: "default" | "immersive";
+  tone?: "light" | "dark";
 };
 
 export function Modal({
@@ -25,7 +31,11 @@ export function Modal({
   className,
   closeOnBackdrop = true,
   closeOnEscape = true,
+  variant = "default",
+  tone = "light",
 }: ModalProps) {
+  const immersive = variant === "immersive";
+  const dark = immersive && tone === "dark";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [closing, setClosing] = useState(false);
@@ -63,7 +73,10 @@ export function Modal({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       className={cn(
-        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-none overflow-visible bg-transparent p-0 text-on-surface backdrop:bg-primary/40 backdrop:backdrop-blur-sm",
+        "max-w-none overflow-visible bg-transparent p-0 text-on-surface outline-none focus:outline-none focus-visible:outline-none backdrop:bg-ink/55 backdrop:backdrop-blur-sm",
+        immersive
+          ? "m-0 h-dvh max-h-dvh w-full sm:m-auto sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
+          : "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)]",
         closing ? "modal-is-closing" : "modal-is-opening",
       )}
       onCancel={(event) => {
@@ -74,15 +87,51 @@ export function Modal({
         if (closeOnBackdrop && event.target === event.currentTarget) closeWithAnimation();
       }}
     >
+      {immersive ? (
+        <div
+          className={cn(
+            "mx-auto flex h-dvh w-full max-w-md flex-col overflow-y-auto overscroll-contain sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:min-h-[640px] sm:rounded-[24px] sm:shadow-[0_24px_80px_rgba(14,22,38,0.35)]",
+            dark ? "bg-ink text-white" : "bg-background text-on-surface",
+            className,
+          )}
+        >
+          <div className="flex items-center gap-3 px-5 pb-2 pt-[max(1.25rem,env(safe-area-inset-top))]">
+            <button
+              type="button"
+              aria-label="Pencereyi kapat"
+              className={cn(
+                "grid size-11 shrink-0 place-items-center rounded-full transition-colors",
+                dark ? "bg-ink-line text-white hover:bg-ink-line-strong" : "border border-line bg-surface-container-lowest text-on-surface hover:bg-surface-container",
+              )}
+              onClick={closeWithAnimation}
+            >
+              <MaterialIcon name="close" />
+            </button>
+            <h2 id={titleId} className="min-w-0 flex-1 text-center text-[15px] font-bold leading-5 [overflow-wrap:anywhere]">
+              {title}
+            </h2>
+            <span className="size-11 shrink-0" aria-hidden="true" />
+          </div>
+          {description && (
+            <p
+              id={descriptionId}
+              className={cn("px-6 pt-2 text-center text-[15px] leading-6", dark ? "text-ink-soft" : "text-on-surface-variant")}
+            >
+              {description}
+            </p>
+          )}
+          <div className="flex flex-1 flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">{children}</div>
+        </div>
+      ) : (
       <div
         className={cn(
-          "mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-xl border border-outline-variant bg-surface-container-lowest shadow-[0_24px_80px_rgba(0,20,45,0.24)]",
+          "mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-[20px] border border-line bg-surface-container-lowest shadow-[0_24px_80px_rgba(14,22,38,0.28)]",
           className,
         )}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-outline-variant bg-surface-container-lowest px-5 py-4 sm:px-6">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line-soft bg-surface-container-lowest px-5 py-5 sm:px-7">
           <div>
-            <h2 id={titleId} className="font-h3 text-h3 text-on-surface">
+            <h2 id={titleId} className="font-display text-[22px] leading-7 font-semibold tracking-[-0.01em] text-on-surface">
               {title}
             </h2>
             {description && (
@@ -94,14 +143,15 @@ export function Modal({
           <button
             type="button"
             aria-label="Pencereyi kapat"
-            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
             onClick={closeWithAnimation}
           >
             <MaterialIcon name="close" />
           </button>
         </div>
-        <div className="p-5 sm:p-6">{children}</div>
+        <div className="p-5 sm:p-7">{children}</div>
       </div>
+      )}
     </dialog>
   );
 }

@@ -184,7 +184,7 @@ export function CourseLocationNetwork({
               <MaterialIcon name="my_location" />
             </span>}
             <div>
-              <h3 className={compact ? "font-h3 text-h3 text-on-surface" : "font-label-lg text-label-lg text-on-surface"}>{compact ? "Konum ve erişim" : "Dersin yapılacağı yer"}</h3>
+              <h3 className={compact ? "text-[17px] font-bold text-on-surface" : "font-label-lg text-label-lg text-on-surface"}>{compact ? "Konum ve erişim" : "Dersin yapılacağı yer"}</h3>
               <p className="mt-1 max-w-prose font-body-sm text-body-sm leading-5 text-on-surface-variant">
                 Kampüsten bir yer seçin veya şu an bulunduğunuz konumu kullanın.
               </p>
@@ -197,7 +197,7 @@ export function CourseLocationNetwork({
               id="campus-location-preset"
               value={selectedLocation?.id ?? "current"}
               onChange={(event) => selectCampusLocation(event.target.value)}
-              className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/25"
+              className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/25"
             >
               <option value="current">Şu anki konum</option>
               <optgroup label="Kötekli Merkez Yerleşkesi">
@@ -281,14 +281,14 @@ export function CourseLocationNetwork({
             {Math.round(radiusMeters)} m yoklama alanı
           </span>
           <span className="absolute left-1/2 top-1/2 z-[1] -translate-x-1/2 -translate-y-full" aria-hidden="true">
-            <span className="absolute left-1/2 top-full size-8 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-primary/20" />
+            
             <MaterialIcon name="location_on" filled className="relative text-[42px] text-primary drop-shadow-[0_3px_4px_rgba(0,20,45,0.35)]" />
           </span>
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noreferrer"
-            className="absolute bottom-1 right-1 z-[2] rounded bg-white/90 px-1.5 py-0.5 text-[10px] text-neutral-700 hover:underline"
+            className="absolute bottom-1 right-1 z-[2] rounded bg-white/90 px-1.5 py-0.5 text-[10px] text-on-surface hover:underline"
           >
             © OpenStreetMap
           </a>

@@ -14,7 +14,7 @@ export function SignInSubmit() {
         type="submit"
         disabled={pending}
         aria-disabled={pending}
-        className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 disabled:cursor-wait disabled:bg-neutral-800"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-wait disabled:bg-ink"
       >
         {pending && <MaterialIcon name="progress_activity" className="animate-spin text-base" />}
         {pending ? "Giriş yapılıyor…" : "Google ile Giriş Yap"}
@@ -35,8 +35,8 @@ export function SignInSubmit() {
             </span>
           </div>
           <div className="relative text-center">
-            <p className="text-sm font-semibold text-neutral-900">Oturumunuz hazırlanıyor</p>
-            <p className="mt-1 text-xs text-neutral-500">Size uygun panel açılıyor…</p>
+            <p className="text-sm font-semibold text-on-surface">Oturumunuz hazırlanıyor</p>
+            <p className="mt-1 text-xs text-on-surface-variant">Size uygun panel açılıyor…</p>
           </div>
         </div>
       )}

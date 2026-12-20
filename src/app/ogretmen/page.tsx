@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
 import { parseSessionDate, WEEKDAYS, weekdayForSessionDate } from "@/lib/attendance/slot";
 import { requireTeacher } from "@/lib/auth/authorization";
-import { getTeacherDashboardData } from "@/lib/dashboard/service";
+import { getTeacherDashboardData, listTeacherCoursePeriodIds } from "@/lib/dashboard/service";
 import { istanbulTimeOfDay, pickCurrentCourseId } from "@/lib/attendance/current-course";
 import { formatTurkeyDateTime } from "@/lib/date-time";
 import { listAcademicPeriods } from "@/lib/academic-periods/service";
@@ -34,9 +34,9 @@ function DateTile({ date }: { date: string }) {
     <time
       dateTime={date}
       aria-label={dateFormatter.format(parseSessionDate(date))}
-      className="grid size-14 shrink-0 content-center justify-items-center gap-0.5 rounded-xl bg-surface-container"
+      className="grid size-14 shrink-0 content-center justify-items-center gap-0.5 rounded-xl bg-surface-container-low ring-1 ring-inset ring-line"
     >
-      <span className="text-xl leading-none font-bold tabular-nums text-on-surface">{Number(date.slice(-2))}</span>
+      <span className="font-display text-xl leading-none font-semibold tabular-nums text-on-surface">{Number(date.slice(-2))}</span>
       <span className="text-[11px] leading-none font-semibold uppercase text-on-surface-variant">{weekday}</span>
     </time>
   );
@@ -48,34 +48,42 @@ export default async function TeacherDashboard({
   searchParams?: Promise<{ period?: string }>;
 }) {
   const teacher = await requireTeacher();
-  const [periods, params] = await Promise.all([listAcademicPeriods(), searchParams]);
+  const [periods, params, coursePeriodIds] = await Promise.all([
+    listAcademicPeriods(),
+    searchParams,
+    listTeacherCoursePeriodIds(teacher.id),
+  ]);
+  const defaultPeriod = periods.find((period) => period.isActive) ?? periods[0];
+  // Aktif dönemde hocanın dersi yoksa dersinin bulunduğu döneme düş; elle seçim her zaman korunur.
+  const fallbackPeriod = defaultPeriod && coursePeriodIds.size > 0 && !coursePeriodIds.has(defaultPeriod.id)
+    ? periods.find((period) => coursePeriodIds.has(period.id))
+    : undefined;
   const selectedPeriod = periods.find((period) => period.id === params?.period)
-    ?? periods.find((period) => period.isActive)
-    ?? periods[0];
+    ?? fallbackPeriod
+    ?? defaultPeriod;
   const now = new Date();
-  const { today, activeCourses, todayCourses, upcoming, standardCourses, alertStudentCount, hasCourses, hasSchedule } =
+  const { today, activeCourses, todayCourses, upcoming, allCourses, alertStudentCount, hasCourses, hasSchedule } =
     await getTeacherDashboardData(teacher.id, now, selectedPeriod?.id);
   const [activeCourse] = activeCourses;
   const hasMultipleActiveCourses = activeCourses.length > 1;
 
   const todayWeekday = weekdayForSessionDate(today);
-  const startableTodayCourses = todayCourses.flatMap((course) => {
-    if (!course.canStartToday) return [];
-    return [{
-      ...course,
-      todayScheduleLabel: course.scheduleLabel,
-      todaySlots: course.attendanceMode === "STANDARD"
-        ? course.scheduleSlots.filter((slot) => slot.weekday === todayWeekday)
-        : [],
-      ...(course.attendanceMode === "PREPARATORY" && course.nextPeriod
-        ? { initialCalendarSlot: { sessionDate: today, lessonPeriod: course.nextPeriod } }
-        : {}),
-    }];
-  });
-  const todayCourseIds = new Set(startableTodayCourses.map((course) => course.id));
+  // Açılır listede dönemin bütün dersleri olur; bugünkü dersler başta ve saatleriyle gelir.
+  const todayAttendanceCourses = todayCourses.map(({ active, ...course }) => ({
+    ...course,
+    hasActiveSession: Boolean(active),
+    todayScheduleLabel: course.scheduleLabel,
+    todaySlots: course.attendanceMode === "STANDARD"
+      ? course.scheduleSlots.filter((slot) => slot.weekday === todayWeekday)
+      : [],
+    ...(course.attendanceMode === "PREPARATORY" && course.nextPeriod
+      ? { initialCalendarSlot: { sessionDate: today, lessonPeriod: course.nextPeriod } }
+      : {}),
+  }));
+  const todayCourseIds = new Set(todayAttendanceCourses.map((course) => course.id));
   const attendanceCourses = [
-    ...startableTodayCourses,
-    ...standardCourses.filter((course) => !todayCourseIds.has(course.id)),
+    ...todayAttendanceCourses,
+    ...allCourses.filter((course) => !todayCourseIds.has(course.id)),
   ];
   const initialAttendanceCourseId = pickCurrentCourseId(attendanceCourses, istanbulTimeOfDay(now));
 
@@ -86,7 +94,7 @@ export default async function TeacherDashboard({
           <time dateTime={today} className="text-sm font-medium text-on-surface-variant">
             {dateFormatter.format(now)}
           </time>
-          <h1 className="mt-1.5 text-[clamp(2rem,4vw,3rem)] leading-tight font-bold tracking-[-0.045em] text-on-surface">
+          <h1 className="mt-1.5 font-h1 text-h1 text-on-surface">
             Derslerim
           </h1>
         </div>
@@ -100,15 +108,13 @@ export default async function TeacherDashboard({
           {activeCourse ? (
             <Link
               href={hasMultipleActiveCourses ? "#acik-yoklamalar" : `/ogretmen/ders/${activeCourse.id}/yoklama`}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#97d8b9] bg-[#ebfaf2] px-3.5 text-sm font-semibold text-[#155a40] transition-colors hover:bg-[#dcf5e7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-line bg-surface-container-lowest px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              <span className="size-2 rounded-full bg-[#238657]" aria-hidden="true" />
               {hasMultipleActiveCourses ? `${activeCourses.length} açık yoklama` : "Yoklamaya dön"}
               <MaterialIcon name="arrow_forward" className="text-[17px]" />
             </Link>
           ) : (
-            <span className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-sm font-medium text-on-surface-variant">
-              <span className="size-2 rounded-full bg-on-surface-variant/65" aria-hidden="true" />
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-line bg-surface-container-lowest px-4 text-sm font-medium text-on-surface-variant">
               Açık yoklama yok
             </span>
           )}
@@ -118,22 +124,12 @@ export default async function TeacherDashboard({
       <div className="mt-6 grid items-stretch gap-4 @min-[720px]:grid-cols-[minmax(0,1.23fr)_minmax(0,1fr)]">
         <section
           aria-labelledby="quick-attendance-title"
-          className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl bg-[#102246] p-5 text-white sm:p-7 @min-[720px]:min-h-[390px]"
+          className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest p-6 text-on-surface sm:p-7 @min-[720px]:min-h-[360px]"
         >
-          <div aria-hidden="true" className="pointer-events-none absolute top-6 right-6 -z-10 grid grid-cols-2 gap-3 text-[#9ab8eb]/10 sm:gap-4">
-            {[0, 1, 2].map((square) => (
-              <span
-                key={square}
-                className="flex size-12 items-center justify-center border-[7px] border-current last:col-start-2 sm:size-17 sm:border-[9px]"
-              >
-                <span className="size-3 bg-current sm:size-4" />
-              </span>
-            ))}
+          <div className="flex size-12 items-center justify-center rounded-xl bg-accent-container text-accent">
+            <MaterialIcon name="qr_code_scanner" className="text-[26px]" />
           </div>
-          <div className="flex size-14 items-center justify-center rounded-xl bg-white/12">
-            <MaterialIcon name="qr_code_scanner" className="text-[30px]" />
-          </div>
-          <h2 id="quick-attendance-title" className="mt-5 text-3xl leading-tight font-bold tracking-tight sm:text-[2.4rem]">
+          <h2 id="quick-attendance-title" className="mt-5 font-display text-[clamp(1.75rem,3vw,2rem)] leading-[1.15] font-semibold">
             Yoklama başlat
           </h2>
           <div className="mt-auto pt-7">
@@ -141,12 +137,12 @@ export default async function TeacherDashboard({
               <DashboardAttendancePicker courses={attendanceCourses} initialCourseId={initialAttendanceCourseId} />
             ) : (
               <>
-                <p className="mb-4 text-sm text-white/80">
+                <p className="mb-4 text-sm text-on-surface-variant">
                   {hasCourses ? "Şu anda başlatılabilecek bir yoklama yok." : "Yoklamaya başlamak için bir ders ekleyin."}
                 </p>
                 <Link
                   href="/ogretmen/dersler"
-                  className="flex min-h-12 w-fit items-center gap-2 rounded-lg bg-white/12 px-4 text-sm font-semibold text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-300"
+                  className="flex min-h-12 w-fit items-center gap-2 rounded-xl border border-line bg-surface-container-lowest px-5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   Ders ayarları <MaterialIcon name="arrow_forward" className="text-[17px]" />
                 </Link>
@@ -157,13 +153,13 @@ export default async function TeacherDashboard({
 
         <section
           aria-labelledby="lesson-plan-title"
-          className="min-w-0 rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-7"
+          className="min-w-0 rounded-[20px] border border-line bg-surface-container-lowest px-6 py-6 sm:px-7"
         >
-          <div className="flex items-center justify-between gap-3 pb-5">
-            <h2 id="lesson-plan-title" className="text-2xl font-bold tracking-tight text-on-surface">Ders planı</h2>
-            <MaterialIcon name="calendar_today" className="text-[23px] text-on-surface-variant" />
+          <div className="flex items-center justify-between gap-3 pb-4">
+            <h2 id="lesson-plan-title" className="text-[17px] font-bold text-on-surface">Ders planı</h2>
+            <MaterialIcon name="calendar_today" className="text-xl text-on-surface-variant" />
           </div>
-          <div className="flex items-start gap-4 border-t border-outline-variant py-5">
+          <div className="flex items-start gap-4 border-t border-line-soft py-4">
             <DateTile date={today} />
             <div className="min-w-0 flex-1">
               <h3 className="text-base font-bold leading-6 text-on-surface">Bugün</h3>
@@ -175,7 +171,7 @@ export default async function TeacherDashboard({
                   {hasCourses && !hasSchedule && (
                     <Link
                       href="/ogretmen/dersler"
-                      className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-on-surface hover:underline"
                     >
                       Ders ayarlarından gün ve saat ekleyin
                       <MaterialIcon name="arrow_forward" className="text-sm" />
@@ -187,7 +183,7 @@ export default async function TeacherDashboard({
                   {todayCourses.map((course) => (
                     <li key={course.id} className="[overflow-wrap:anywhere]">
                       <p className="text-sm font-semibold text-on-surface">
-                        <span className="text-secondary">{course.code}</span> · {course.name}
+                        <span className="text-on-surface-variant">{course.code}</span> · {course.name}
                       </p>
                       <p className="text-xs leading-5 text-on-surface-variant">
                         {course.scheduleLabel}
@@ -206,7 +202,7 @@ export default async function TeacherDashboard({
             </div>
           </div>
           {upcoming && (
-            <div className="flex items-start gap-4 border-t border-outline-variant pt-5">
+            <div className="flex items-start gap-4 border-t border-line-soft pt-4">
               <DateTile date={upcoming.date} />
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-bold leading-6 text-on-surface">
@@ -216,7 +212,7 @@ export default async function TeacherDashboard({
                   {upcoming.courses.map((course) => (
                     <li key={course.id} className="[overflow-wrap:anywhere]">
                       <p className="text-sm font-semibold text-on-surface">
-                        <span className="text-secondary">{course.code}</span> · {course.name}
+                        <span className="text-on-surface-variant">{course.code}</span> · {course.name}
                       </p>
                       <p className="text-xs leading-5 text-on-surface-variant">{course.scheduleLabel}</p>
                     </li>
@@ -229,9 +225,9 @@ export default async function TeacherDashboard({
       </div>
 
       {hasMultipleActiveCourses && (
-        <section id="acik-yoklamalar" aria-labelledby="active-attendance-title" className="mt-6 scroll-mt-24 rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-7">
-          <h2 id="active-attendance-title" className="text-lg font-bold text-on-surface">Açık yoklamalar</h2>
-          <ul className="mt-3 divide-y divide-outline-variant">
+        <section id="acik-yoklamalar" aria-labelledby="active-attendance-title" className="mt-4 scroll-mt-24 rounded-[20px] border border-line bg-surface-container-lowest px-6 py-6 sm:px-7">
+          <h2 id="active-attendance-title" className="text-[17px] font-bold text-on-surface">Açık yoklamalar</h2>
+          <ul className="mt-3 divide-y divide-line-soft">
             {activeCourses.map((course) => (
               <li key={course.id} className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0">
                 <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -248,13 +244,13 @@ export default async function TeacherDashboard({
       )}
 
       {alertStudentCount > 0 && (
-        <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-4">
-          <MaterialIcon name="warning" className="mt-0.5 text-lg text-amber-700" />
+        <div className="mt-4 flex items-start gap-3 rounded-[20px] border border-warning-line bg-warning-container px-6 py-5">
+          <MaterialIcon name="warning" className="mt-0.5 text-xl text-warning" />
           <div>
-            <p className="text-sm text-amber-900">
+            <p className="text-sm text-on-warning-container">
               <strong>{alertStudentCount} öğrenci kaydı</strong> devamsızlık sınırına ulaştı.
             </p>
-            <Link href="/ogretmen/dersler" className="mt-1 inline-block text-xs font-medium text-amber-900 underline underline-offset-4">
+            <Link href="/ogretmen/dersler" className="mt-1.5 inline-block text-[13px] font-semibold text-on-warning-container underline underline-offset-4">
               Ders raporlarına git
             </Link>
           </div>

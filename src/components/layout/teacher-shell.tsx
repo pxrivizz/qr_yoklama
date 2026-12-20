@@ -55,7 +55,7 @@ export function TeacherShell({
     <div className="min-h-dvh bg-background">
       <a
         href="#ana-icerik"
-        className="fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary shadow-lg transition-transform focus:translate-y-0"
+        className="fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white shadow-lg transition-transform focus:translate-y-0"
       >
         Ana içeriğe geç
       </a>
@@ -80,7 +80,7 @@ export function TeacherShell({
           ref={mainRef}
           id="ana-icerik"
           tabIndex={-1}
-          className={isImpersonating ? "pt-28 lg:ml-sidebar-width" : "pt-16 lg:ml-sidebar-width"}
+          className={isImpersonating ? "pt-28 pb-24 lg:ml-sidebar-width" : "pt-16 pb-24 lg:ml-sidebar-width"}
         >
           {children}
         </main>

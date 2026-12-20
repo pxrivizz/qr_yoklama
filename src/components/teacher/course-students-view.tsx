@@ -271,10 +271,10 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
         </Link>
       </div>
 
-      <div className="mt-4 flex flex-col gap-4 border-b border-outline-variant/60 pb-5 sm:flex-row sm:items-end sm:justify-between sm:pb-6">
+      <div className="mt-4 flex flex-col gap-4 border-b border-outline-variant/60 pb-5 sm:pb-6 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
+            <span className="text-[13px] font-semibold text-on-surface-variant">
               {course.code}
             </span>
             <span className="text-outline-variant">/</span>
@@ -342,71 +342,71 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
         </div>
       )}
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
-        <Card className="p-4 transition-shadow duration-150 hover:shadow-sm">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
-            <span className="font-label-sm text-label-sm text-on-surface-variant">Toplam Kayıtlı</span>
+            <span className="text-[13px] font-medium text-on-surface-variant">Toplam Kayıtlı</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant">
               <MaterialIcon name="groups" className="text-xl" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-on-surface">
+          <p className="mt-3 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">
             {summary.totalStudents}
           </p>
-          <p className="mt-0.5 text-xs text-on-surface-variant">öğrenci kayıtlı</p>
+          <p className="mt-1.5 text-xs text-on-surface-variant">öğrenci kayıtlı</p>
         </Card>
 
-        <Card className="p-4 transition-shadow duration-150 hover:shadow-sm">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
-            <span className="font-label-sm text-label-sm text-primary font-medium">Devam Zorunlu</span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="text-[13px] font-medium text-on-surface-variant">Devam Zorunlu</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant">
               <MaterialIcon name="assignment_late" className="text-xl" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-on-surface">
+          <p className="mt-3 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">
             {summary.mandatoryCount}
           </p>
-          <p className="mt-0.5 text-xs text-on-surface-variant">zorunlu devam</p>
+          <p className="mt-1.5 text-xs text-on-surface-variant">zorunlu devam</p>
         </Card>
 
-        <Card className="p-4 transition-shadow duration-150 hover:shadow-sm">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
-            <span className="font-label-sm text-label-sm text-on-surface-variant">Devam Muaf (Alttan)</span>
+            <span className="text-[13px] font-medium text-on-surface-variant">Devam Muaf (Alttan)</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant">
               <MaterialIcon name="task_alt" className="text-xl" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-on-surface">
+          <p className="mt-3 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">
             {summary.optionalCount}
           </p>
-          <p className="mt-0.5 text-xs text-on-surface-variant">muafiyetli</p>
+          <p className="mt-1.5 text-xs text-on-surface-variant">muafiyetli</p>
         </Card>
 
-        <Card className="p-4 transition-shadow duration-150 hover:shadow-sm">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
-            <span className="font-label-sm text-label-sm text-secondary font-medium">Sistemle Eşleşen</span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary/10 text-secondary">
+            <span className="text-[13px] font-medium text-on-surface-variant">Sistemle Eşleşen</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-success-container text-success">
               <MaterialIcon name="verified_user" className="text-xl" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-on-surface">
+          <p className="mt-3 font-display text-[28px] leading-none font-semibold tabular-nums text-on-surface">
             {summary.matchedCount}
           </p>
-          <p className="mt-0.5 text-xs text-on-surface-variant">
+          <p className="mt-1.5 text-xs text-on-surface-variant">
             {summary.unmatchedCount > 0 ? `${summary.unmatchedCount} bekleniyor` : "Tümü eşleşti"}
           </p>
         </Card>
 
-        <Card className="p-4 transition-shadow duration-150 hover:shadow-sm">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
-            <span className="font-label-sm text-label-sm text-error font-medium">Devamsızlık Riski</span>
+            <span className="text-[13px] font-medium text-on-surface-variant">Devamsızlık Riski</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-error-container text-on-error-container">
               <MaterialIcon name="warning" className="text-xl" />
             </div>
           </div>
-          <p className={`mt-2 text-2xl font-bold tracking-tight ${summary.alertCount > 0 ? "text-error" : "text-on-surface"}`}>
+          <p className={`mt-3 font-display text-[28px] leading-none font-semibold tabular-nums ${summary.alertCount > 0 ? "text-error" : "text-on-surface"}`}>
             {summary.alertCount}
           </p>
-          <p className="mt-0.5 text-xs text-on-surface-variant">sınırda veya kalan</p>
+          <p className="mt-1.5 text-xs text-on-surface-variant">sınırda veya kalan</p>
         </Card>
       </div>
 
@@ -423,7 +423,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Öğrenci adı veya numarası ile ara..."
-              className="w-full rounded-lg border border-outline bg-surface-container-lowest py-2 pl-10 pr-9 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-[10px] border border-outline bg-surface-container-lowest py-2 pl-10 pr-9 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
             {searchQuery && (
               <button
@@ -438,12 +438,12 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Statü Filtresi */}
-            <div className="inline-flex rounded-lg border border-outline-variant bg-surface-container-lowest p-0.5 text-xs">
+            <div className="inline-flex rounded-[10px] border border-line bg-surface-container-lowest p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setFilterMandatory("ALL")}
                 className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${filterMandatory === "ALL"
-                  ? "bg-neutral-900 text-white"
+                  ? "bg-ink text-white"
                   : "text-on-surface-variant hover:text-on-surface"
                   }`}
               >
@@ -453,7 +453,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                 type="button"
                 onClick={() => setFilterMandatory("MANDATORY")}
                 className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${filterMandatory === "MANDATORY"
-                  ? "bg-primary text-white"
+                  ? "bg-ink text-white"
                   : "text-on-surface-variant hover:text-on-surface"
                   }`}
               >
@@ -463,7 +463,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                 type="button"
                 onClick={() => setFilterMandatory("OPTIONAL")}
                 className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${filterMandatory === "OPTIONAL"
-                  ? "bg-neutral-700 text-white"
+                  ? "bg-ink text-white"
                   : "text-on-surface-variant hover:text-on-surface"
                   }`}
               >
@@ -471,12 +471,12 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
               </button>
             </div>
 
-            <div className="inline-flex rounded-lg border border-outline-variant bg-surface-container-lowest p-0.5 text-xs">
+            <div className="inline-flex rounded-[10px] border border-line bg-surface-container-lowest p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setFilterMatched("ALL")}
                 className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${filterMatched === "ALL"
-                  ? "bg-neutral-900 text-white"
+                  ? "bg-ink text-white"
                   : "text-on-surface-variant hover:text-on-surface"
                   }`}
               >
@@ -486,7 +486,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                 type="button"
                 onClick={() => setFilterMatched("MATCHED")}
                 className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${filterMatched === "MATCHED"
-                  ? "bg-secondary text-white"
+                  ? "bg-ink text-white"
                   : "text-on-surface-variant hover:text-on-surface"
                   }`}
               >
@@ -496,7 +496,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                 type="button"
                 onClick={() => setFilterMatched("UNMATCHED")}
                 className={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${filterMatched === "UNMATCHED"
-                  ? "bg-amber-600 text-white"
+                  ? "bg-ink text-white"
                   : "text-on-surface-variant hover:text-on-surface"
                   }`}
               >
@@ -509,7 +509,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                 type="button"
                 onClick={() => setFilterRiskOnly(!filterRiskOnly)}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${filterRiskOnly
-                  ? "border-red-300 bg-red-50 text-red-700 font-semibold"
+                  ? "border-error/30 bg-error-container text-error font-semibold"
                   : "border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface"
                   }`}
               >
@@ -597,7 +597,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                       student.stats.isFailed
                         ? "bg-error-container/20"
                         : student.stats.isAtLimit || student.stats.isNearLimit
-                          ? "bg-amber-500/10"
+                          ? "bg-warning/10"
                           : undefined
                     }
                   >
@@ -637,7 +637,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
 
                     {/* Okul No */}
                     <Td>
-                      <span className="font-mono text-sm font-semibold text-on-surface">
+                      <span className="tabular-nums text-sm font-semibold text-on-surface">
                         {student.schoolNumber}
                       </span>
                     </Td>
@@ -650,8 +650,8 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                         title="Zorunluluk durumunu değiştirmek için tıklayın"
                         disabled={pending}
                         className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 motion-safe:hover:scale-[1.02] motion-safe:enabled:active:scale-[0.96] disabled:opacity-50 ${student.isMandatory
-                          ? "bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20"
-                          : "bg-surface-container-high text-on-surface-variant border border-outline-variant/60 hover:bg-surface-container"
+                          ? "border border-line bg-surface-container text-on-surface hover:bg-surface-container-high"
+                          : "border border-line bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low"
                           }`}
                       >
                         <MaterialIcon
@@ -665,16 +665,16 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                     {/* Sistem Hesabı Eşleşme */}
                     <Td className="text-center">
                       {student.matchedUserId ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
-                          <MaterialIcon name="verified" className="text-xs text-emerald-600" />
+                        <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2.5 py-0.5 text-xs font-medium text-success">
+                          <MaterialIcon name="verified" className="text-xs text-success" />
                           Eşleşti
                         </span>
                       ) : (
                         <span
                           title="Öğrenci bu okul numarasıyla sisteme giriş yaptığında otomatik eşleşecektir."
-                          className="inline-flex items-center gap-1 rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600 border border-neutral-200"
+                          className="inline-flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-medium text-on-surface-variant"
                         >
-                          <MaterialIcon name="hourglass_empty" className="text-xs text-neutral-500" />
+                          <MaterialIcon name="hourglass_empty" className="text-xs text-on-surface-variant" />
                           Bekleniyor
                         </span>
                       )}
@@ -686,8 +686,8 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                         <span className="text-xs text-on-surface-variant">Henüz yoklama yok</span>
                       ) : (
                         <div className="flex flex-col items-center gap-1">
-                          <div className="flex items-center gap-2 font-mono text-xs">
-                            <span className="text-secondary font-semibold" title="Katıldığı Oturum">
+                          <div className="flex items-center gap-2 tabular-nums text-xs">
+                            <span className="text-success font-semibold" title="Katıldığı Oturum">
                               {student.stats.attendedCount} Var
                             </span>
                             <span className="text-outline-variant">·</span>
@@ -740,7 +740,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                             setMessage(null);
                           }}
                           title="Öğrenciyi dersten çıkar"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-red-50 hover:text-red-600"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-error-container hover:text-error"
                         >
                           <MaterialIcon name="delete" className="text-lg" />
                         </button>
@@ -876,11 +876,11 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
       >
         {studentToDelete && (
           <div className="grid gap-4">
-            <div className="rounded-lg bg-red-50 p-4 text-sm text-red-900 border border-red-200">
+            <div className="rounded-lg bg-error-container p-4 text-sm text-on-error-container border border-error/30">
               <p className="font-medium">
                 {studentToDelete.fullName} ({studentToDelete.schoolNumber}) dersten çıkarılacak.
               </p>
-              <p className="mt-1 text-red-700">
+              <p className="mt-1 text-error">
                 Bu işlem öğrencinin bu derse ait geçmiş yoklama kayıtlarını ve tarama loglarını da temizler.
                 Öğrencinin sisteme kayıtlı kullanıcı hesabı silinmez.
               </p>

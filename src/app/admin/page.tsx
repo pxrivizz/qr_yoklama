@@ -38,7 +38,7 @@ export default async function AdminPage() {
           recentReports={bugReportData.reports.slice(0, 4)}
         />
 
-        <section id="destek" className="scroll-mt-24 border-t border-neutral-200 pt-10">
+        <section id="destek" className="scroll-mt-24 border-t border-line pt-10">
           <BugReportsView
             initialReports={bugReportData.reports}
             initialTotal={bugReportData.pagination.total}
@@ -46,9 +46,9 @@ export default async function AdminPage() {
           />
         </section>
 
-        <section id="donemler" className="scroll-mt-24 border-t border-neutral-200 pt-10">
+        <section id="donemler" className="scroll-mt-24 border-t border-line pt-10">
           <div className="mb-7 max-w-2xl">
-            <h2 className="font-h1 text-h1 text-on-surface">Akademik dönemler</h2>
+            <h2 className="font-h2 text-h2 text-on-surface">Akademik dönemler</h2>
             <p className="mt-2 text-on-surface-variant">Öğretmenlerin Derslerim ekranında kullanacağı dönemleri tanımlayın ve aktif dönemi seçin.</p>
           </div>
           <AcademicPeriodManager initialPeriods={academicPeriods.map((period) => ({
@@ -58,17 +58,17 @@ export default async function AdminPage() {
           }))} />
         </section>
 
-        <section id="ogretmenler" className="scroll-mt-24 border-t border-neutral-200 pt-10">
+        <section id="ogretmenler" className="scroll-mt-24 border-t border-line pt-10">
           <div className="mb-7 max-w-2xl">
-            <h2 className="font-h1 text-h1 text-on-surface">Öğretmen yönetimi</h2>
+            <h2 className="font-h2 text-h2 text-on-surface">Öğretmen yönetimi</h2>
             <p className="mt-2 text-on-surface-variant">Öğretmen hesaplarını oluşturun, erişimlerini yenileyin veya destek için hesaplarını görüntüleyin.</p>
           </div>
           <TeacherManager initialTeachers={teachers} />
         </section>
 
-        <section id="yoneticiler" className="scroll-mt-24 border-t border-neutral-200 pt-10">
+        <section id="yoneticiler" className="scroll-mt-24 border-t border-line pt-10">
           <div className="mb-7 max-w-2xl">
-            <h2 className="font-h1 text-h1 text-on-surface">Yönetici erişimi</h2>
+            <h2 className="font-h2 text-h2 text-on-surface">Yönetici erişimi</h2>
             <p className="mt-2 text-on-surface-variant">Kullanıcılara yönetici rolü verin ve tam yetkili hesapları tek noktadan yönetin.</p>
           </div>
           <AdminAccountManager currentAdminId={admin.id} initialAdmins={admins} />

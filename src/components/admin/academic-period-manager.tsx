@@ -90,8 +90,8 @@ export function AcademicPeriodManager({ initialPeriods }: AcademicPeriodManagerP
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-      <form onSubmit={createPeriod} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
-        <h3 className="font-h3 text-h3 text-on-surface">Yeni dönem</h3>
+      <form onSubmit={createPeriod} className="rounded-[20px] border border-line bg-surface-container-lowest p-5">
+        <h3 className="text-[17px] font-bold text-on-surface">Yeni dönem</h3>
         <div className="mt-4 grid gap-4">
           <Input name="name" label="Dönem adı" required placeholder="2026-2027 Bahar" />
           <div className="grid gap-4 sm:grid-cols-2">
@@ -106,9 +106,9 @@ export function AcademicPeriodManager({ initialPeriods }: AcademicPeriodManagerP
         </div>
       </form>
 
-      <div className="overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest">
+      <div className="overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest">
         <div className="border-b border-outline-variant px-5 py-4">
-          <h3 className="font-h3 text-h3 text-on-surface">Tanımlı dönemler</h3>
+          <h3 className="text-[17px] font-bold text-on-surface">Tanımlı dönemler</h3>
         </div>
         {periods.length === 0 ? (
           <p className="p-5 text-sm text-on-surface-variant">Henüz dönem tanımlanmadı.</p>
@@ -119,7 +119,7 @@ export function AcademicPeriodManager({ initialPeriods }: AcademicPeriodManagerP
                 <div>
                   <p className="font-semibold text-on-surface">
                     {period.name}
-                    {period.isActive && <span className="ml-2 text-xs font-medium text-secondary">Aktif</span>}
+                    {period.isActive && <span className="ml-2 text-xs font-medium text-success">Aktif</span>}
                   </p>
                   <p className="mt-1 text-xs text-on-surface-variant">
                     {dateLabel(period.startsOn)} – {dateLabel(period.endsOn)} · {period._count.courses} ders

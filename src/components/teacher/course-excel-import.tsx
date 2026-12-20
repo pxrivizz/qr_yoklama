@@ -112,7 +112,7 @@ export function CourseExcelImport({
             </span>
           )}
           <div className="min-w-0">
-            <h3 className="font-h3 text-h3 text-on-surface">Öğrencileri içeri aktar</h3>
+            <h3 className="text-[17px] font-bold text-on-surface">Öğrencileri içeri aktar</h3>
             <p className="mt-1 max-w-xl font-body-md text-body-md text-on-surface-variant">
               Fakülte kullanıcıları, ilgili dersin karşısındaki “Derse kayıtlı öğrenciler” butonuna basarak Excel formatında indirdikleri listeyi bu alana yüklemelidir. Yabancı Diller Yüksekokulu kullanıcıları ise ders yoklama listesini indirerek sisteme yüklemelidir.
             </p>
@@ -206,8 +206,8 @@ export function CourseExcelImport({
                     <tbody>
                       {preview.rows.slice(0, 50).map((row) => (
                         <tr key={row.rowNumber} className="border-b border-outline-variant/60 last:border-0 hover:bg-surface-container-low/50">
-                          <td className="p-2.5 font-mono text-label-sm text-on-surface-variant">{row.rowNumber}</td>
-                          <td className="p-2.5 font-mono text-on-surface">{row.schoolNumber || "—"}</td>
+                          <td className="p-2.5 tabular-nums text-label-sm text-on-surface-variant">{row.rowNumber}</td>
+                          <td className="p-2.5 tabular-nums text-on-surface">{row.schoolNumber || "—"}</td>
                           <td className="p-2.5 font-medium text-on-surface">{row.fullName || "—"}</td>
                           <td className="p-2.5 text-on-surface-variant">{row.rawMandatory || (row.isMandatory ? "Zorunlu" : "Alttan")}</td>
                           <td className="p-2.5">

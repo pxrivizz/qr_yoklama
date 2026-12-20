@@ -9,7 +9,7 @@ export default function Loading() {
     >
       <div className="text-center">
         <BrandMark className="mx-auto size-11 animate-pulse" priority />
-        <p className="mt-4 text-sm font-medium text-neutral-700">Sayfa hazırlanıyor…</p>
+        <p className="mt-4 text-sm font-medium text-on-surface">Sayfa hazırlanıyor…</p>
         <span className="sr-only">İçerik yükleniyor</span>
       </div>
     </main>

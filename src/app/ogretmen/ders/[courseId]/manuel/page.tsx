@@ -26,7 +26,7 @@ export default async function ManualAttendancePage({
         </Link>
         <div className="mb-5 mt-4 sm:flex sm:items-end sm:justify-between sm:gap-4">
           <div>
-            <p className="font-label-sm text-label-sm uppercase tracking-wider text-secondary">{course.code}</p>
+            <p className="text-[13px] font-semibold text-on-surface-variant">{course.code}</p>
             <h1 className="mt-1 font-h1 text-h1 text-on-surface">Manuel yoklama</h1>
             <p className="mt-2 font-body-md text-body-md text-on-surface-variant">{course.name}</p>
           </div>

@@ -132,23 +132,23 @@ export function TeacherManager({ initialTeachers }: { initialTeachers: Teacher[]
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(18rem,0.72fr)_minmax(0,1.28fr)] lg:items-start">
-      <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 sm:p-5">
-        <h2 className="font-h3 text-h3 text-on-surface">Yeni öğretmen hesabı</h2>
+      <section className="rounded-[20px] border border-line bg-surface-container-lowest p-4 sm:p-5">
+        <h2 className="text-[17px] font-bold text-on-surface">Yeni öğretmen hesabı</h2>
         <p className="mt-1 text-sm text-on-surface-variant">
           Öğretmen ilk girişini bu e-posta ve geçici şifreyle yapar.
         </p>
         <form onSubmit={createTeacher} className="mt-5 space-y-4">
           <label className="block text-sm font-medium text-on-surface">
             Ad soyad
-            <input name="name" required maxLength={120} className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-white px-3 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20" />
+            <input name="name" required maxLength={120} className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 outline-none focus:border-ink focus:ring-4 focus:ring-ink/10" />
           </label>
           <label className="block text-sm font-medium text-on-surface">
             E-posta
-            <input name="email" type="email" required className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-white px-3 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20" />
+            <input name="email" type="email" required className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 outline-none focus:border-ink focus:ring-4 focus:ring-ink/10" />
           </label>
           <label className="block text-sm font-medium text-on-surface">
             Geçici şifre
-            <input name="temporaryPassword" type="password" required minLength={10} autoComplete="new-password" className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-white px-3 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20" />
+            <input name="temporaryPassword" type="password" required minLength={10} autoComplete="new-password" className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 outline-none focus:border-ink focus:ring-4 focus:ring-ink/10" />
             <span className="mt-1 block text-xs font-normal text-on-surface-variant">En az 10 karakter; büyük harf, küçük harf ve rakam içermeli.</span>
           </label>
           <Button type="submit" className="w-full gap-2" disabled={pendingAction === "create"}>
@@ -158,11 +158,11 @@ export function TeacherManager({ initialTeachers }: { initialTeachers: Teacher[]
         </form>
       </section>
 
-      <section className="min-w-0 rounded-xl border border-outline-variant bg-surface-container-lowest">
+      <section className="min-w-0 rounded-[20px] border border-line bg-surface-container-lowest">
         <div className="border-b border-outline-variant px-4 py-4 sm:px-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-h3 text-h3 text-on-surface">Öğretmen hesapları</h2>
+              <h2 className="text-[17px] font-bold text-on-surface">Öğretmen hesapları</h2>
               <p className="mt-1 text-sm text-on-surface-variant">{teachers.length} aktif öğretmen</p>
             </div>
             <Badge variant="code">{teachers.length}</Badge>
@@ -208,7 +208,7 @@ export function TeacherManager({ initialTeachers }: { initialTeachers: Teacher[]
                   <div className="mt-4 rounded-xl border border-outline-variant bg-surface-container-low p-4">
                     <label className="block text-sm font-medium text-on-surface">
                       Yeni geçici şifre
-                      <input value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} type="password" minLength={10} autoComplete="new-password" className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-white px-3 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20" />
+                      <input value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} type="password" minLength={10} autoComplete="new-password" className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 outline-none focus:border-ink focus:ring-4 focus:ring-ink/10" />
                     </label>
                     <div className="mt-3 flex justify-end gap-2">
                       <Button type="button" variant="secondary" size="sm" onClick={() => setResetTarget(undefined)}>İptal</Button>
@@ -218,10 +218,10 @@ export function TeacherManager({ initialTeachers }: { initialTeachers: Teacher[]
                 )}
 
                 {deleteTarget?.id === teacher.id && (
-                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50/70 p-4">
-                    <p className="text-sm font-semibold text-red-950">Bu işlem geri alınamaz.</p>
-                    <p className="mt-1 text-xs leading-relaxed text-red-800">Öğretmen hesabı, {teacher._count.taughtCourses} dersi ve bu derslere bağlı yoklama verileri silinecek. Onaylamak için <strong>{teacher.email}</strong> yazın.</p>
-                    <input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} type="email" className="mt-3 min-h-11 w-full rounded-lg border border-red-300 bg-white px-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-200" />
+                  <div className="mt-4 rounded-xl border border-error/30 bg-error-container/70 p-4">
+                    <p className="text-sm font-semibold text-on-error-container">Bu işlem geri alınamaz.</p>
+                    <p className="mt-1 text-xs leading-relaxed text-on-error-container">Öğretmen hesabı, {teacher._count.taughtCourses} dersi ve bu derslere bağlı yoklama verileri silinecek. Onaylamak için <strong>{teacher.email}</strong> yazın.</p>
+                    <input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} type="email" className="mt-3 min-h-11 w-full rounded-lg border border-error/30 bg-white px-3 text-sm outline-none focus:border-error focus:ring-2 focus:ring-error/30" />
                     <div className="mt-3 flex justify-end gap-2">
                       <Button type="button" variant="secondary" size="sm" onClick={() => setDeleteTarget(undefined)}>İptal</Button>
                       <Button type="button" variant="critical" size="sm" onClick={() => void removeTeacher()} disabled={deleteConfirmation.trim().toLowerCase() !== teacher.email.toLowerCase() || Boolean(pendingAction)}>

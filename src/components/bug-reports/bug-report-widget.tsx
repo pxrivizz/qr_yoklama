@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { OPEN_BUG_REPORT_EVENT } from "@/components/bug-reports/bug-report-trigger";
 import { MaterialIcon } from "@/components/ui/icons";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -71,6 +72,13 @@ export function BugReportWidget() {
   );
 
   const visible = pathname.startsWith("/ogrenci") || pathname.startsWith("/ogretmen") || pathname === "/tara";
+  const inHeader = pathname.startsWith("/ogrenci");
+
+  useEffect(() => {
+    const openFromTrigger = () => setOpen(true);
+    window.addEventListener(OPEN_BUG_REPORT_EVENT, openFromTrigger);
+    return () => window.removeEventListener(OPEN_BUG_REPORT_EVENT, openFromTrigger);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -184,15 +192,17 @@ export function BugReportWidget() {
 
   return (
     <>
+{!inHeader && (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-xl border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 shadow-[0_8px_28px_rgba(80,20,20,0.16)] transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 sm:bottom-6 sm:right-6"
+        className="fixed bottom-4 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface-container-lowest px-4 text-sm font-semibold text-on-surface shadow-[0_8px_24px_rgba(12,23,40,0.12)] transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:bottom-6 sm:right-6"
         aria-label="Hata bildir veya önceki bildirimlerini görüntüle"
       >
-        <MaterialIcon name="bug_report" className="text-lg" />
+        <MaterialIcon name="bug_report" className="text-lg text-on-surface-variant" />
         <span>Hata bildir</span>
       </button>
+      )}
 
       <Modal
         open={open}
@@ -237,7 +247,7 @@ export function BugReportWidget() {
           <ReportDetail report={selectedReport} onBack={showHistory} />
         ) : state.kind === "success" ? (
           <div className="py-4 text-center">
-            <div className="mx-auto grid size-14 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
+            <div className="mx-auto grid size-14 place-items-center rounded-xl bg-success-container text-success">
               <MaterialIcon name="check_circle" className="text-3xl" />
             </div>
             <p className="mx-auto mt-4 max-w-sm text-sm text-on-surface-variant">
@@ -298,7 +308,7 @@ function ReportHistory({
   if (history.reports.length === 0) {
     return (
       <div className="py-10 text-center">
-        <MaterialIcon name="inbox" className="text-4xl text-outline" />
+        <MaterialIcon name="inbox" className="text-4xl text-on-surface-variant" />
         <p className="mt-3 text-sm font-semibold text-on-surface">Henüz bir hata bildiriminiz yok</p>
         <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-on-surface-variant">
           Yeni bildirim sekmesinden karşılaştığınız sorunu bize iletebilirsiniz.

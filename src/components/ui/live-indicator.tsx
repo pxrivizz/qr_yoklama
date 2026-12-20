@@ -9,7 +9,7 @@ export function LiveIndicator({ className, label = "Canlı" }: LiveIndicatorProp
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 font-mono text-xs font-medium text-neutral-800",
+        "inline-flex items-center gap-1.5 rounded-full bg-success-container px-2.5 py-1 text-xs font-semibold text-success",
         className,
       )}
       role="status"

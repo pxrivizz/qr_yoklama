@@ -85,7 +85,7 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <section className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-4 shadow-[0_8px_24px_rgba(25,28,30,0.06)] sm:px-5 sm:py-5">
+      <section className="rounded-[20px] border border-line bg-surface-container-lowest px-5 py-5 sm:px-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <Link
@@ -95,17 +95,17 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
               <MaterialIcon name="arrow_back" className="text-lg" /> Öğrenci paneline dön
             </Link>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-on-surface-variant">
-              <span className="font-semibold text-primary">{course.code}</span>
+              <span className="font-bold text-on-surface-variant">{course.code}</span>
               {data.enrollment.isMandatory && (
                 <><span aria-hidden="true">·</span><span>Zorunlu ders</span></>
               )}
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-on-surface sm:text-3xl">
+            <h1 className="mt-1 font-display text-[26px] leading-[1.2] font-semibold tracking-[-0.01em] text-on-surface sm:text-3xl">
               {course.name}
             </h1>
             <p className="mt-2 text-sm leading-5 text-on-surface-variant">
               Öğretim Üyesi: <span className="font-medium text-on-surface">{course.teacher.name ?? course.teacher.email}</span>
-              {" · "}Öğrenci No: <span className="font-mono text-on-surface">{data.enrollment.schoolNumberOnList}</span>
+              {" · "}Öğrenci No: <span className="tabular-nums text-on-surface">{data.enrollment.schoolNumberOnList}</span>
             </p>
           </div>
 
@@ -136,14 +136,14 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
       )}
 
       <section aria-labelledby="attendance-summary-heading">
-        <h2 id="attendance-summary-heading" className="mb-3 text-base font-semibold text-on-surface">
+        <h2 id="attendance-summary-heading" className="mb-2.5 text-[17px] font-bold text-on-surface">
           Devamsızlık özeti
         </h2>
-        <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-[0_8px_24px_rgba(25,28,30,0.05)] sm:grid-cols-4">
-          <div className="border-b border-outline-variant px-4 py-5 sm:border-b-0 sm:px-5">
+        <dl className="grid grid-cols-2 overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest sm:grid-cols-4">
+          <div className="border-b border-line-soft px-4 py-5 sm:border-b-0 sm:px-5">
             <dt className="text-xs font-medium text-on-surface-variant">Toplam devamsızlık</dt>
             <dd className={cn(
-              "mt-2 text-2xl font-bold tracking-tight tabular-nums",
+              "mt-2 font-display text-[28px] leading-none font-semibold tabular-nums",
               summary.isFailed ? "text-error" : "text-on-surface",
             )}>
               {summary.totalAbsenceCount}
@@ -158,22 +158,22 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
             )}
           </div>
 
-          <div className="border-b border-l border-outline-variant px-4 py-5 sm:border-b-0 sm:px-5">
+          <div className="border-b border-l border-line-soft px-4 py-5 sm:border-b-0 sm:px-5">
             <dt className="text-xs font-medium text-on-surface-variant">Katıldığı oturum</dt>
-            <dd className="mt-2 text-2xl font-bold tracking-tight text-emerald-700 tabular-nums">
+            <dd className="mt-2 font-display text-[28px] leading-none font-semibold text-success tabular-nums">
               {summary.attendedCount} <span className="text-sm font-normal text-on-surface-variant">/ {summary.totalSessions}</span>
             </dd>
             <dd className="mt-0.5 text-xs text-on-surface-variant">Tamamlanan oturumlar</dd>
           </div>
 
-          <div className="px-4 py-5 sm:border-l sm:border-outline-variant sm:px-5">
+          <div className="px-4 py-5 sm:border-l sm:border-line-soft sm:px-5">
             <dt className="text-xs font-medium text-on-surface-variant">Kalan hak</dt>
             <dd className={cn(
-              "mt-2 text-2xl font-bold tracking-tight tabular-nums",
+              "mt-2 font-display text-[28px] leading-none font-semibold tabular-nums",
               summary.remainingAllowance !== null && summary.remainingAllowance <= 0
                 ? "text-error"
                 : summary.remainingAllowance === 1
-                ? "text-amber-600"
+                ? "text-error"
                 : "text-on-surface",
             )}>
               {summary.hasLimit && summary.remainingAllowance !== null
@@ -185,9 +185,9 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
             </dd>
           </div>
 
-          <div className="border-l border-outline-variant px-4 py-5 sm:px-5">
+          <div className="border-l border-line-soft px-4 py-5 sm:px-5">
             <dt className="text-xs font-medium text-on-surface-variant">Katılım oranı</dt>
-            <dd className="mt-2 text-2xl font-bold tracking-tight text-on-surface tabular-nums">
+            <dd className="mt-2 font-display text-[28px] leading-none font-semibold text-on-surface tabular-nums">
               %{summary.attendanceRate}
             </dd>
             <dd className="mt-0.5 text-xs text-on-surface-variant">
@@ -200,21 +200,29 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
       <section
         aria-labelledby="qr-attendance-heading"
         className={cn(
-          "overflow-hidden rounded-xl border bg-surface-container-lowest shadow-[0_8px_24px_rgba(25,28,30,0.05)]",
-          activeSession ? "border-emerald-200" : "border-outline-variant",
+          "overflow-hidden rounded-[20px]",
+          activeSession && !activeSession.alreadyAttended
+            ? "border border-success-line bg-surface-container-lowest"
+            : "border border-line bg-surface-container-lowest",
         )}
       >
-        <div className="border-b border-outline-variant px-4 py-4 sm:px-5">
-          <h2 id="qr-attendance-heading" className="text-base font-semibold text-on-surface">
+        <div className={cn(
+          "px-5 pt-5 sm:px-6",
+          !(activeSession && !activeSession.alreadyAttended) && "border-b border-line-soft pb-4",
+        )}>
+          <h2 id="qr-attendance-heading" className={cn(
+            "text-[17px] font-bold",
+            "text-on-surface",
+          )}>
             QR ile yoklama
           </h2>
         </div>
 
         {activeSession ? (
           activeSession.alreadyAttended ? (
-            <div className="flex flex-col gap-4 bg-emerald-50/45 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-5">
+            <div className="flex flex-col gap-4 bg-success-container/60 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
+                <div className="flex items-center gap-2 text-sm font-semibold text-success">
                   <MaterialIcon name="check_circle" className="text-xl" filled />
                   <span>Katılım kaydedildi</span>
                 </div>
@@ -224,9 +232,9 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-5 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-5">
+            <div className="flex flex-col gap-4 px-5 pb-5 pt-3 sm:px-6">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm font-medium text-emerald-800">
+                <div className="flex w-fit items-center gap-2 rounded-full bg-success-container px-3 py-1 text-xs font-bold uppercase tracking-wide text-success">
                   <MaterialIcon name="sensors" className="text-lg" />
                   <span>Yoklama şu anda açık</span>
                 </div>
@@ -238,7 +246,7 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
               <button
                 type="button"
                 onClick={() => setIsQrModalOpen(true)}
-                className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800 focus-visible:ring-offset-2 sm:w-auto"
+                className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-accent px-5 text-base font-bold text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <MaterialIcon name="qr_code_scanner" className="text-xl" />
                 QR Kodunu Tara
@@ -246,8 +254,8 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
             </div>
           )
         ) : (
-          <div className="flex items-start gap-3 px-4 py-4 sm:px-5 sm:py-5">
-            <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-container text-on-surface-variant">
+          <div className="flex items-start gap-3 px-5 py-5 sm:px-6">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-container text-on-surface-variant">
               <MaterialIcon name="qr_code_2" className="text-xl" />
             </div>
             <div>
@@ -263,17 +271,17 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
       <div>
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h2 className="text-base font-bold text-neutral-900">Yoklama Geçmişi</h2>
-            <p className="text-xs text-neutral-500">
+            <h2 className="text-[17px] font-bold text-on-surface">Yoklama Geçmişi</h2>
+            <p className="text-xs text-on-surface-variant">
               Bu ders için gerçekleştirilen oturumlar ve katılım durumunuz tarih sırasıyla listelenmektedir.
             </p>
           </div>
-          <span className="text-xs tabular-nums text-neutral-500">
+          <span className="text-xs tabular-nums text-on-surface-variant">
             Toplam {data.history.length} oturum
           </span>
         </div>
 
-        <div className="hidden overflow-hidden rounded-xl border border-neutral-200/80 bg-white sm:block">
+        <div className="hidden overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest sm:block">
           <Table ariaLabel="Ders yoklama geçmişi">
             <TableHead>
               <Th>Hafta / Oturum</Th>
@@ -284,10 +292,10 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
             <TableBody>
               {data.history.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-12 text-center text-sm text-neutral-500">
-                    <MaterialIcon name="history_toggle_off" className="text-3xl text-neutral-300 mx-auto" />
-                    <p className="mt-2 font-medium text-neutral-700">Henüz yoklama oturumu yapılmamış</p>
-                    <p className="text-xs text-neutral-400">
+                  <td colSpan={4} className="py-12 text-center text-sm text-on-surface-variant">
+                    <MaterialIcon name="history_toggle_off" className="text-3xl text-outline-variant mx-auto" />
+                    <p className="mt-2 font-medium text-on-surface">Henüz yoklama oturumu yapılmamış</p>
+                    <p className="text-xs text-on-surface-variant">
                       Öğretmeniniz yoklama başlattığında oturum kayıtları burada görünecektir.
                     </p>
                   </td>
@@ -301,12 +309,12 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
                     <TableRow key={session.sessionId}>
                       <Td>
                         <div className="min-w-0">
-                          <span className="font-semibold text-xs text-neutral-900">
+                          <span className="font-semibold text-xs text-on-surface">
                             {session.slotType === "CALENDAR_PERIOD" && session.sessionDate
                               ? new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "short" }).format(new Date(session.sessionDate))
                               : `Hafta ${session.weekNumber}`}
                           </span>
-                          <span className="block font-mono text-[11px] text-neutral-400">
+                          <span className="block tabular-nums text-[11px] text-on-surface-variant">
                             {session.slotType === "CALENDAR_PERIOD"
                               ? `${session.lessonPeriod}. Ders`
                               : `${session.sessionIndexInWeek}. Oturum`}
@@ -315,11 +323,11 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
                       </Td>
 
                       <Td>
-                        <span className="font-mono text-xs text-neutral-800 block" suppressHydrationWarning>
+                        <span className="tabular-nums text-xs text-on-surface block" suppressHydrationWarning>
                           {formatDateTime(session.startedAt)}
                         </span>
                         {session.sessionStatus === "ACTIVE" && (
-                          <span className="text-[10px] font-semibold text-emerald-700">
+                          <span className="text-[10px] font-semibold text-success">
                             Oturum Devam Ediyor
                           </span>
                         )}
@@ -332,7 +340,7 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
                             Katıldı
                           </Badge>
                         ) : isActivePending ? (
-                          <Badge variant="default" className="gap-1 bg-amber-50 text-amber-900 border-amber-200">
+                          <Badge variant="warning" className="gap-1">
                             <MaterialIcon name="hourglass_top" className="text-xs" />
                             Yoklama Açık
                           </Badge>
@@ -345,22 +353,22 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
                       </Td>
 
                       <Td>
-                        <div className="text-xs text-neutral-600">
+                        <div className="text-xs text-on-surface-variant">
                           {session.source ? (
-                            <span className="inline-flex items-center gap-1 font-medium text-neutral-700">
+                            <span className="inline-flex items-center gap-1 font-medium text-on-surface">
                               <MaterialIcon
                                 name={session.source.includes("QR") ? "qr_code" : "edit_note"}
-                                className="text-sm text-neutral-400"
+                                className="text-sm text-on-surface-variant"
                               />
                               {session.source}
                             </span>
                           ) : (
-                            <span className="text-neutral-400">
+                            <span className="text-on-surface-variant">
                               {!isAttended ? "Katılım sağlanmadı" : "-"}
                             </span>
                           )}
                           {session.note && (
-                            <p className="mt-0.5 text-[11px] text-neutral-400 italic">
+                            <p className="mt-0.5 text-[11px] text-on-surface-variant italic">
                               {session.note}
                             </p>
                           )}
@@ -374,11 +382,11 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
           </Table>
         </div>
 
-        <div className="block overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-[0_8px_24px_rgba(25,28,30,0.05)] sm:hidden">
+        <div className="block overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest sm:hidden">
           {data.history.length === 0 ? (
-            <div className="bg-white p-8 text-center text-sm text-neutral-500">
-              <MaterialIcon name="history_toggle_off" className="text-3xl text-neutral-300 mx-auto" />
-              <p className="mt-2 font-medium text-neutral-700">Henüz yoklama oturumu yapılmamış</p>
+            <div className="p-8 text-center text-sm text-on-surface-variant">
+              <MaterialIcon name="history_toggle_off" className="text-3xl text-outline-variant mx-auto" />
+              <p className="mt-2 font-medium text-on-surface">Henüz yoklama oturumu yapılmamış</p>
             </div>
           ) : (
             data.history.map((session) => {
@@ -388,42 +396,42 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
               return (
                 <div
                   key={session.sessionId}
-                  className="space-y-2.5 border-b border-outline-variant px-4 py-4 last:border-b-0"
+                  className="space-y-2.5 border-b border-line-soft px-4 py-4 last:border-b-0"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h4 className="text-xs font-bold text-neutral-900">
+                      <h4 className="text-xs font-bold text-on-surface">
                         {attendanceSlotLabel(session)}
                       </h4>
-                      <span className="font-mono text-[11px] text-neutral-400 block mt-0.5" suppressHydrationWarning>
+                      <span className="tabular-nums text-[11px] text-on-surface-variant block mt-0.5" suppressHydrationWarning>
                         {formatDateTime(session.startedAt)}
                       </span>
                     </div>
 
                     {isAttended ? (
-                      <Badge variant="success" className="gap-1 text-[11px]">
+                      <Badge variant="success" className="gap-1">
                         <MaterialIcon name="check_circle" className="text-xs" />
                         Katıldı
                       </Badge>
                     ) : isActivePending ? (
-                      <Badge variant="default" className="gap-1 text-[11px] bg-amber-50 text-amber-900 border-amber-200">
+                      <Badge variant="warning" className="gap-1">
                         <MaterialIcon name="hourglass_top" className="text-xs" />
                         Yoklama Açık
                       </Badge>
                     ) : (
-                      <Badge variant="error" className="gap-1 text-[11px]">
+                      <Badge variant="error" className="gap-1">
                         <MaterialIcon name="cancel" className="text-xs" />
                         Devamsız
                       </Badge>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between text-xs text-neutral-500 border-t border-neutral-100 pt-2">
+                  <div className="flex flex-wrap items-center justify-between text-xs text-on-surface-variant border-t border-line-soft pt-2">
                     <span>
-                      Kaynak: <strong className="text-neutral-700">{session.source ?? (!isAttended ? "Katılmadı" : "-")}</strong>
+                      Kaynak: <strong className="text-on-surface">{session.source ?? (!isAttended ? "Katılmadı" : "-")}</strong>
                     </span>
                     {session.note && (
-                      <span className="text-neutral-400 italic text-[11px]">
+                      <span className="text-on-surface-variant italic text-[11px]">
                         {session.note}
                       </span>
                     )}
