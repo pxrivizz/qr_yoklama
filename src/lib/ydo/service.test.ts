@@ -91,52 +91,34 @@ describe("YDO dönem bazlı 2 shuffle aktarımı", () => {
     expect(getCarry({ ydoSourceEnrollmentId: "etap2", ydoCarriedOverride: 0 })).toBe(0);
   });
 
-  it("2. shuffle'ı otomatik olarak 8 hafta sonra açar ve dönem sonuna kadar geçerli tutar", async () => {
+  it("shuffle tarihlerini yalnızca dönemden hesaplar, 2. shuffle dönem sonuna kadar geçerlidir", async () => {
     const period = {
       id: "period-guz",
       name: "2026-2027 Güz",
       startsOn: new Date("2026-09-28"),
       endsOn: new Date("2027-01-30"),
     };
-    const dbWith = (blocks: { ydoPhase: number; ydoStartsOn: Date }[]) =>
-      ({
-        academicPeriod: { findFirst: vi.fn().mockResolvedValue(period), findUnique: vi.fn().mockResolvedValue(period) },
-        course: { findMany: vi.fn().mockResolvedValue(blocks) },
-      }) as unknown as Prisma.TransactionClient;
+    const db = {
+      academicPeriod: { findFirst: vi.fn().mockResolvedValue(period), findUnique: vi.fn().mockResolvedValue(period) },
+    } as unknown as Prisma.TransactionClient;
 
-    const first = await getYdoBlockFields(dbWith([]), { phase: 1 });
-    expect(first.ydoStartsOn).toEqual(new Date("2026-09-28"));
-    expect(first.ydoEndsOn).toEqual(new Date("2026-11-23"));
+    const first = await getYdoBlockFields(db, { phase: 1 });
+    expect(first).toMatchObject({ ydoStartsOn: new Date("2026-09-28"), ydoEndsOn: new Date("2026-11-23"), weeks: 8 });
 
-    // 1. shuffle kayıtlı değilken bile 2. shuffle dönem başından 8 hafta sonra otomatik açılır
-    const secondFromPeriod = await getYdoBlockFields(dbWith([]), { phase: 2 });
-    expect(secondFromPeriod.ydoStartsOn).toEqual(new Date("2026-11-23"));
-    expect(secondFromPeriod.ydoEndsOn).toEqual(new Date("2027-01-31"));
-
-    // 1. shuffle farklı bir tarihte başladıysa 2. shuffle ondan 8 hafta sonra gelir
-    const db = dbWith([{ ydoPhase: 1, ydoStartsOn: new Date("2026-10-05") }]);
     const second = await getYdoBlockFields(db, { phase: 2 });
-    expect(second.ydoStartsOn).toEqual(new Date("2026-11-30"));
+    expect(second).toMatchObject({ ydoStartsOn: new Date("2026-11-23"), ydoEndsOn: new Date("2027-01-31"), weeks: 10 });
 
-    expect(second.ydoEndsOn).toEqual(new Date("2027-01-31"));
+    const course = { ydoPhase: 2, academicPeriod: period };
+    expect(isInYdoDateRange(course, new Date("2026-11-22"))).toBe(false);
+    expect(isInYdoDateRange(course, new Date("2026-11-23"))).toBe(true);
+    expect(isInYdoDateRange(course, new Date("2027-01-30"))).toBe(true);
+    expect(isInYdoDateRange(course, new Date("2027-01-31"))).toBe(false);
+    expect(isInYdoDateRange({ ydoPhase: null, academicPeriod: period }, new Date("2030-01-01"))).toBe(true);
+  });
 
-    // 2. shuffle kayıtlıysa yeni şubeler aynı tarihi kullanır
-    const recorded = await getYdoBlockFields(
-      dbWith([
-        { ydoPhase: 1, ydoStartsOn: new Date("2026-09-28") },
-        { ydoPhase: 2, ydoStartsOn: new Date("2026-12-07") },
-      ]),
-      { phase: 2 },
-    );
-    expect(recorded.ydoStartsOn).toEqual(new Date("2026-12-07"));
-
-    expect(isInYdoDateRange(second, second.ydoStartsOn)).toBe(true);
-    expect(isInYdoDateRange(second, new Date("2027-01-30"))).toBe(true);
-    expect(isInYdoDateRange(second, new Date("2027-01-31"))).toBe(false);
-
-    // 2. shuffle kayıtlıyken yeni bir 1. shuffle dersi o tarihe kadar geçerli olur
-    const withSecond = dbWith([{ ydoPhase: 2, ydoStartsOn: new Date("2026-12-07") }]);
-    const lateFirst = await getYdoBlockFields(withSecond, { phase: 1 });
-    expect(lateFirst.ydoEndsOn).toEqual(new Date("2026-12-07"));
+  it("dönem 2. shuffle'a yetmeyecek kadar kısaysa reddeder", async () => {
+    const period = { id: "p", name: "Kısa", startsOn: new Date("2026-09-28"), endsOn: new Date("2026-11-10") };
+    const db = { academicPeriod: { findUnique: vi.fn().mockResolvedValue(period) } } as unknown as Prisma.TransactionClient;
+    await expect(getYdoBlockFields(db, { phase: 2 }, "p")).rejects.toMatchObject({ code: "YDO_DATE_OUTSIDE_PERIOD" });
   });
 });

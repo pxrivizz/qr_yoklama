@@ -6,12 +6,11 @@ export const YDO_PHASES = [
 
 export const YDO_SHUFFLE_WEEKS = 8;
 
-/** Ders formuna aktarılan aktif dönem bilgisi; kayıtlı shuffle tarihleri YYYY-MM-DD. */
+/** Ders formuna aktarılan aktif dönem bilgisi; tarihler YYYY-MM-DD. */
 export type YdoActivePeriod = {
   name: string;
   startsOn: string;
   endsOn: string;
-  phaseStarts: Partial<Record<number, string>>;
 };
 export const YDO_LAST_PHASE = YDO_PHASES.length;
 const DAY_MS = 86_400_000;
@@ -56,10 +55,24 @@ export function isYdoWeekInPhase(phase: number, week: number) {
   return week > (phase - 1) * YDO_SHUFFLE_WEEKS && (phase >= YDO_LAST_PHASE || week <= phase * YDO_SHUFFLE_WEEKS);
 }
 
-/** Formda seçilen shuffle için önerilen başlangıç: kayıtlıysa o tarih, değilse 1. shuffle (ya da dönem başı) + 8 hafta. */
-export function suggestedYdoStart(period: Pick<YdoActivePeriod, "startsOn" | "phaseStarts">, phase: number) {
-  const recorded = period.phaseStarts[phase];
-  if (recorded) return recorded;
-  const base = period.phaseStarts[1] ?? period.startsOn;
-  return phase === 1 ? base : addYdoWeeks(base, (phase - 1) * YDO_SHUFFLE_WEEKS);
+function utcDay(value: Date | string) {
+  return typeof value === "string" ? new Date(`${value.slice(0, 10)}T00:00:00.000Z`) : value;
+}
+
+/**
+ * Shuffle listesinin tarih aralığı; tek doğru kaynak dönem tarihleridir.
+ * 1. shuffle dönem başından 2. shuffle'a kadar, 2. shuffle dönem başı + 8 haftadan dönem sonuna kadar sürer.
+ * `endsBefore` hariçtir (dönemin son günü dahil olsun diye ertesi gün).
+ */
+export function ydoBlockRange(period: { startsOn: Date | string; endsOn: Date | string }, phase: number) {
+  const periodStarts = utcDay(period.startsOn);
+  const periodEndsBefore = new Date(utcDay(period.endsOn));
+  periodEndsBefore.setUTCDate(periodEndsBefore.getUTCDate() + 1);
+  const phaseStart = (n: number) => {
+    const date = addYdoWeeks(periodStarts, (n - 1) * YDO_SHUFFLE_WEEKS);
+    return date < periodEndsBefore ? date : periodEndsBefore;
+  };
+  const startsOn = phaseStart(phase);
+  const endsBefore = phase >= YDO_LAST_PHASE ? periodEndsBefore : phaseStart(phase + 1);
+  return { startsOn, endsBefore, weeks: ydoBlockWeeks(startsOn, endsBefore), isEmpty: startsOn >= endsBefore };
 }

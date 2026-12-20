@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isYdoWeekInPhase, suggestedYdoStart, ydoAbsenceTotals, ydoPhaseLabel, ydoWeekNumber } from "./absence";
+import { isYdoWeekInPhase, ydoAbsenceTotals, ydoBlockRange, ydoPhaseLabel, ydoWeekNumber } from "./absence";
 
 describe("YDO devamsızlık hesapları ve hafta numaraları", () => {
   it("devreden, yerel düzeltme ve toplam ders saatini hesaplar", () => {
@@ -37,10 +37,24 @@ describe("YDO devamsızlık hesapları ve hafta numaraları", () => {
   it("shuffle etiketlerini ve önerilen başlangıç tarihini döndürür", () => {
     expect(ydoPhaseLabel(1)).toBe("1. Shuffle");
     expect(ydoPhaseLabel(2)).toBe("2. Shuffle");
-    const period = { startsOn: "2026-09-28", phaseStarts: {} };
-    expect(suggestedYdoStart(period, 1)).toBe("2026-09-28");
-    expect(suggestedYdoStart(period, 2)).toBe("2026-11-23");
-    expect(suggestedYdoStart({ startsOn: "2026-09-28", phaseStarts: { 1: "2026-10-05" } }, 2)).toBe("2026-11-30");
-    expect(suggestedYdoStart({ startsOn: "2026-09-28", phaseStarts: { 2: "2026-12-07" } }, 2)).toBe("2026-12-07");
+  });
+
+  it("shuffle aralıklarını dönem tarihlerinden hesaplar", () => {
+    const period = { startsOn: "2026-09-28", endsOn: "2027-02-05" };
+    const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
+    expect(ydoBlockRange(period, 1)).toEqual({
+      startsOn: day("2026-09-28"),
+      endsBefore: day("2026-11-23"),
+      weeks: 8,
+      isEmpty: false,
+    });
+    expect(ydoBlockRange(period, 2)).toEqual({
+      startsOn: day("2026-11-23"),
+      endsBefore: day("2027-02-06"),
+      weeks: 11,
+      isEmpty: false,
+    });
+    expect(ydoBlockRange({ startsOn: day("2026-09-28"), endsOn: day("2026-11-10") }, 1).endsBefore).toEqual(day("2026-11-11"));
+    expect(ydoBlockRange({ startsOn: "2026-09-28", endsOn: "2026-11-10" }, 2).isEmpty).toBe(true);
   });
 });

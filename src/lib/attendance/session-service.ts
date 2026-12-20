@@ -16,7 +16,7 @@ import { buildManualAttendanceRecords } from "@/lib/attendance/manual-state";
 import { getTeacherCourse } from "@/lib/courses/service";
 import { requireCoursePermission } from "@/lib/courses/permissions";
 import { createAttendanceNotifications } from "@/lib/notifications/service";
-import { isInYdoDateRange, lockYdoPeriod, ydoCourseDates } from "@/lib/ydo/service";
+import { isInYdoDateRange, ydoCourseDates } from "@/lib/ydo/service";
 import type { ManualAttendanceInput } from "@/lib/attendance/manual-schema";
 import type { StartAttendanceSessionInput } from "@/lib/attendance/start-schema";
 import type { ResetAttendanceSessionInput } from "@/lib/attendance/reset-schema";
@@ -122,7 +122,6 @@ async function assertYdoSlotInTransaction(
   live = false,
 ) {
   if (!course.ydoPhase || !course.academicPeriodId || !date) return;
-  await lockYdoPeriod(tx, course.academicPeriodId);
   const current = await tx.course.findUniqueOrThrow({ where: { id: course.id }, select: ydoCourseDates });
   if (!isInYdoDateRange(current, date) || (live && !isInYdoDateRange(current, parseSessionDate(todayInIstanbul())))) {
     throw new ApiError(409, "YDO_DATE_OUTSIDE_BLOCK", "Yoklama tarihi dersin geçerli YDO shuffle listesi içinde olmalıdır.");
@@ -324,7 +323,7 @@ export async function closeAttendanceSession(
   courseId: string,
   context: RequestContext,
 ) {
-  const course = await assertCourseOwnership(teacherId, courseId);
+  await assertCourseOwnership(teacherId, courseId);
 
   const session = await prisma.attendanceSession.findFirst({
     where: { courseId, status: "ACTIVE" },
@@ -336,9 +335,6 @@ export async function closeAttendanceSession(
   }
 
   await prisma.$transaction(async (tx) => {
-    if (course.ydoPhase && course.academicPeriodId) {
-      await lockYdoPeriod(tx, course.academicPeriodId);
-    }
     const closed = await tx.attendanceSession.updateMany({
       where: { id: session.id, status: "ACTIVE" },
       data: { status: "CLOSED", endedAt: new Date() },

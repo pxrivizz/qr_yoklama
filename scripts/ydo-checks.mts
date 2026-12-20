@@ -14,7 +14,8 @@ import { getCourseStudents, previewEnrollments } from "@/lib/enrollments/service
 import { getTeacherDashboardData } from "@/lib/dashboard/service";
 import { listStudentCourses, matchStudentEnrollments } from "@/lib/students/service";
 import { getStudentCourseAttendanceDetail } from "@/lib/students/attendance-service";
-import { getYdoActivePeriod, updateYdoAbsence } from "@/lib/ydo/service";
+import { getYdoActivePeriod, updateYdoAbsence, ydoCourseDates, ydoCourseRange } from "@/lib/ydo/service";
+import { ydoBlockRange } from "@/lib/ydo/absence";
 import { normalizePersonName } from "@/lib/students/name";
 import { sessionDateKey } from "@/lib/attendance/slot";
 
@@ -68,9 +69,11 @@ async function main() {
       .map(({ id: enrollmentId }) => ({ enrollmentId, status: "PRESENT" as const }));
 
   console.log("\n— Form bilgisi (otomatik tarihler)");
-  const info = await getYdoActivePeriod(period);
-  check("1. shuffle dönem başında (28.09)", info?.phaseStarts[1] === "2026-09-28", JSON.stringify(info?.phaseStarts));
-  check("2. shuffle 8 hafta sonra (23.11)", info?.phaseStarts[2] === "2026-11-23", JSON.stringify(info?.phaseStarts));
+  const info = getYdoActivePeriod(period)!;
+  const r1 = ydoBlockRange(info, 1);
+  const r2 = ydoBlockRange(info, 2);
+  check("1. shuffle dönem başında (28.09)", sessionDateKey(r1.startsOn) === "2026-09-28", sessionDateKey(r1.startsOn));
+  check("2. shuffle 8 hafta sonra (23.11)", sessionDateKey(r2.startsOn) === "2026-11-23", sessionDateKey(r2.startsOn));
 
   console.log("\n— Tarih sınırları");
   await expectError("1. shuffle dersine 2. shuffle tarihinde yoklama girilemez", "YDO_DATE_OUTSIDE_BLOCK", async () =>
@@ -100,8 +103,9 @@ async function main() {
   try {
     const E = await createTeacherCourse(teacher.id, createCourseSchema.parse({ ...base, branchCode: "E", ydo: { phase: 2 } }), ctx, [row("Ayşe Çelik", "261601006")]);
     temp.push(E.id);
-    const e = await prisma.course.findUniqueOrThrow({ where: { id: E.id }, select: { ydoStartsOn: true, ydoEndsOn: true, totalWeeks: true } });
-    check("Yeni 2. shuffle şubesi kayıtlı tarihi kullanır (23.11)", sessionDateKey(e.ydoStartsOn!) === "2026-11-23", sessionDateKey(e.ydoStartsOn!));
+    const eCourse = await prisma.course.findUniqueOrThrow({ where: { id: E.id }, select: { ...ydoCourseDates, totalWeeks: true } });
+    const e = { ...ydoCourseRange(eCourse), totalWeeks: eCourse.totalWeeks };
+    check("Yeni 2. shuffle şubesi dönemden hesaplanan tarihi kullanır (23.11)", sessionDateKey(e.ydoStartsOn!) === "2026-11-23", sessionDateKey(e.ydoStartsOn!));
     check("2. shuffle dönem sonuna kadar sürer", sessionDateKey(e.ydoEndsOn!) === "2027-02-06", sessionDateKey(e.ydoEndsOn!));
     check("2. shuffle planı 11 hafta", e.totalWeeks === 11, String(e.totalWeeks));
     const eRoster = await getCourseStudents(teacher.id, E.id);
@@ -109,7 +113,7 @@ async function main() {
 
     const F = await createTeacherCourse(teacher.id, createCourseSchema.parse({ ...base, branchCode: "F", ydo: { phase: 1 } }), ctx);
     temp.push(F.id);
-    const f = await prisma.course.findUniqueOrThrow({ where: { id: F.id }, select: { ydoStartsOn: true, ydoEndsOn: true } });
+    const f = ydoCourseRange(await prisma.course.findUniqueOrThrow({ where: { id: F.id }, select: ydoCourseDates }))!;
     check("Geç açılan 1. shuffle şubesi 2. shuffle başlayınca kapanır", sessionDateKey(f.ydoStartsOn!) === "2026-09-28" && sessionDateKey(f.ydoEndsOn!) === "2026-11-23", `${sessionDateKey(f.ydoStartsOn!)} → ${sessionDateKey(f.ydoEndsOn!)}`);
   } finally {
     for (const courseId of temp) {

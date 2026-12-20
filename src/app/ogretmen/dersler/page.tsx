@@ -19,7 +19,7 @@ export default async function TeacherCoursesPage({ searchParams }: PageProps) {
     listAcademicPeriods(),
   ]);
   const activePeriod = periods.find((period) => period.isActive);
-  const ydoActivePeriod = await getYdoActivePeriod(activePeriod);
+  const ydoActivePeriod = getYdoActivePeriod(activePeriod);
 
   const allCourses = await listTeacherCourses(teacher.id);
   const search = params?.search?.trim().toLocaleLowerCase("tr-TR");

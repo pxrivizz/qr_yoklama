@@ -13,7 +13,7 @@ import type { AttendanceStatus } from "@/generated/prisma/enums";
 import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
-import { isInYdoDateRange, resolveYdoCarry, ydoCourseDates, ydoEnrollmentFields } from "@/lib/ydo/service";
+import { isInYdoDateRange, resolveYdoCarry, ydoCourseDates, ydoCourseRange, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 /** Öğretmenin yoklama yönetebildiği derslerin bulunduğu akademik dönemler. */
 export async function listTeacherCoursePeriodIds(teacherId: string): Promise<Set<string>> {
@@ -58,7 +58,6 @@ export async function getTeacherDashboardData(
       totalWeeks: true,
       attendanceMode: true,
       ...ydoCourseDates,
-      ydoPhase: true,
       preparatoryDayPlans: {
         orderBy: { weekday: "asc" },
         select: { weekday: true, lessonCount: true },
@@ -134,14 +133,15 @@ export async function getTeacherDashboardData(
       }
     }
 
+    const ydoRange = ydoCourseRange(course);
     return {
       id: course.id,
       name: course.name,
       code: course.code,
       attendanceMode: course.attendanceMode,
-      ydoStartsOn: course.ydoStartsOn,
+      ydoStartsOn: ydoRange?.ydoStartsOn ?? null,
       ydoPhase: course.ydoPhase,
-      ydoEndsOn: course.ydoEndsOn,
+      ydoEndsOn: ydoRange?.ydoEndsOn ?? null,
       preparatoryDayPlans: course.preparatoryDayPlans,
       scheduleSlots: course.scheduleSlots ?? [],
       totalWeeks: course.totalWeeks,

@@ -10,15 +10,9 @@ import { DEFAULT_ATTENDANCE_POLICY, type AttendancePolicy } from "@/lib/attendan
 import type { ParsedEnrollmentRow } from "@/lib/enrollments/excel-parser";
 import { importEnrollments } from "@/lib/enrollments/service";
 import { courseAccessWhere } from "@/lib/courses/permissions";
-import {
-  closeEarlierYdoBlocks,
-  getYdoBlockFields,
-  lockYdoPeriod,
-  resolveYdoPeriod,
-} from "@/lib/ydo/service";
+import { getYdoBlockFields, resolveYdoPeriod, ydoCourseRange } from "@/lib/ydo/service";
 
 import { courseNameWithoutBranch, importedCourseName } from "./imported-course-name";
-import { ydoBlockWeeks } from "@/lib/ydo/absence";
 import type { CreateCourseInput, UpdateCourseInput } from "./schema";
 
 const courseSelect = {
@@ -38,8 +32,6 @@ const courseSelect = {
     select: { id: true, name: true, startsOn: true, endsOn: true },
   },
   ydoPhase: true,
-  ydoStartsOn: true,
-  ydoEndsOn: true,
   mandatoryAlertLimit: true,
   createdAt: true,
   updatedAt: true,
@@ -91,8 +83,12 @@ const courseSelect = {
 function serializeCourse(course: Awaited<ReturnType<typeof findOwnedCourse>>) {
   if (!course) return null;
 
+  const ydoRange = ydoCourseRange(course);
   return {
     ...course,
+    // Shuffle tarihleri derste saklanmaz; dönemden hesaplanıp aynı adlarla verilir.
+    ydoStartsOn: ydoRange?.ydoStartsOn ?? null,
+    ydoEndsOn: ydoRange?.ydoEndsOn ?? null,
     plannedSessionCount: calculatePlannedSessionCount(
       course.weeklySessionCount,
       course.totalWeeks,
@@ -204,26 +200,19 @@ export async function createTeacherCourse(
       where: { isActive: true },
       select: { id: true },
     });
-    let ydoData:
-      | { academicPeriodId: string; ydoPhase: number; ydoStartsOn: Date; ydoEndsOn: Date }
-      | undefined;
+    let ydoData: { academicPeriodId: string; ydoPhase: number } | undefined;
+    let ydoWeeks: number | undefined;
     if (ydo) {
       const period = await resolveYdoPeriod(tx, activePeriod?.id);
-      await lockYdoPeriod(tx, period.id);
       const block = await getYdoBlockFields(tx, ydo, period.id);
-      await closeEarlierYdoBlocks(tx, block);
-      ydoData = {
-        academicPeriodId: block.academicPeriodId,
-        ydoPhase: block.ydoPhase,
-        ydoStartsOn: block.ydoStartsOn,
-        ydoEndsOn: block.ydoEndsOn,
-      };
+      ydoData = { academicPeriodId: block.academicPeriodId, ydoPhase: block.ydoPhase };
+      ydoWeeks = block.weeks;
     }
     const created = await tx.course.create({
       data: {
         ...courseInput,
         ...ydoData,
-        totalWeeks: ydoData ? ydoBlockWeeks(ydoData.ydoStartsOn, ydoData.ydoEndsOn) : courseInput.totalWeeks,
+        totalWeeks: ydoWeeks ?? courseInput.totalWeeks,
         name: courseInput.branchCode
           ? (importedCourseName(courseNameWithoutBranch(courseInput.name), courseInput.branchCode) ?? courseInput.name)
           : courseInput.name,
@@ -285,20 +274,11 @@ export async function updateTeacherCourse(
     if (input.ydo && nextAttendanceMode !== "PREPARATORY") {
       throw new ApiError(422, "YDO_REQUIRES_PREPARATORY", "YDO shuffle listesi yalnızca hazırlık derslerinde seçilebilir.");
     }
-    let ydoUpdate:
-      | { academicPeriodId: string; ydoPhase: number; ydoStartsOn: Date; ydoEndsOn: Date }
-      | undefined;
+    let ydoUpdate: { academicPeriodId: string; ydoPhase: number } | undefined;
     if (input.ydo) {
       const period = await resolveYdoPeriod(tx, current.academicPeriodId);
-      await lockYdoPeriod(tx, period.id);
       const block = await getYdoBlockFields(tx, input.ydo, period.id);
-      await closeEarlierYdoBlocks(tx, block);
-      ydoUpdate = {
-        academicPeriodId: block.academicPeriodId,
-        ydoPhase: block.ydoPhase,
-        ydoStartsOn: block.ydoStartsOn,
-        ydoEndsOn: block.ydoEndsOn,
-      };
+      ydoUpdate = { academicPeriodId: block.academicPeriodId, ydoPhase: block.ydoPhase };
     }
     const nextPlans = input.preparatoryDayPlans ?? current.preparatoryDayPlans;
     if (nextAttendanceMode === "PREPARATORY" && nextPlans.length !== 5) {

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { ydoWeekNumber } from "@/lib/ydo/absence";
-import { resolveYdoCarry, ydoEnrollmentFields } from "@/lib/ydo/service";
+import { resolveYdoCarry, ydoCourseRange, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 import { buildStudentAttendanceRows } from "./report";
 
@@ -16,9 +16,8 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
       name: true,
       code: true,
       mandatoryAlertLimit: true,
-      academicPeriod: { select: { name: true } },
+      academicPeriod: { select: { name: true, startsOn: true, endsOn: true } },
       ydoPhase: true,
-      ydoStartsOn: true,
       enrollments: {
         where: { archivedAt: null },
         orderBy: [{ fullNameOnList: "asc" }],
@@ -63,6 +62,7 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
   }
 
   const getCarry = await resolveYdoCarry(prisma, course.enrollments);
+  const ydoRange = ydoCourseRange(course);
   const rows = buildStudentAttendanceRows(
     course.attendanceSessions.map(({ attendanceRecords, ...attendanceSession }) => ({
       ...attendanceSession,
@@ -84,8 +84,8 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
     sessions: course.attendanceSessions.map(({ attendanceRecords, ...session }) => ({
       ...session,
       weekNumber:
-        course.ydoPhase && course.ydoStartsOn && session.sessionDate
-          ? ydoWeekNumber(course.ydoPhase, course.ydoStartsOn, session.sessionDate)
+        course.ydoPhase && ydoRange && session.sessionDate
+          ? ydoWeekNumber(course.ydoPhase, ydoRange.ydoStartsOn, session.sessionDate)
           : session.weekNumber,
       recordedCount: attendanceRecords.length,
     })),

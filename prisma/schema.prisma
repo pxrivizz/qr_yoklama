@@ -194,8 +194,6 @@ model Course {
   totalWeeks          Int
   attendanceMode      CourseAttendanceMode       @default(STANDARD)
   ydoPhase            Int?
-  ydoStartsOn         DateTime?                  @db.Date
-  ydoEndsOn           DateTime?                  @db.Date
   mandatoryAlertLimit Int?
   archivedAt          DateTime?
   createdAt           DateTime                   @default(now())

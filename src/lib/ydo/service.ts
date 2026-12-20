@@ -6,7 +6,7 @@ import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
-import { addYdoWeeks, YDO_LAST_PHASE, YDO_SHUFFLE_WEEKS, ydoAbsenceTotals, type YdoActivePeriod } from "./absence";
+import { ydoAbsenceTotals, ydoBlockRange, type YdoActivePeriod } from "./absence";
 import type { ydoAbsenceSchema, YdoBlockInput } from "./schema";
 import type { z } from "zod";
 
@@ -40,125 +40,37 @@ export async function resolveYdoPeriod(
   return period;
 }
 
-/** Ders formu için aktif dönemin tarihleri ve bu dönemde kayıtlı shuffle başlangıçları. */
-export async function getYdoActivePeriod(
-  period: { id: string; name: string; startsOn: Date; endsOn: Date } | null | undefined,
-): Promise<YdoActivePeriod | null> {
+/** Ders formu için aktif dönemin tarihleri. */
+export function getYdoActivePeriod(
+  period: { name: string; startsOn: Date; endsOn: Date } | null | undefined,
+): YdoActivePeriod | null {
   if (!period) return null;
-  const blocks = await prisma.course.findMany({
-    where: { academicPeriodId: period.id, ydoPhase: { not: null }, archivedAt: null },
-    distinct: ["ydoPhase"],
-    select: { ydoPhase: true, ydoStartsOn: true },
-  });
-  return {
-    name: period.name,
-    startsOn: sessionDateKey(period.startsOn),
-    endsOn: sessionDateKey(period.endsOn),
-    phaseStarts: Object.fromEntries(
-      blocks.flatMap(({ ydoPhase, ydoStartsOn }) => (ydoPhase && ydoStartsOn ? [[ydoPhase, sessionDateKey(ydoStartsOn)]] : [])),
-    ),
-  };
+  return { name: period.name, startsOn: sessionDateKey(period.startsOn), endsOn: sessionDateKey(period.endsOn) };
 }
 
+/** Yeni hazırlık dersinin dönemi ve shuffle aralığı; tarihler dönemden hesaplanır, derste saklanmaz. */
 export async function getYdoBlockFields(
-  db: Pick<Prisma.TransactionClient, "academicPeriod" | "course">,
+  db: Pick<Prisma.TransactionClient, "academicPeriod">,
   input: YdoBlockInput,
   periodId?: string | null,
 ) {
   const period = await resolveYdoPeriod(db, periodId);
-  const blocks = await db.course.findMany({
-    where: { academicPeriodId: period.id, ydoPhase: { not: null }, archivedAt: null },
-    distinct: ["ydoPhase"],
-    select: { ydoPhase: true, ydoStartsOn: true },
-  });
-
-  const same = blocks.find(({ ydoPhase }) => ydoPhase === input.phase);
-  const first = blocks.find(({ ydoPhase }) => ydoPhase === 1);
-  let starts: Date;
-
-  // Tarihler otomatiktir: aynı shuffle kayıtlıysa onun tarihi, değilse 1. shuffle dönem başı,
-  // 2. shuffle 1. shuffle'dan (yoksa dönem başından) 8 hafta sonra.
-  if (same?.ydoStartsOn) {
-    starts = same.ydoStartsOn;
-  } else if (input.phase === 1) {
-    starts = period.startsOn;
-  } else {
-    starts = addYdoWeeks(first?.ydoStartsOn ?? period.startsOn, (input.phase - 1) * YDO_SHUFFLE_WEEKS);
-  }
-
-  // Dönemin son günü dahil; bitiş tarihleri hariç tutulduğu için bir gün sonrası saklanır.
-  const periodEndsBefore = new Date(period.endsOn);
-  periodEndsBefore.setUTCDate(periodEndsBefore.getUTCDate() + 1);
-  if (starts < period.startsOn || starts >= periodEndsBefore) {
+  const range = ydoBlockRange(period, input.phase);
+  if (range.isEmpty) {
     throw new ApiError(
       422,
       "YDO_DATE_OUTSIDE_PERIOD",
-      `Shuffle başlangıç tarihi ${period.name} dönemi içinde (${sessionDateKey(period.startsOn)} – ${sessionDateKey(period.endsOn)}) olmalıdır.`,
+      `${period.name} dönemi ${input.phase}. shuffle için yeterince uzun değil.`,
     );
   }
-
-  let nextStart: Date | undefined;
-  for (const { ydoPhase, ydoStartsOn } of blocks) {
-    if (!ydoPhase || !ydoStartsOn || ydoPhase === input.phase) continue;
-    if ((ydoPhase < input.phase && ydoStartsOn >= starts) || (ydoPhase > input.phase && ydoStartsOn <= starts)) {
-      throw new ApiError(422, "YDO_PHASE_ORDER", "1. shuffle tarihi 2. shuffle tarihinden önce olmalıdır.");
-    }
-    if (ydoPhase > input.phase && (!nextStart || ydoStartsOn < nextStart)) {
-      nextStart = ydoStartsOn;
-    }
-  }
-
-  // Liste bir sonraki shuffle başlayana kadar geçerlidir; son shuffle dönem sonuna kadar sürer.
-  const following =
-    nextStart ??
-    (input.phase >= YDO_LAST_PHASE
-      ? periodEndsBefore
-      : addYdoWeeks(starts, YDO_SHUFFLE_WEEKS) < periodEndsBefore
-        ? addYdoWeeks(starts, YDO_SHUFFLE_WEEKS)
-        : periodEndsBefore);
-
   return {
     academicPeriodId: period.id,
     periodName: period.name,
     ydoPhase: input.phase,
-    ydoStartsOn: starts,
-    ydoEndsOn: following,
+    ydoStartsOn: range.startsOn,
+    ydoEndsOn: range.endsBefore,
+    weeks: range.weeks,
   };
-}
-
-export async function closeEarlierYdoBlocks(
-  db: Pick<Prisma.TransactionClient, "course" | "attendanceSession">,
-  block: { academicPeriodId: string; ydoPhase: number; ydoStartsOn: Date },
-) {
-  const earlier = {
-    academicPeriodId: block.academicPeriodId,
-    archivedAt: null,
-    ydoPhase: { lt: block.ydoPhase },
-    OR: [{ ydoEndsOn: null }, { ydoEndsOn: { gt: block.ydoStartsOn } }],
-  } satisfies Prisma.CourseWhereInput;
-
-  const conflicting = await db.attendanceSession.findFirst({
-    where: {
-      course: earlier,
-      OR: [
-        { status: "ACTIVE" },
-        { status: "CLOSED", sessionDate: { gte: block.ydoStartsOn } },
-      ],
-    },
-    select: { id: true },
-  });
-  if (conflicting) {
-    throw new ApiError(
-      409,
-      "YDO_ATTENDANCE_CONFLICT",
-      "Önceki shuffle listesinde açık yoklama veya yeni shuffle başlangıç tarihiyle çakışan bir yoklama var.",
-    );
-  }
-  // Önceki liste yeni shuffle başlayana kadar geçerli olur (tarih ileri alınmışsa uzar, geri alınmışsa kısalır).
-  await db.course.updateMany({
-    where: { academicPeriodId: block.academicPeriodId, archivedAt: null, ydoPhase: { lt: block.ydoPhase } },
-    data: { ydoEndsOn: block.ydoStartsOn },
-  });
 }
 
 export const ydoEnrollmentFields = {
@@ -170,10 +82,27 @@ export const ydoEnrollmentFields = {
   ydoLocalAdjustment: true,
 } as const;
 
-export const ydoCourseDates = { ydoStartsOn: true, ydoEndsOn: true } as const;
+/** Dersin shuffle aralığını hesaplamak için gereken alanlar (Prisma select). */
+export const ydoCourseDates = {
+  ydoPhase: true,
+  academicPeriod: { select: { startsOn: true, endsOn: true } },
+} as const;
 
-export function isInYdoDateRange(course: { ydoStartsOn?: Date | null; ydoEndsOn?: Date | null }, day: Date) {
-  return (!course.ydoStartsOn || day >= course.ydoStartsOn) && (!course.ydoEndsOn || day < course.ydoEndsOn);
+type YdoDatedCourse = {
+  ydoPhase?: number | null;
+  academicPeriod?: { startsOn: Date; endsOn: Date } | null;
+};
+
+/** Hazırlık dersinin shuffle aralığı; hazırlık değilse null. */
+export function ydoCourseRange(course: YdoDatedCourse) {
+  if (!course.ydoPhase || !course.academicPeriod) return null;
+  const range = ydoBlockRange(course.academicPeriod, course.ydoPhase);
+  return { ydoStartsOn: range.startsOn, ydoEndsOn: range.endsBefore, weeks: range.weeks };
+}
+
+export function isInYdoDateRange(course: YdoDatedCourse, day: Date) {
+  const range = ydoCourseRange(course);
+  return !range || (day >= range.ydoStartsOn && day < range.ydoEndsOn);
 }
 
 const absenceCountFields = {

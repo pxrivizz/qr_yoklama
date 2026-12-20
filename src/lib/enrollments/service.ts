@@ -9,6 +9,8 @@ import {
   getYdoTransferRows,
   lockYdoPeriod,
   resolveYdoCarry,
+  ydoCourseDates,
+  ydoCourseRange,
   ydoEnrollmentFields,
 } from "@/lib/ydo/service";
 
@@ -37,9 +39,10 @@ export async function previewEnrollments(
 ) {
   const course = await db.course.findFirst({
     where: { id: courseId, ...courseAccessWhere(teacherId, "ENROLLMENT_MANAGE") },
-    select: { id: true, academicPeriodId: true, ydoPhase: true, ydoStartsOn: true },
+    select: { id: true, academicPeriodId: true, ...ydoCourseDates },
   });
   if (!course) throw new ApiError(404, "COURSE_NOT_FOUND", "Ders bulunamadı.");
+  const ydoRange = ydoCourseRange(course);
 
   const existing = await db.enrollment.findMany({
     where: {
@@ -49,13 +52,13 @@ export async function previewEnrollments(
     select: { schoolNumberOnList: true },
   });
   const existingNumbers = new Set(existing.map((row) => row.schoolNumberOnList));
-  const transfers = course.academicPeriodId && course.ydoPhase && course.ydoStartsOn
+  const transfers = course.academicPeriodId && course.ydoPhase && ydoRange
     ? await getYdoTransferRows(
         db,
         {
           academicPeriodId: course.academicPeriodId,
           ydoPhase: course.ydoPhase,
-          ydoStartsOn: course.ydoStartsOn,
+          ydoStartsOn: ydoRange.ydoStartsOn,
         },
         rows.filter((row) => row.errors.length === 0).map((row) => row.schoolNumber),
         courseId,

@@ -16,7 +16,7 @@ import {
 } from "@/lib/attendance/slot";
 import { courseNameWithoutBranch } from "@/lib/courses/imported-course-name";
 import { DEFAULT_CAMPUS_LOCATION } from "@/lib/locations/campus-locations";
-import { addYdoWeeks, suggestedYdoStart, YDO_PHASES, ydoBlockWeeks, ydoPhaseLabel, type YdoActivePeriod, type YdoPhaseNumber } from "@/lib/ydo/absence";
+import { YDO_PHASES, ydoBlockRange, ydoPhaseLabel, type YdoActivePeriod, type YdoPhaseNumber } from "@/lib/ydo/absence";
 import { ydoBlockSchema } from "@/lib/ydo/schema";
 
 type VerificationMode = "REQUIRED" | "DISABLED";
@@ -157,20 +157,8 @@ export function CourseForm({
     course?.attendanceMode ?? "STANDARD",
   );
   const [ydoPhase, setYdoPhase] = useState<YdoPhaseNumber>(1);
-  // Shuffle tarihleri otomatiktir: 1. shuffle dönem başı, 2. shuffle 8 hafta sonrası.
-  const ydoStartsOn = activePeriod ? suggestedYdoStart(activePeriod, ydoPhase) : "";
-  const ydoPlannedWeeks = (() => {
-    if (!activePeriod || !/^\d{4}-\d{2}-\d{2}$/.test(ydoStartsOn)) return 8;
-    const starts = new Date(`${ydoStartsOn}T00:00:00.000Z`);
-    const periodEndsBefore = addYdoWeeks(new Date(`${activePeriod.endsOn}T00:00:00.000Z`), 0);
-    periodEndsBefore.setUTCDate(periodEndsBefore.getUTCDate() + 1);
-    const nextStart = activePeriod.phaseStarts[ydoPhase + 1];
-    const defaultEnd = ydoPhase >= YDO_PHASES.length ? periodEndsBefore : addYdoWeeks(starts, 8);
-    const endsBefore = nextStart
-      ? new Date(`${nextStart}T00:00:00.000Z`)
-      : defaultEnd < periodEndsBefore ? defaultEnd : periodEndsBefore;
-    return ydoBlockWeeks(starts, endsBefore);
-  })();
+  // Shuffle tarihleri dönemden hesaplanır: 1. shuffle dönem başı, 2. shuffle 8 hafta sonrası.
+  const ydoPlannedWeeks = activePeriod ? ydoBlockRange(activePeriod, ydoPhase).weeks : 8;
   const plannedWeeks = !course && attendanceMode === "PREPARATORY" ? ydoPlannedWeeks : totalWeeks;
   const [attachLegacyYdo, setAttachLegacyYdo] = useState(false);
   const [ydoPreview, setYdoPreview] = useState<{

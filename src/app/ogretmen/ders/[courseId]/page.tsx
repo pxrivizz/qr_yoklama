@@ -32,7 +32,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
   if (!course) redirect("/ogretmen");
 
   const activePeriod = periods.find((period) => period.isActive);
-  const ydoActivePeriod = await getYdoActivePeriod(activePeriod);
+  const ydoActivePeriod = getYdoActivePeriod(activePeriod);
   const currentRole = course.members.find((member) => member.user.id === teacher.id)?.role;
   const canManageCourse = currentRole === "OWNER" || currentRole === "INSTRUCTOR";
   const canManageAttendance = canManageCourse || currentRole === "ASSISTANT";
