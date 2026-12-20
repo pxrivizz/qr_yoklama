@@ -11,7 +11,9 @@ import type { AttendanceScanInput } from "@/lib/attendance/scan-schema";
 import { createQrScanLog } from "@/lib/attendance/qr-log-service";
 import { deriveSessionDeviceFingerprint } from "@/lib/attendance/device-identity";
 import { resolveAttendancePolicy } from "@/lib/attendance/policy";
+import { parseSessionDate, todayInIstanbul } from "@/lib/attendance/slot";
 import { scanAttendanceStatus } from "@/lib/attendance/status";
+import { isInYdoDateRange, ydoCourseDates } from "@/lib/ydo/service";
 
 async function resolveToken(token: string) {
   let claims;
@@ -29,7 +31,7 @@ async function resolveToken(token: string) {
     where: { signature: token },
     include: {
       session: {
-        include: { course: { select: { id: true, name: true, code: true } } },
+        include: { course: { select: { id: true, name: true, code: true, ...ydoCourseDates } } },
       },
     },
   });
@@ -46,6 +48,9 @@ async function resolveToken(token: string) {
     );
   }
 
+  if (!isInYdoDateRange(tokenRecord.session.course, parseSessionDate(todayInIstanbul()))) {
+    throw new ApiError(410, "YDO_BLOCK_ENDED", "Bu dersin YDO etabı aktif değil.");
+  }
   return { claims, tokenRecord };
 }
 

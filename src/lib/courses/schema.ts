@@ -2,6 +2,7 @@ import ipaddr from "ipaddr.js";
 import { z } from "zod";
 
 import { attendancePolicySchema } from "@/lib/attendance/policy";
+import { ydoBlockSchema } from "@/lib/ydo/schema";
 
 const cidrSchema = z
   .string()
@@ -63,11 +64,13 @@ const courseFields = {
   scheduleSlots: z.array(courseScheduleSlotSchema).max(14).optional(),
   mandatoryAlertLimit: z.number().int().min(1).max(100),
   attendancePolicy: attendancePolicySchema.optional(),
+  ydo: ydoBlockSchema.optional(),
 };
 
 function validateAttendanceMode(
   value: {
     attendanceMode?: "STANDARD" | "PREPARATORY";
+    ydo?: z.infer<typeof ydoBlockSchema>;
     preparatoryDayPlans?: Array<{ weekday: number; lessonCount: number }>;
     weeklySessionCount?: number;
     allowedIpRanges?: string[];
@@ -75,6 +78,13 @@ function validateAttendanceMode(
   },
   context: z.RefinementCtx,
 ) {
+  if (value.attendanceMode === "STANDARD" && value.ydo) {
+    context.addIssue({
+      code: "custom",
+      path: ["ydo"],
+      message: "YDO etabı yalnızca hazırlık derslerinde seçilebilir.",
+    });
+  }
   if (value.attendanceMode === "STANDARD" && (value.preparatoryDayPlans?.length ?? 0) > 0) {
     context.addIssue({
       code: "custom",

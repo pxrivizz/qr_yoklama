@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CourseCreateModal } from "@/components/teacher/course-create-modal";
 import { CourseListItem } from "@/components/teacher/course-list-item";
+import { listAcademicPeriods } from "@/lib/academic-periods/service";
 import { listTeacherCourses } from "@/lib/courses/service";
 import { requireTeacher } from "@/lib/auth/authorization";
 
@@ -11,10 +12,12 @@ type PageProps = {
 };
 
 export default async function TeacherCoursesPage({ searchParams }: PageProps) {
-  const [teacher, params] = await Promise.all([
+  const [teacher, params, periods] = await Promise.all([
     requireTeacher(),
     searchParams,
+    listAcademicPeriods(),
   ]);
+  const activePeriod = periods.find((period) => period.isActive);
 
   const allCourses = await listTeacherCourses(teacher.id);
   const search = params?.search?.trim().toLocaleLowerCase("tr-TR");
@@ -36,7 +39,13 @@ export default async function TeacherCoursesPage({ searchParams }: PageProps) {
             Öğrenci listelerine, yoklama geçmişine ve ders ayarlarına ulaşın.
           </p>
         </div>
-        <CourseCreateModal />
+        <CourseCreateModal
+          activePeriod={
+            activePeriod
+              ? { name: activePeriod.name, startsOn: activePeriod.startsOn.toISOString().slice(0, 10) }
+              : null
+          }
+        />
       </div>
 
       {courses.length === 0 ? (

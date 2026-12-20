@@ -3,6 +3,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import { calculateAbsenceLimitStatus, type AbsenceLimitLevel } from "@/lib/attendance/absence-limit";
+import { ydoAbsenceTotals } from "@/lib/ydo/absence";
+import { resolveYdoCarry } from "@/lib/ydo/service";
 import { countsAsAttended, isExcusedStatus } from "@/lib/attendance/status";
 
 export type StudentAttendanceSessionItem = {
@@ -50,6 +52,7 @@ export type StudentCourseAttendanceDetail = {
     excusedAbsenceCount: number;
     unexcusedAbsenceCount: number;
     totalAbsenceCount: number;
+    ydo?: ReturnType<typeof ydoAbsenceTotals>;
     absencePercentage: number;
     attendanceRate: number;
     hasLimit: boolean;
@@ -131,10 +134,14 @@ export async function getStudentCourseAttendanceDetail(
     }
   }
 
-  const totalAbsenceCount = excusedAbsenceCount + unexcusedAbsenceCount;
+  const getCarry = await resolveYdoCarry(prisma, [enrollment]);
+  const ydo = enrollment.ydoPeriodId
+    ? ydoAbsenceTotals(unexcusedAbsenceCount, { ...enrollment, ydoCarriedHours: getCarry(enrollment) })
+    : undefined;
+  const totalAbsenceCount = ydo?.total ?? excusedAbsenceCount + unexcusedAbsenceCount;
   const totalSessions = closedSessions.length;
   const absencePercentage =
-    totalSessions > 0 ? Math.round((totalAbsenceCount / totalSessions) * 100) : 0;
+    totalSessions > 0 ? Math.round(((excusedAbsenceCount + unexcusedAbsenceCount) / totalSessions) * 100) : 0;
   const attendanceRate =
     totalSessions > 0 ? Math.round((attendedCount / totalSessions) * 100) : 100;
 
@@ -269,6 +276,7 @@ export async function getStudentCourseAttendanceDetail(
       excusedAbsenceCount,
       unexcusedAbsenceCount,
       totalAbsenceCount,
+      ydo,
       absencePercentage,
       attendanceRate,
       hasLimit,

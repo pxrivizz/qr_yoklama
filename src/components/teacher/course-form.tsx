@@ -16,6 +16,8 @@ import {
 } from "@/lib/attendance/slot";
 import { courseNameWithoutBranch } from "@/lib/courses/imported-course-name";
 import { DEFAULT_CAMPUS_LOCATION } from "@/lib/locations/campus-locations";
+import { YDO_PHASES, ydoPhaseLabel, type YdoPhaseNumber } from "@/lib/ydo/absence";
+import { ydoBlockSchema } from "@/lib/ydo/schema";
 
 type VerificationMode = "REQUIRED" | "DISABLED";
 
@@ -31,6 +33,9 @@ type EditableCourse = {
   weeklySessionCount: number;
   totalWeeks: number;
   attendanceMode: "STANDARD" | "PREPARATORY";
+  academicPeriod?: { name: string } | null;
+  ydoPhase?: number | null;
+  ydoStartsOn?: Date | string | null;
   preparatoryDayPlans: PreparatoryDayPlan[];
   scheduleSlots?: CourseScheduleSlotItem[];
   mandatoryAlertLimit: number | null;
@@ -47,6 +52,7 @@ type EditableCourse = {
 
 type CourseFormProps = {
   course?: EditableCourse;
+  activePeriod?: { name: string; startsOn: string } | null;
   initialValues?: { name?: string; code?: string; branchCode?: string };
   enrollmentFile?: File;
   importedStudentCount?: number;
@@ -54,6 +60,14 @@ type CourseFormProps = {
   onCancel?: () => void;
   presentation?: "default" | "create";
   supplementaryContent?: ReactNode;
+};
+
+type YdoPreviewRow = {
+  rowNumber: number;
+  fullName: string;
+  schoolNumber: string;
+  errors: string[];
+  transfer?: { hours: number | null; branch: string | null; fromPhase?: number | null };
 };
 
 type ApiErrorBody = {
@@ -124,6 +138,7 @@ function validateCourseFields(
 
 export function CourseForm({
   course,
+  activePeriod,
   initialValues,
   enrollmentFile,
   importedStudentCount,
@@ -141,6 +156,23 @@ export function CourseForm({
   const [attendanceMode, setAttendanceMode] = useState<"STANDARD" | "PREPARATORY">(
     course?.attendanceMode ?? "STANDARD",
   );
+  const plannedWeeks = !course && attendanceMode === "PREPARATORY" ? 8 : totalWeeks;
+  const [ydoPhase, setYdoPhase] = useState<YdoPhaseNumber>(1);
+  const [ydoStartsOn, setYdoStartsOn] = useState(() => activePeriod?.startsOn ?? "");
+  const [attachLegacyYdo, setAttachLegacyYdo] = useState(false);
+  const [ydoPreview, setYdoPreview] = useState<{
+    file: File;
+    key: string;
+    rows: YdoPreviewRow[];
+    invalid: number;
+    periodName?: string;
+  }>();
+  const ydoInput = ydoStartsOn.trim()
+    ? { phase: ydoPhase, startsOn: ydoStartsOn.trim() }
+    : { phase: ydoPhase };
+  const ydoKey = JSON.stringify(ydoInput);
+  const activeYdoPreview =
+    ydoPreview?.key === ydoKey && ydoPreview.file === enrollmentFile ? ydoPreview : undefined;
   const [preparatoryDayPlans, setPreparatoryDayPlans] = useState<PreparatoryDayPlan[]>(
     () => WEEKDAYS.map(({ weekday }) => ({
       weekday,
@@ -251,6 +283,12 @@ export function CourseForm({
     ) {
       validationErrors.lateAfterMinutes = "Geç katılım eşiği 1 ile 240 dakika arasında tam sayı olmalıdır.";
     }
+    const configuringYdo =
+      attendanceMode === "PREPARATORY" && !course?.ydoPhase && (!course || attachLegacyYdo);
+    const block = configuringYdo ? ydoBlockSchema.safeParse(ydoInput) : undefined;
+    if (block && !block.success) {
+      validationErrors.ydo = block.error.issues[0]?.message ?? "Etap bilgilerini kontrol edin.";
+    }
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
       setMessage({
@@ -283,6 +321,7 @@ export function CourseForm({
         : Number(values.get("weeklySessionCount")),
       totalWeeks: Number(values.get("totalWeeks")),
       attendanceMode,
+      ydo: block?.success ? block.data : undefined,
       preparatoryDayPlans: attendanceMode === "PREPARATORY" ? preparatoryDayPlans : [],
       scheduleSlots:
         attendanceMode === "STANDARD"
@@ -308,6 +347,34 @@ export function CourseForm({
     try {
       const upload = !isEditing && enrollmentFile ? new FormData() : undefined;
       if (upload && enrollmentFile) {
+        if (block?.success && !activeYdoPreview) {
+          const request = new FormData();
+          request.set("file", enrollmentFile);
+          request.set("ydo", JSON.stringify(block.data));
+          const previewResponse = await fetch("/api/courses/import-preview", {
+            method: "POST",
+            body: request,
+          });
+          const previewBody = (await previewResponse.json()) as ApiErrorBody & {
+            data?: {
+              rows: YdoPreviewRow[];
+              ydo?: { periodName?: string };
+              summary: { invalid: number };
+            };
+          };
+          if (!previewResponse.ok || !previewBody.data) {
+            throw new Error(previewBody.error?.message ?? "YDO aktarımı önizlenemedi.");
+          }
+          setYdoPreview({
+            file: enrollmentFile,
+            key: ydoKey,
+            rows: previewBody.data.rows,
+            invalid: previewBody.data.summary.invalid,
+            periodName: previewBody.data.ydo?.periodName,
+          });
+          return;
+        }
+        if (activeYdoPreview?.invalid) return;
         upload.set("course", JSON.stringify(payload));
         upload.set("file", enrollmentFile);
       }
@@ -349,6 +416,10 @@ export function CourseForm({
         setWeeklyCount(3);
         setTotalWeeks(9);
         setAttendanceMode("STANDARD");
+        setYdoPhase(1);
+        setYdoStartsOn(activePeriod?.startsOn ?? "");
+        setAttachLegacyYdo(false);
+        setYdoPreview(undefined);
         setPreparatoryDayPlans(WEEKDAYS.map(({ weekday }) => ({ weekday, lessonCount: 0 })));
         setScheduleSlots([{ weekday: 0, startTime: "", endTime: "" }]);
         setSchoolLat(roundCoordinate(DEFAULT_CAMPUS_LOCATION.latitude));
@@ -398,11 +469,13 @@ export function CourseForm({
         <select
           name="attendanceMode"
           value={attendanceMode}
-          disabled={Boolean(course?._count?.attendanceSessions)}
+          disabled={Boolean(course?._count?.attendanceSessions || course?.ydoPhase)}
           onChange={(event) => {
-            setAttendanceMode(event.target.value as "STANDARD" | "PREPARATORY");
+            const nextMode = event.target.value as "STANDARD" | "PREPARATORY";
+            setAttendanceMode(nextMode);
             clearFieldError("preparatoryDayPlans");
             clearFieldError("weeklySessionCount");
+            clearFieldError("ydo");
           }}
           className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -418,6 +491,89 @@ export function CourseForm({
       </div>
     </div>
   );
+
+  const periodDisplayName = course?.academicPeriod?.name ?? activePeriod?.name ?? null;
+  const formattedCourseYdoStart = course?.ydoStartsOn
+    ? new Date(course.ydoStartsOn).toISOString().slice(0, 10)
+    : null;
+
+  const ydoFields =
+    attendanceMode !== "PREPARATORY" ? null : course?.ydoPhase ? (
+      <p className="mt-3 rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface-variant">
+        <strong className="text-on-surface">{periodDisplayName ?? "Dönem"}</strong> · {ydoPhaseLabel(course.ydoPhase)}
+        {formattedCourseYdoStart ? ` · Başlangıç: ${formattedCourseYdoStart}` : ""}
+      </p>
+    ) : (
+      <div className="mt-4 grid gap-3 rounded-lg border border-outline-variant bg-surface-container-low/50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="font-semibold text-on-surface">Hazırlık etabı ve shuffle takibi</h4>
+            <p className="mt-0.5 text-xs text-on-surface-variant">
+              {periodDisplayName
+                ? `Aktif dönem: ${periodDisplayName} · Dönem değiştiğinde devamsızlık havuzu sıfırlanır.`
+                : "Önce yönetici panelinden aktif akademik dönemi (Güz/Bahar) tanımlayın."}
+            </p>
+          </div>
+        </div>
+        {course && (
+          <label className="flex items-start gap-2 text-sm text-on-surface">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 accent-primary"
+              checked={attachLegacyYdo}
+              onChange={(event) => {
+                setAttachLegacyYdo(event.target.checked);
+                clearFieldError("ydo");
+              }}
+            />
+            <span>Bu dersi aktif dönem devamsızlık havuzuna bağla</span>
+          </label>
+        )}
+        {(!course || attachLegacyYdo) && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block font-label-sm text-label-sm text-on-surface">
+              Etap (Her dönemde 2 shuffle / 3 etap)
+              <select
+                name="ydoPhase"
+                value={ydoPhase}
+                onChange={(event) => {
+                  const nextPhase = Number(event.target.value) as YdoPhaseNumber;
+                  setYdoPhase(nextPhase);
+                  if (nextPhase === 1 && activePeriod?.startsOn && !ydoStartsOn) {
+                    setYdoStartsOn(activePeriod.startsOn);
+                  } else if (nextPhase > 1 && ydoStartsOn === activePeriod?.startsOn) {
+                    setYdoStartsOn("");
+                  }
+                  clearFieldError("ydo");
+                }}
+                className="mt-1.5 min-h-11 w-full rounded-lg border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+              >
+                {YDO_PHASES.map((option) => (
+                  <option key={option.phase} value={option.phase}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Input
+              label={ydoPhase === 1 ? "Etap başlangıç tarihi" : "Etap başlangıç tarihi (opsiyonel)"}
+              type="date"
+              value={ydoStartsOn}
+              error={fieldErrors.ydo}
+              hint={
+                ydoPhase === 1
+                  ? "Boş bırakırsanız aktif dönemin başlangıç tarihi kullanılır."
+                  : "Boş bırakırsanız önceki etaptan 8 hafta sonrası alınır."
+              }
+              onChange={(event) => {
+                setYdoStartsOn(event.target.value);
+                clearFieldError("ydo");
+              }}
+            />
+          </div>
+        )}
+      </div>
+    );
 
   const historyNotice = course?._count?.attendanceSessions ? (
     <p className="mt-2 font-body-sm text-body-sm text-on-surface-variant">
@@ -535,17 +691,21 @@ export function CourseForm({
           onChange={(event) => { setWeeklyCount(Number(event.target.value)); clearFieldError("weeklySessionCount"); }}
         />
       )}
-      <Input
-        name="totalWeeks"
-        label="Toplam hafta"
-        required
-        type="number"
-        min="1"
-        max="52"
-        value={totalWeeks}
-        error={fieldErrors.totalWeeks}
-        onChange={(event) => { setTotalWeeks(Number(event.target.value)); clearFieldError("totalWeeks"); }}
-      />
+      {!course && attendanceMode === "PREPARATORY" ? (
+        <input type="hidden" name="totalWeeks" value={plannedWeeks} />
+      ) : (
+        <Input
+          name="totalWeeks"
+          label="Toplam hafta"
+          required
+          type="number"
+          min="1"
+          max="52"
+          value={totalWeeks}
+          error={fieldErrors.totalWeeks}
+          onChange={(event) => { setTotalWeeks(Number(event.target.value)); clearFieldError("totalWeeks"); }}
+        />
+      )}
       {presentation !== "create" && absenceField}
     </div>
   );
@@ -810,6 +970,7 @@ export function CourseForm({
             <h3 className="font-h3 text-h3 text-on-surface">Ders bilgileri</h3>
             <div className="mt-4">{identityFields}</div>
             {historyNotice}
+            {ydoFields}
             <div className="mt-6 border-t border-outline-variant pt-5">
               <h3 className="font-h3 text-h3 text-on-surface">Dönem planı</h3>
               <div className="mt-4">{scheduleFields}</div>
@@ -830,6 +991,7 @@ export function CourseForm({
         <>
           {identityFields}
           {historyNotice}
+          {ydoFields}
           {accessControlFields}
           {hiddenLocationFields}
           {locationMode === "REQUIRED" && locationPicker}
@@ -845,6 +1007,55 @@ export function CourseForm({
       {presentation !== "create" && supplementaryContent && (
         <section id="new-course-students" className="scroll-mt-32 border-t border-outline-variant p-4 sm:p-5 lg:p-6">
           {supplementaryContent}
+        </section>
+      )}
+
+      {activeYdoPreview && attendanceMode === "PREPARATORY" && (
+        <section className="mx-4 mb-3 grid gap-2 rounded-lg border border-outline-variant p-4 sm:mx-5 lg:mx-6" aria-label="YDO aktarım önizlemesi">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-semibold text-on-surface">YDO devamsızlık aktarımı</h3>
+            {activeYdoPreview.periodName && (
+              <span className="text-xs font-medium text-secondary">
+                {activeYdoPreview.periodName} · {ydoPhaseLabel(ydoPhase)}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-on-surface-variant">
+            {activeYdoPreview.rows.length} öğrenci · {activeYdoPreview.invalid} hatalı satır
+          </p>
+          <div className="max-h-64 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th className="p-2">Öğrenci</th>
+                  <th className="p-2">Önceki şube / etap</th>
+                  <th className="p-2">Devreden</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeYdoPreview.rows.map((row) => (
+                  <tr className="border-t border-outline-variant" key={row.rowNumber}>
+                    <td className="p-2">{row.fullName} · {row.schoolNumber}</td>
+                    <td className="p-2">
+                      {[
+                        row.transfer?.branch ? `Şube ${row.transfer.branch}` : null,
+                        row.transfer?.fromPhase ? `${row.transfer.fromPhase}. Etap` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                    </td>
+                    <td className="p-2">
+                      {row.errors.length
+                        ? row.errors.join(" ")
+                        : row.transfer?.hours == null
+                          ? "Önceki kayıt yok"
+                          : `${row.transfer.hours} saat`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
@@ -864,7 +1075,7 @@ export function CourseForm({
           ? "font-body-sm text-body-sm text-on-surface-variant"
           : "font-body-md text-body-md text-on-surface-variant"}
         >
-          Planlanan toplam: <span className="font-semibold text-on-surface">{(attendanceMode === "PREPARATORY" ? preparatoryWeeklyTotal : weeklyCount) * totalWeeks} {attendanceMode === "PREPARATORY" ? "ders" : "oturum"}</span>
+          Planlanan toplam: <span className="font-semibold text-on-surface">{(attendanceMode === "PREPARATORY" ? preparatoryWeeklyTotal : weeklyCount) * plannedWeeks} {attendanceMode === "PREPARATORY" ? "ders" : "oturum"}</span>
         </p>
         <div className="flex items-center justify-end gap-2 sm:shrink-0">
           {presentation === "create" && onCancel && (
@@ -872,13 +1083,15 @@ export function CourseForm({
               Vazgeç
             </Button>
           )}
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || Boolean(attendanceMode === "PREPARATORY" && activeYdoPreview?.invalid)}>
             {pending
               ? enrollmentFile ? "Ders ve öğrenciler kaydediliyor…" : "Kaydediliyor…"
               : isEditing
                 ? "Değişiklikleri kaydet"
                 : enrollmentFile
-                  ? "Ders ve öğrencileri oluştur"
+                  ? attendanceMode === "PREPARATORY" && !activeYdoPreview
+                    ? "YDO aktarımını önizle"
+                    : "Ders ve öğrencileri oluştur"
                   : "Dersi oluştur"}
           </Button>
         </div>

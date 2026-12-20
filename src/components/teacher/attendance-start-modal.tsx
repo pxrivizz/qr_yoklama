@@ -9,10 +9,12 @@ import { StatusMessage } from "@/components/ui/status-message";
 import {
   formatPreparatorySlot,
   lessonCountForDate,
+  parseSessionDate,
   todayInIstanbul,
   type PreparatoryAttendanceSlot,
   type PreparatoryDayPlan,
 } from "@/lib/attendance/slot";
+import { ydoWeekNumber } from "@/lib/ydo/absence";
 
 type CompletedSession = {
   id: string;
@@ -50,6 +52,8 @@ type AttendanceStartModalProps = {
   weeklySessionCount: number;
   completedSessions: CompletedSession[];
   initialCalendarSlot?: PreparatoryAttendanceSlot;
+  ydoPhase?: number | null;
+  ydoStartsOn?: Date | string | null;
   renderTrigger?: (onOpen: () => void) => ReactNode;
 };
 
@@ -70,6 +74,8 @@ export function AttendanceStartModal({
   weeklySessionCount,
   completedSessions,
   initialCalendarSlot,
+  ydoPhase,
+  ydoStartsOn,
   renderTrigger,
 }: AttendanceStartModalProps) {
   const router = useRouter();
@@ -235,10 +241,22 @@ export function AttendanceStartModal({
     }
   }
 
+  const parsedYdoStart = ydoStartsOn ? new Date(ydoStartsOn) : null;
+  const computedYdoWeek = preparatory && ydoPhase && parsedYdoStart && sessionDate
+    ? ydoWeekNumber(ydoPhase, parsedYdoStart, parseSessionDate(sessionDate))
+    : null;
+  const selectedYdoWeek =
+    ydoPhase &&
+    computedYdoWeek !== null &&
+    computedYdoWeek > (ydoPhase - 1) * 8 &&
+    computedYdoWeek <= ydoPhase * 8
+      ? computedYdoWeek
+      : null;
+
   const selectionLabel = preparatory
     ? sessionDate
       ? selectedDayLessonCount > 0
-        ? formatPreparatorySlot(sessionDate, lessonPeriod)
+        ? `${selectedYdoWeek === null ? "" : `${selectedYdoWeek}. hafta · `}${formatPreparatorySlot(sessionDate, lessonPeriod)}`
         : "Seçilen günde ders yok"
       : "Tarih seçilmedi"
     : `Hafta ${weekNumber}, Oturum ${sessionIndexInWeek}`;
@@ -267,6 +285,9 @@ export function AttendanceStartModal({
         className="max-w-lg"
       >
         <div className="grid gap-5">
+          {selectedYdoWeek !== null && (
+            <p className="text-sm font-medium text-on-surface">{selectedYdoWeek}. hafta</p>
+          )}
           {preparatory ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block font-label-sm text-label-sm text-on-surface">

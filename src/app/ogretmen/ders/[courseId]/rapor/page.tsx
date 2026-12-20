@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 
 import { PageContainer } from "@/components/layout/page-container";
+import { YdoAbsenceEditor } from "@/components/teacher/ydo-absence-editor";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,7 +12,10 @@ import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/components/ui/t
 import type { AttendanceStatus } from "@/generated/prisma/enums";
 import { getCourseAttendanceReport } from "@/lib/attendance/report-service";
 import { cn } from "@/lib/cn";
+import { courseAccessWhere } from "@/lib/courses/permissions";
+import { prisma } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/authorization";
+import { ydoPhaseLabel } from "@/lib/ydo/absence";
 
 const statusLabels: Record<AttendanceStatus, string> = {
   PRESENT: "Var",
@@ -48,7 +52,7 @@ function sessionTitle(session: {
   lessonPeriod: number | null;
 }) {
   if (session.slotType === "CALENDAR_PERIOD" && session.lessonPeriod) {
-    return `${session.lessonPeriod}. Ders`;
+    return session.weekNumber ? `H${session.weekNumber} · ${session.lessonPeriod}. Ders` : `${session.lessonPeriod}. Ders`;
   }
   return `H${session.weekNumber} · O${session.sessionIndexInWeek}`;
 }
@@ -62,6 +66,14 @@ export default async function AttendanceReportPage({
 
   const { courseId } = await params;
   const report = await getCourseAttendanceReport(teacher.id, courseId);
+  const isYdo = Boolean(report.course.ydoPhase);
+  const canEditYdo = Boolean(
+    isYdo &&
+      (await prisma.course.findFirst({
+        where: { id: courseId, ...courseAccessWhere(teacher.id, "COURSE_MANAGE") },
+        select: { id: true },
+      })),
+  );
 
   return (
     <PageContainer width="wide">
@@ -75,9 +87,12 @@ export default async function AttendanceReportPage({
         <div className="mt-4 flex flex-col gap-4 border-b border-outline-variant/60 pb-5 sm:flex-row sm:items-end sm:justify-between sm:pb-6">
           <div>
             <p className="font-label-sm text-label-sm uppercase tracking-wider text-secondary">{report.course.code}</p>
-            <h1 className="mt-1 font-h1 text-h1 text-on-surface">Yoklama raporu</h1>
+            <h1 className="mt-1 font-h1 text-h1 text-on-surface">{isYdo ? "Devamsızlık" : "Yoklama raporu"}</h1>
             <p className="mt-2 font-body-md text-body-md text-on-surface-variant">
-              {report.course.name} · öğrenci ve oturum bazlı katılım görünümü
+              {report.course.name}
+              {isYdo
+                ? ` · ${report.course.academicPeriodName ? `${report.course.academicPeriodName} · ` : ""}${ydoPhaseLabel(report.course.ydoPhase)}`
+                : " · öğrenci ve oturum bazlı katılım görünümü"}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -101,7 +116,7 @@ export default async function AttendanceReportPage({
           </span>
         </div>
 
-        {report.sessions.length === 0 ? (
+        {report.sessions.length === 0 && !isYdo ? (
           <Card className="mt-5">
             <EmptyState
               title="Henüz tamamlanmış yoklama yok"
@@ -129,7 +144,7 @@ export default async function AttendanceReportPage({
               <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-0 sm:justify-end">
                 {report.course.mandatoryAlertLimit !== null && (
                   <Badge variant="warning">
-                    Devamsızlık hakkı: {report.course.mandatoryAlertLimit} yoklama
+                    Devamsızlık hakkı: {report.course.mandatoryAlertLimit} {isYdo ? "ders saati" : "yoklama"}
                   </Badge>
                 )}
                 <ButtonLink href={`/ogretmen/ders/${courseId}/manuel`} variant="primary" size="sm">
@@ -140,6 +155,12 @@ export default async function AttendanceReportPage({
             <Table ariaLabel="Ders yoklama raporu">
               <TableHead>
                 <Th className="sticky left-0 z-10 min-w-56 bg-surface-container-low">Öğrenci</Th>
+                {isYdo && (
+                  <>
+                    <Th className="min-w-32 text-center">Devreden (saat)</Th>
+                    <Th className="min-w-32 text-center">Bu etaptaki (saat)</Th>
+                  </>
+                )}
                 {report.sessions.map((attendanceSession) => (
                   <Th key={attendanceSession.id} className="min-w-24 text-center normal-case tracking-normal">
                     <span className="block text-on-surface">{sessionTitle(attendanceSession)}</span>
@@ -148,7 +169,7 @@ export default async function AttendanceReportPage({
                     </span>
                   </Th>
                 ))}
-                <Th className="text-center">Katılmadı</Th>
+                <Th className="text-center">{isYdo ? "Dönem toplamı (saat)" : "Katılmadı"}</Th>
                 <Th className="min-w-28 text-center">Toplam katılım</Th>
               </TableHead>
               <TableBody>
@@ -177,6 +198,37 @@ export default async function AttendanceReportPage({
                         {row.alert && <Badge variant="warning" className="flex-shrink-0">Sınırda</Badge>}
                       </div>
                     </Td>
+                    {isYdo && (
+                      <>
+                        <Td className="text-center tabular-nums">
+                          {canEditYdo && row.ydo ? (
+                            <YdoAbsenceEditor
+                              courseId={courseId}
+                              enrollmentId={row.id}
+                              studentName={row.fullNameOnList}
+                              field="carried"
+                              hours={row.ydo.carried}
+                              canReset={row.ydoCarriedOverride != null}
+                            />
+                          ) : (
+                            row.ydo?.carried ?? 0
+                          )}
+                        </Td>
+                        <Td className="text-center tabular-nums">
+                          {canEditYdo && row.ydo ? (
+                            <YdoAbsenceEditor
+                              courseId={courseId}
+                              enrollmentId={row.id}
+                              studentName={row.fullNameOnList}
+                              field="local"
+                              hours={row.ydo.local}
+                            />
+                          ) : (
+                            row.ydo?.local ?? 0
+                          )}
+                        </Td>
+                      </>
+                    )}
                     {row.statuses.map((status, index) => (
                       <Td key={`${row.id}-${report.sessions[index]?.id}`} className="text-center">
                         <span className={cn("inline-flex min-w-14 justify-center rounded-full px-2 py-1 font-label-sm text-label-sm", statusClasses[status])}>

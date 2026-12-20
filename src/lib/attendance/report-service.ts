@@ -3,6 +3,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import { courseAccessWhere } from "@/lib/courses/permissions";
+import { ydoWeekNumber } from "@/lib/ydo/absence";
+import { resolveYdoCarry, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 import { buildStudentAttendanceRows } from "./report";
 
@@ -14,11 +16,15 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
       name: true,
       code: true,
       mandatoryAlertLimit: true,
+      academicPeriod: { select: { name: true } },
+      ydoPhase: true,
+      ydoStartsOn: true,
       enrollments: {
         where: { archivedAt: null },
         orderBy: [{ fullNameOnList: "asc" }],
         select: {
           id: true,
+          ...ydoEnrollmentFields,
           fullNameOnList: true,
           schoolNumberOnList: true,
           isMandatory: true,
@@ -56,12 +62,13 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
     throw new ApiError(404, "COURSE_NOT_FOUND", "Ders bulunamadı.");
   }
 
+  const getCarry = await resolveYdoCarry(prisma, course.enrollments);
   const rows = buildStudentAttendanceRows(
     course.attendanceSessions.map(({ attendanceRecords, ...attendanceSession }) => ({
       ...attendanceSession,
       records: attendanceRecords,
     })),
-    course.enrollments,
+    course.enrollments.map((enrollment) => ({ ...enrollment, ydoCarriedHours: getCarry(enrollment) })),
     course.mandatoryAlertLimit,
   );
 
@@ -71,9 +78,15 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
       name: course.name,
       code: course.code,
       mandatoryAlertLimit: course.mandatoryAlertLimit,
+      ydoPhase: course.ydoPhase,
+      academicPeriodName: course.academicPeriod?.name ?? null,
     },
     sessions: course.attendanceSessions.map(({ attendanceRecords, ...session }) => ({
       ...session,
+      weekNumber:
+        course.ydoPhase && course.ydoStartsOn && session.sessionDate
+          ? ydoWeekNumber(course.ydoPhase, course.ydoStartsOn, session.sessionDate)
+          : session.weekNumber,
       recordedCount: attendanceRecords.length,
     })),
     rows,

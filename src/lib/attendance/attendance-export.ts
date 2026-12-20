@@ -16,7 +16,7 @@ function sessionColumnLabel(session: CourseAttendanceReport["sessions"][number])
   const day = String(labelDate.getUTCDate()).padStart(2, "0");
   const month = String(labelDate.getUTCMonth() + 1).padStart(2, "0");
   return session.slotType === "CALENDAR_PERIOD"
-    ? `${day}.${month} · ${session.lessonPeriod}. Ders`
+    ? `${session.weekNumber ? `H${session.weekNumber} · ` : ""}${day}.${month} · ${session.lessonPeriod}. Ders`
     : `H${session.weekNumber}.O${session.sessionIndexInWeek} (${day}.${month})`;
 }
 
@@ -69,13 +69,15 @@ export function buildAttendanceWorkbook(
   generatedAt = new Date(),
 ) {
   const sessionHeaders = report.sessions.map(sessionColumnLabel);
+  const isYdo = Boolean(report.course.ydoPhase);
   const headers = [
     "Öğrenci",
     "Öğrenci No",
     "Zorunlu",
+    ...(isYdo ? ["Devreden (saat)", "Bu etaptaki (saat)"] : []),
     ...sessionHeaders,
     "Var",
-    "Yok",
+    isYdo ? "Dönem toplamı (saat)" : "Yok",
     "Katılım Oranı",
   ];
 
@@ -83,6 +85,7 @@ export function buildAttendanceWorkbook(
     sanitizeExcelCell(row.fullNameOnList),
     sanitizeExcelCell(row.schoolNumberOnList),
     row.isMandatory ? "Evet" : "Hayır",
+    ...(isYdo ? [row.ydo?.carried ?? 0, row.ydo?.local ?? 0] : []),
     ...row.statuses.map((status, index) => compactAttendanceCell(status, row.recordDetails[index])),
     row.presentCount,
     row.absentCount,
@@ -119,9 +122,10 @@ export function buildAttendanceWorkbook(
     { wch: 26 },
     { wch: 15 },
     { wch: 10 },
+    ...(isYdo ? [{ wch: 16 }, { wch: 18 }] : []),
     ...report.sessions.map(() => ({ wch: 21 })),
     { wch: 8 },
-    { wch: 8 },
+    { wch: isYdo ? 18 : 8 },
     { wch: 16 },
   ];
   worksheet["!rows"] = [{ hpt: 28 }, { hpt: 20 }, { hpt: 20 }, { hpt: 20 }, { hpt: 10 }, { hpt: 26 }];
@@ -152,7 +156,7 @@ export function buildAttendanceWorkbook(
     }
   }
 
-  const sessionStartIndex = 3;
+  const sessionStartIndex = isYdo ? 5 : 3;
   const sessionEndIndex = sessionStartIndex + sessionHeaders.length - 1;
 
   for (let columnIndex = 0; columnIndex < headers.length; columnIndex += 1) {

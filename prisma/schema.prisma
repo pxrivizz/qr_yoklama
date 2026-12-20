@@ -193,6 +193,9 @@ model Course {
   weeklySessionCount  Int
   totalWeeks          Int
   attendanceMode      CourseAttendanceMode       @default(STANDARD)
+  ydoPhase            Int?
+  ydoStartsOn         DateTime?                  @db.Date
+  ydoEndsOn           DateTime?                  @db.Date
   mandatoryAlertLimit Int?
   archivedAt          DateTime?
   createdAt           DateTime                   @default(now())
@@ -208,21 +211,24 @@ model Course {
   qrScanLogs          QrScanLog[]
   notifications       Notification[]
 
-  @@unique([teacherId, code, branchCode], map: "Course_active_teacher_code_branch_key", where: raw("\"archivedAt\" IS NULL"))
+  @@unique([teacherId, code, branchCode], map: "Course_active_teacher_code_branch_key", where: raw("\"archivedAt\" IS NULL AND \"ydoPhase\" IS NULL"))
+  @@unique([teacherId, code, branchCode, academicPeriodId, ydoPhase], map: "Course_ydo_block_key", where: raw("\"archivedAt\" IS NULL AND \"ydoPhase\" IS NOT NULL"))
   @@index([teacherId])
   @@index([academicPeriodId])
+  @@index([academicPeriodId, ydoPhase])
   @@index([archivedAt])
 }
 
 model AcademicPeriod {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  startsOn  DateTime @db.Date
-  endsOn    DateTime @db.Date
-  isActive  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  courses   Course[]
+  id             String       @id @default(cuid())
+  name           String       @unique
+  startsOn       DateTime     @db.Date
+  endsOn         DateTime     @db.Date
+  isActive       Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  courses        Course[]
+  ydoEnrollments Enrollment[] @relation("YdoPeriodEnrollments")
 
   @@unique([isActive], map: "AcademicPeriod_single_active_key", where: raw("\"isActive\" = true"))
   @@index([isActive])
@@ -275,28 +281,39 @@ model CourseScheduleSlot {
 }
 
 model Enrollment {
-  id                   String                  @id @default(cuid())
-  courseId             String
-  fullNameOnList       String
-  normalizedNameOnList String
-  schoolNumberOnList   String
-  isMandatory          Boolean                 @default(false)
-  matchedUserId        String?
-  matchedAt            DateTime?
-  archivedAt           DateTime?
-  createdAt            DateTime                @default(now())
-  updatedAt            DateTime                @updatedAt
-  course               Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  matchedUser          User?                   @relation("MatchedStudent", fields: [matchedUserId], references: [id], onDelete: SetNull)
-  attendanceRecords    AttendanceRecord[]
-  deviceClaims         AttendanceDeviceClaim[]
-  attendanceAttempts   AttendanceAttempt[]
-  qrScanLogs           QrScanLog[]
+  id                    String                  @id @default(cuid())
+  courseId              String
+  ydoPeriodId           String?
+  ydoPhase              Int?
+  ydoSourceEnrollmentId String?
+  ydoCarriedHours       Int?
+  ydoCarriedOverride    Int?
+  ydoLocalAdjustment    Int                     @default(0)
+  fullNameOnList        String
+  normalizedNameOnList  String
+  schoolNumberOnList    String
+  isMandatory           Boolean                 @default(false)
+  matchedUserId         String?
+  matchedAt             DateTime?
+  archivedAt            DateTime?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  course                Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  ydoPeriod             AcademicPeriod?         @relation("YdoPeriodEnrollments", fields: [ydoPeriodId], references: [id], onDelete: Restrict)
+  ydoSourceEnrollment   Enrollment?             @relation("YdoEnrollmentTransfer", fields: [ydoSourceEnrollmentId], references: [id], onDelete: Restrict)
+  ydoDerivedEnrollments Enrollment[]            @relation("YdoEnrollmentTransfer")
+  matchedUser           User?                   @relation("MatchedStudent", fields: [matchedUserId], references: [id], onDelete: SetNull)
+  attendanceRecords     AttendanceRecord[]
+  deviceClaims          AttendanceDeviceClaim[]
+  attendanceAttempts    AttendanceAttempt[]
+  qrScanLogs            QrScanLog[]
 
   @@unique([courseId, schoolNumberOnList])
+  @@unique([ydoPeriodId, schoolNumberOnList, ydoPhase], map: "Enrollment_ydo_student_phase_key", where: raw("\"archivedAt\" IS NULL AND \"ydoPeriodId\" IS NOT NULL"))
   @@index([courseId, normalizedNameOnList])
   @@index([matchedUserId])
   @@index([courseId, archivedAt])
+  @@index([ydoSourceEnrollmentId])
 }
 
 model AttendanceSession {

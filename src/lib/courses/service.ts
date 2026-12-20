@@ -10,6 +10,12 @@ import { DEFAULT_ATTENDANCE_POLICY, type AttendancePolicy } from "@/lib/attendan
 import type { ParsedEnrollmentRow } from "@/lib/enrollments/excel-parser";
 import { importEnrollments } from "@/lib/enrollments/service";
 import { courseAccessWhere } from "@/lib/courses/permissions";
+import {
+  closeEarlierYdoBlocks,
+  getYdoBlockFields,
+  lockYdoPeriod,
+  resolveYdoPeriod,
+} from "@/lib/ydo/service";
 
 import { courseNameWithoutBranch, importedCourseName } from "./imported-course-name";
 import type { CreateCourseInput, UpdateCourseInput } from "./schema";
@@ -26,6 +32,13 @@ const courseSelect = {
   weeklySessionCount: true,
   totalWeeks: true,
   attendanceMode: true,
+  academicPeriodId: true,
+  academicPeriod: {
+    select: { id: true, name: true, startsOn: true, endsOn: true },
+  },
+  ydoPhase: true,
+  ydoStartsOn: true,
+  ydoEndsOn: true,
   mandatoryAlertLimit: true,
   createdAt: true,
   updatedAt: true,
@@ -166,7 +179,10 @@ export async function createTeacherCourse(
   context: RequestContext,
   enrollments?: ParsedEnrollmentRow[],
 ) {
-  const { preparatoryDayPlans, scheduleSlots, attendancePolicy, ...courseInput } = input;
+  const { preparatoryDayPlans, scheduleSlots, attendancePolicy, ydo, ...courseInput } = input;
+  if (input.attendanceMode === "PREPARATORY" && !ydo) {
+    throw new ApiError(422, "YDO_BLOCK_REQUIRED", "Hazırlık dersi için etap bilgilerini girin.");
+  }
   const normalizedScheduleSlots =
     input.attendanceMode === "STANDARD"
       ? (scheduleSlots ?? []).map((slot) => ({
@@ -187,9 +203,26 @@ export async function createTeacherCourse(
       where: { isActive: true },
       select: { id: true },
     });
+    let ydoData:
+      | { academicPeriodId: string; ydoPhase: number; ydoStartsOn: Date; ydoEndsOn: Date }
+      | undefined;
+    if (ydo) {
+      const period = await resolveYdoPeriod(tx, activePeriod?.id);
+      await lockYdoPeriod(tx, period.id);
+      const block = await getYdoBlockFields(tx, ydo, period.id);
+      await closeEarlierYdoBlocks(tx, block);
+      ydoData = {
+        academicPeriodId: block.academicPeriodId,
+        ydoPhase: block.ydoPhase,
+        ydoStartsOn: block.ydoStartsOn,
+        ydoEndsOn: block.ydoEndsOn,
+      };
+    }
     const created = await tx.course.create({
       data: {
         ...courseInput,
+        ...ydoData,
+        totalWeeks: ydoData ? 8 : courseInput.totalWeeks,
         name: courseInput.branchCode
           ? (importedCourseName(courseNameWithoutBranch(courseInput.name), courseInput.branchCode) ?? courseInput.name)
           : courseInput.name,
@@ -202,7 +235,7 @@ export async function createTeacherCourse(
           : undefined,
         mandatoryAlertLimit: input.mandatoryAlertLimit ?? null,
         teacherId,
-        academicPeriodId: activePeriod?.id,
+        academicPeriodId: ydoData?.academicPeriodId ?? activePeriod?.id,
         members: { create: { userId: teacherId, role: "OWNER" } },
         attendancePolicy: { create: effectiveAttendancePolicy },
       },
@@ -245,6 +278,27 @@ export async function updateTeacherCourse(
     }
 
     const nextAttendanceMode = input.attendanceMode ?? current.attendanceMode;
+    if (current.ydoPhase && (input.ydo || nextAttendanceMode !== "PREPARATORY")) {
+      throw new ApiError(409, "YDO_BLOCK_LOCKED", "YDO etap bağlantısı değiştirilemez.");
+    }
+    if (input.ydo && nextAttendanceMode !== "PREPARATORY") {
+      throw new ApiError(422, "YDO_REQUIRES_PREPARATORY", "YDO etabı yalnızca hazırlık derslerinde seçilebilir.");
+    }
+    let ydoUpdate:
+      | { academicPeriodId: string; ydoPhase: number; ydoStartsOn: Date; ydoEndsOn: Date }
+      | undefined;
+    if (input.ydo) {
+      const period = await resolveYdoPeriod(tx, current.academicPeriodId);
+      await lockYdoPeriod(tx, period.id);
+      const block = await getYdoBlockFields(tx, input.ydo, period.id);
+      await closeEarlierYdoBlocks(tx, block);
+      ydoUpdate = {
+        academicPeriodId: block.academicPeriodId,
+        ydoPhase: block.ydoPhase,
+        ydoStartsOn: block.ydoStartsOn,
+        ydoEndsOn: block.ydoEndsOn,
+      };
+    }
     const nextPlans = input.preparatoryDayPlans ?? current.preparatoryDayPlans;
     if (nextAttendanceMode === "PREPARATORY" && nextPlans.length !== 5) {
       throw new ApiError(
@@ -296,6 +350,7 @@ export async function updateTeacherCourse(
     delete courseUpdate.preparatoryDayPlans;
     delete courseUpdate.scheduleSlots;
     delete courseUpdate.attendancePolicy;
+    delete courseUpdate.ydo;
     const normalizedUpdateSlots =
       nextAttendanceMode === "STANDARD" && input.scheduleSlots !== undefined
         ? input.scheduleSlots.map((slot) => ({
@@ -308,6 +363,7 @@ export async function updateTeacherCourse(
       where: { id: courseId },
       data: {
         ...courseUpdate,
+        ...ydoUpdate,
         weeklySessionCount: nextWeeklySessionCount,
         preparatoryDayPlans: nextAttendanceMode === "PREPARATORY"
           ? {

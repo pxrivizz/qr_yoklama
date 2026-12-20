@@ -11,7 +11,11 @@ import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
 
-export function CourseCreateModal() {
+export function CourseCreateModal({
+  activePeriod,
+}: {
+  activePeriod?: { name: string; startsOn: string } | null;
+}) {
   const [open, setOpen] = useState(false);
   const [preparedImport, setPreparedImport] = useState<PreparedCourseImport>();
 
@@ -41,6 +45,7 @@ export function CourseCreateModal() {
               code: preparedImport?.metadata?.courseCode,
               branchCode: preparedImport?.metadata?.branchCode?.replace(/^şube\s+/iu, "").trim(),
             }}
+            activePeriod={activePeriod}
             enrollmentFile={preparedImport?.file}
             importedStudentCount={preparedImport?.summary.valid}
             onSaved={closeModal}

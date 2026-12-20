@@ -10,6 +10,9 @@ import { ButtonLink } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
 import { getTeacherCourse } from "@/lib/courses/service";
 import { requireTeacher } from "@/lib/auth/authorization";
+import { listAcademicPeriods } from "@/lib/academic-periods/service";
+import { parseSessionDate, todayInIstanbul } from "@/lib/attendance/slot";
+import { isInYdoDateRange } from "@/lib/ydo/service";
 import { CourseMembersManager } from "@/components/teacher/course-members-manager";
 
 type PageProps = {
@@ -20,13 +23,18 @@ export default async function CourseSettingsPage({ params }: PageProps) {
   const teacher = await requireTeacher();
 
   const { courseId } = await params;
-  const course = await getTeacherCourse(teacher.id, courseId);
+  const [course, periods] = await Promise.all([
+    getTeacherCourse(teacher.id, courseId),
+    listAcademicPeriods(),
+  ]);
 
   if (!course) redirect("/ogretmen");
 
+  const activePeriod = periods.find((period) => period.isActive);
   const currentRole = course.members.find((member) => member.user.id === teacher.id)?.role;
   const canManageCourse = currentRole === "OWNER" || currentRole === "INSTRUCTOR";
   const canManageAttendance = canManageCourse || currentRole === "ASSISTANT";
+  const canStartAttendance = canManageAttendance && isInYdoDateRange(course, parseSessionDate(todayInIstanbul()));
 
   return (
     <PageContainer>
@@ -41,7 +49,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
           </div>
           <div className="flex max-w-xl flex-wrap gap-2 sm:justify-end">
             <ButtonLink href={`/ogretmen/ders/${course.id}/rapor`} variant="secondary">
-              Yoklama raporu
+              {course.ydoPhase ? "Devamsızlık" : "Yoklama raporu"}
             </ButtonLink>
             {canManageAttendance && (
               <ButtonLink href={`/ogretmen/ders/${course.id}/ogrenciler`} variant="secondary">
@@ -52,7 +60,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
               <ButtonLink href={`/ogretmen/ders/${course.id}/yoklama`}>
                 Yoklamaya dön
               </ButtonLink>
-            ) : canManageAttendance ? (
+            ) : canStartAttendance ? (
               <AttendanceStartModal
                 courseId={course.id}
                 courseName={course.name}
@@ -61,6 +69,8 @@ export default async function CourseSettingsPage({ params }: PageProps) {
                 totalWeeks={course.totalWeeks}
                 weeklySessionCount={course.weeklySessionCount}
                 completedSessions={course.completedSessions}
+                ydoPhase={course.ydoPhase}
+                ydoStartsOn={course.ydoStartsOn}
               />
             ) : null}
             {canManageAttendance && (
@@ -77,7 +87,14 @@ export default async function CourseSettingsPage({ params }: PageProps) {
               <h2 className="font-h3 text-h3 text-on-surface">Ders ayarları</h2>
               <p className="mt-1 font-body-md text-body-md text-on-surface-variant">Konum, ağ kuralları ve oturum planlaması.</p>
               <div className="mt-5">
-                <CourseForm course={course} />
+                <CourseForm
+                  course={course}
+                  activePeriod={
+                    activePeriod
+                      ? { name: activePeriod.name, startsOn: activePeriod.startsOn.toISOString().slice(0, 10) }
+                      : null
+                  }
+                />
               </div>
             </Card>
           )}

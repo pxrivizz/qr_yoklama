@@ -85,6 +85,8 @@ export function DashboardAttendancePicker({ courses }: { courses: AttendanceCour
           weeklySessionCount={course.weeklySessionCount}
           completedSessions={course.completedSessions}
           initialCalendarSlot={course.initialCalendarSlot}
+          ydoPhase={course.ydoPhase}
+          ydoStartsOn={course.ydoStartsOn}
           renderTrigger={(onOpen) => <StartAttendanceButton onClick={onOpen} />}
         />
       ) : (

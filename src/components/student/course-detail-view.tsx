@@ -149,8 +149,13 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
               {summary.totalAbsenceCount}
             </dd>
             <dd className="mt-0.5 text-xs text-on-surface-variant">
-              {summary.hasLimit ? `Sınır: ${summary.limit} oturum` : "Sınır belirtilmedi"}
+              {summary.hasLimit ? `Sınır: ${summary.limit} ${summary.ydo ? "ders saati" : "oturum"}` : "Sınır belirtilmedi"}
             </dd>
+            {summary.ydo && (
+              <dd className="text-xs text-on-surface-variant">
+                Devreden {summary.ydo.carried} · Bu etapta {summary.ydo.local} saat
+              </dd>
+            )}
           </div>
 
           <div className="border-b border-l border-outline-variant px-4 py-5 sm:border-b-0 sm:px-5">
@@ -172,7 +177,7 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
                 : "text-on-surface",
             )}>
               {summary.hasLimit && summary.remainingAllowance !== null
-                ? `${summary.remainingAllowance} oturum`
+                ? `${summary.remainingAllowance} ${summary.ydo ? "ders saati" : "oturum"}`
                 : "Belirtilmedi"}
             </dd>
             <dd className="mt-0.5 text-xs text-on-surface-variant">

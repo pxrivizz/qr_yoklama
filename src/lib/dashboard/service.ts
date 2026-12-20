@@ -12,6 +12,8 @@ import {
 import { absenceContribution } from "@/lib/attendance/status";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
+import { ydoAbsenceTotals } from "@/lib/ydo/absence";
+import { isInYdoDateRange, resolveYdoCarry, ydoCourseDates, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 export async function getTeacherDashboardData(
   teacherId: string,
@@ -33,6 +35,8 @@ export async function getTeacherDashboardData(
       weeklySessionCount: true,
       totalWeeks: true,
       attendanceMode: true,
+      ...ydoCourseDates,
+      ydoPhase: true,
       preparatoryDayPlans: {
         orderBy: { weekday: "asc" },
         select: { weekday: true, lessonCount: true },
@@ -44,7 +48,7 @@ export async function getTeacherDashboardData(
       mandatoryAlertLimit: true,
       enrollments: {
         where: { archivedAt: null, isMandatory: true },
-        select: { id: true },
+        select: { id: true, ...ydoEnrollmentFields },
       },
       attendanceSessions: {
         where: { status: { in: ["ACTIVE", "CLOSED"] } },
@@ -65,12 +69,14 @@ export async function getTeacherDashboardData(
     },
   });
 
+  const todayDate = parseSessionDate(today);
+  const getCarry = await resolveYdoCarry(prisma, courses.flatMap((course) => course.enrollments));
   let alertStudentCount = 0;
   const summaries = courses.map((course) => {
     const closed = course.attendanceSessions.filter((session) => session.status === "CLOSED");
     const active = course.attendanceSessions.find((session) => session.status === "ACTIVE");
 
-    if (course.mandatoryAlertLimit && course.mandatoryAlertLimit > 0) {
+    if (course.mandatoryAlertLimit && course.mandatoryAlertLimit > 0 && isInYdoDateRange(course, todayDate)) {
       const nonAbsentByEnrollment = new Map<string, number>();
       for (const session of closed) {
         for (const record of session.attendanceRecords) {
@@ -83,7 +89,10 @@ export async function getTeacherDashboardData(
       const limit = course.mandatoryAlertLimit;
       alertStudentCount += course.enrollments.filter((enrollment) => {
         const count = closed.length - (nonAbsentByEnrollment.get(enrollment.id) ?? 0);
-        return count >= limit;
+        const total = enrollment.ydoPeriodId
+          ? ydoAbsenceTotals(count, { ...enrollment, ydoCarriedHours: getCarry(enrollment) }).total
+          : count;
+        return total >= limit;
       }).length;
     }
 
@@ -92,6 +101,9 @@ export async function getTeacherDashboardData(
       name: course.name,
       code: course.code,
       attendanceMode: course.attendanceMode,
+      ydoStartsOn: course.ydoStartsOn,
+      ydoPhase: course.ydoPhase,
+      ydoEndsOn: course.ydoEndsOn,
       preparatoryDayPlans: course.preparatoryDayPlans,
       scheduleSlots: course.scheduleSlots ?? [],
       totalWeeks: course.totalWeeks,
@@ -122,6 +134,7 @@ export async function getTeacherDashboardData(
   const todayPreparatoryCourses = summaries
     .filter((course) => course.attendanceMode === "PREPARATORY")
     .flatMap((course) => {
+      if (!isInYdoDateRange(course, todayDate)) return [];
       const lessonCount = lessonCountForDate(course.preparatoryDayPlans, today);
       if (lessonCount === 0) return [];
 
@@ -180,6 +193,7 @@ export async function getTeacherDashboardData(
     const scheduled = summaries
       .flatMap((course) => {
         if (course.attendanceMode === "PREPARATORY") {
+          if (!isInYdoDateRange(course, nextDate)) return [];
           const lessonCount = lessonCountForDate(course.preparatoryDayPlans, date);
           return lessonCount > 0
             ? [{

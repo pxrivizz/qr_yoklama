@@ -1,5 +1,6 @@
 import type { AttendanceStatus } from "@/generated/prisma/enums";
 import { absenceContribution, countsAsAttended } from "@/lib/attendance/status";
+import { ydoAbsenceTotals } from "@/lib/ydo/absence";
 
 type ReportSession = {
   id: string;
@@ -24,6 +25,10 @@ type ReportEnrollment = {
   fullNameOnList: string;
   schoolNumberOnList: string;
   isMandatory: boolean;
+  ydoPeriodId?: string | null;
+  ydoCarriedHours?: number | null;
+  ydoCarriedOverride?: number | null;
+  ydoLocalAdjustment?: number;
   matchedUser?: {
     image: string | null;
   } | null;
@@ -38,6 +43,7 @@ export type StudentAttendanceReportRow = ReportEnrollment & {
   } | null>;
   presentCount: number;
   absentCount: number;
+  ydo?: ReturnType<typeof ydoAbsenceTotals>;
   attendanceRate: number;
   alert: boolean;
 };
@@ -66,10 +72,12 @@ export function buildStudentAttendanceRows(
         : null;
     });
     const presentCount = statuses.filter(countsAsAttended).length;
-    const absentCount = statuses.reduce(
+    const rawAbsences = statuses.reduce(
       (total, status) => total + absenceContribution(status),
       0,
     );
+    const ydo = enrollment.ydoPeriodId ? ydoAbsenceTotals(rawAbsences, enrollment) : undefined;
+    const absentCount = ydo?.total ?? rawAbsences;
     const attendanceRate =
       sessions.length === 0 ? 0 : Math.round(((presentCount) / sessions.length) * 100);
 
@@ -79,6 +87,7 @@ export function buildStudentAttendanceRows(
       recordDetails,
       presentCount,
       absentCount,
+      ydo,
       attendanceRate,
       alert:
         enrollment.isMandatory &&

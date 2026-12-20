@@ -6,6 +6,13 @@ import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
 import { calculateAbsenceLimitStatus } from "@/lib/attendance/absence-limit";
 import { absenceContribution, countsAsAttended } from "@/lib/attendance/status";
+import { ydoAbsenceTotals } from "@/lib/ydo/absence";
+import {
+  getYdoTransferRows,
+  lockYdoPeriod,
+  resolveYdoCarry,
+  ydoEnrollmentFields,
+} from "@/lib/ydo/service";
 
 import type { ParsedEnrollmentRow } from "./excel-parser";
 import { normalizePersonName } from "@/lib/students/name";
@@ -13,13 +20,14 @@ import { courseAccessWhere, requireCoursePermission } from "@/lib/courses/permis
 
 export type EnrollmentPreviewRow = ParsedEnrollmentRow & {
   action: "CREATE" | "UPDATE" | "ERROR";
+  transfer?: { hours: number | null; branch: string | null; fromPhase: number | null };
 };
 
 async function assertOwnedCourse(teacherId: string, courseId: string) {
   await requireCoursePermission(teacherId, courseId, "ENROLLMENT_MANAGE");
   return prisma.course.findUniqueOrThrow({
     where: { id: courseId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, academicPeriodId: true, ydoPhase: true },
   });
 }
 
@@ -31,7 +39,7 @@ export async function previewEnrollments(
 ) {
   const course = await db.course.findFirst({
     where: { id: courseId, ...courseAccessWhere(teacherId, "ENROLLMENT_MANAGE") },
-    select: { id: true },
+    select: { id: true, academicPeriodId: true, ydoPhase: true, ydoStartsOn: true },
   });
   if (!course) throw new ApiError(404, "COURSE_NOT_FOUND", "Ders bulunamadı.");
 
@@ -43,10 +51,30 @@ export async function previewEnrollments(
     select: { schoolNumberOnList: true },
   });
   const existingNumbers = new Set(existing.map((row) => row.schoolNumberOnList));
-  const previewRows: EnrollmentPreviewRow[] = rows.map((row) => ({
-    ...row,
-    action: row.errors.length ? "ERROR" : existingNumbers.has(row.schoolNumber) ? "UPDATE" : "CREATE",
-  }));
+  const transfers = course.academicPeriodId && course.ydoPhase && course.ydoStartsOn
+    ? await getYdoTransferRows(
+        db,
+        {
+          academicPeriodId: course.academicPeriodId,
+          ydoPhase: course.ydoPhase,
+          ydoStartsOn: course.ydoStartsOn,
+        },
+        rows.filter((row) => row.errors.length === 0).map((row) => row.schoolNumber),
+        courseId,
+      )
+    : undefined;
+  const previewRows: EnrollmentPreviewRow[] = rows.map((row) => {
+    const transfer = transfers?.get(row.schoolNumber);
+    const errors = transfer?.error ? [...row.errors, transfer.error] : row.errors;
+    return {
+      ...row,
+      errors,
+      transfer: transfer
+        ? { hours: transfer.hours, branch: transfer.branch, fromPhase: transfer.fromPhase }
+        : undefined,
+      action: errors.length ? "ERROR" : existingNumbers.has(row.schoolNumber) ? "UPDATE" : "CREATE",
+    };
+  });
 
   const validRows = previewRows.filter((row) => row.action !== "ERROR");
   const mandatoryCount = validRows.filter((row) => row.isMandatory).length;
@@ -54,6 +82,9 @@ export async function previewEnrollments(
 
   return {
     rows: previewRows,
+    transfers,
+    ydoPeriodId: course.ydoPhase ? course.academicPeriodId : null,
+    ydoPhase: course.ydoPhase,
     summary: {
       total: previewRows.length,
       valid: validRows.length,
@@ -74,6 +105,13 @@ export async function importEnrollments(
   transaction?: Prisma.TransactionClient,
 ) {
   async function runImport(tx: Prisma.TransactionClient) {
+    const course = await tx.course.findFirst({
+      where: { id: courseId, ...courseAccessWhere(teacherId, "ENROLLMENT_MANAGE") },
+      select: { academicPeriodId: true, ydoPhase: true },
+    });
+    if (course?.academicPeriodId && course.ydoPhase) {
+      await lockYdoPeriod(tx, course.academicPeriodId);
+    }
     const preview = await previewEnrollments(teacherId, courseId, rows, tx);
     if (preview.summary.invalid > 0) {
       throw new ApiError(
@@ -87,7 +125,7 @@ export async function importEnrollments(
     const [existingEnrollments, studentCandidates] = await Promise.all([
       tx.enrollment.findMany({
         where: { courseId, schoolNumberOnList: { in: schoolNumbers } },
-        select: { schoolNumberOnList: true, matchedUserId: true },
+        select: { schoolNumberOnList: true, matchedUserId: true, ydoSourceEnrollmentId: true },
       }),
       tx.user.findMany({
         where: { roles: { has: "STUDENT" }, schoolNumber: { in: schoolNumbers } },
@@ -113,6 +151,11 @@ export async function importEnrollments(
       );
       const matchedStudent = candidates?.length === 1 ? candidates[0] : undefined;
       const shouldAutoMatch = !existingEnrollment?.matchedUserId && matchedStudent;
+      const transfer = preview.transfers?.get(row.schoolNumber);
+      const shouldLinkSource =
+        Boolean(preview.ydoPeriodId) &&
+        !existingEnrollment?.ydoSourceEnrollmentId &&
+        Boolean(transfer?.sourceId);
       const enrollment = await tx.enrollment.upsert({
         where: {
           courseId_schoolNumberOnList: {
@@ -122,6 +165,10 @@ export async function importEnrollments(
         },
         create: {
           courseId,
+          ydoPeriodId: preview.ydoPeriodId,
+          ydoPhase: preview.ydoPhase,
+          ydoCarriedHours: transfer?.hours,
+          ydoSourceEnrollmentId: transfer?.sourceId,
           fullNameOnList: row.fullName,
           normalizedNameOnList: row.normalizedName,
           schoolNumberOnList: row.schoolNumber,
@@ -133,6 +180,9 @@ export async function importEnrollments(
           fullNameOnList: row.fullName,
           normalizedNameOnList: row.normalizedName,
           isMandatory: row.isMandatory,
+          ...(shouldLinkSource
+            ? { ydoSourceEnrollmentId: transfer?.sourceId, ydoCarriedHours: transfer?.hours }
+            : {}),
           matchedUserId: shouldAutoMatch ? matchedStudent.id : undefined,
           matchedAt: shouldAutoMatch ? new Date() : undefined,
           archivedAt: null,
@@ -186,6 +236,7 @@ export type CourseStudentItem = {
     totalSessions: number;
     attendedCount: number;
     absentCount: number;
+    ydo?: { carried: number; local: number; total: number };
     attendanceRate: number;
     isFailed: boolean;
     isAtLimit: boolean;
@@ -202,6 +253,7 @@ export type CourseStudentsData = {
     weeklySessionCount: number;
     totalWeeks: number;
     totalClosedSessions: number;
+    ydoPhase: number | null;
   };
   students: CourseStudentItem[];
   summary: {
@@ -225,6 +277,7 @@ export async function getCourseStudents(
       name: true,
       code: true,
       mandatoryAlertLimit: true,
+      ydoPhase: true,
       weeklySessionCount: true,
       totalWeeks: true,
       attendanceSessions: {
@@ -236,6 +289,7 @@ export async function getCourseStudents(
         orderBy: [{ fullNameOnList: "asc" }],
         select: {
           id: true,
+          ...ydoEnrollmentFields,
           fullNameOnList: true,
           schoolNumberOnList: true,
           isMandatory: true,
@@ -266,16 +320,21 @@ export async function getCourseStudents(
 
   const totalClosedSessions = course.attendanceSessions.length;
 
+  const getCarry = await resolveYdoCarry(prisma, course.enrollments);
   const students: CourseStudentItem[] = course.enrollments.map((enrollment) => {
     const attendedCount = enrollment.attendanceRecords.filter((record) => countsAsAttended(record.status)).length;
     const recordedAbsence = enrollment.attendanceRecords.reduce(
       (total, record) => total + absenceContribution(record.status),
       0,
     );
-    const absentCount = recordedAbsence + Math.max(
+    const rawAbsences = recordedAbsence + Math.max(
       0,
       totalClosedSessions - enrollment.attendanceRecords.length,
     );
+    const ydo = enrollment.ydoPeriodId
+      ? ydoAbsenceTotals(rawAbsences, { ...enrollment, ydoCarriedHours: getCarry(enrollment) })
+      : undefined;
+    const absentCount = ydo?.total ?? rawAbsences;
     const attendanceRate =
       totalClosedSessions > 0
         ? Math.round((attendedCount / totalClosedSessions) * 100)
@@ -300,6 +359,7 @@ export async function getCourseStudents(
         totalSessions: totalClosedSessions,
         attendedCount,
         absentCount,
+        ydo,
         attendanceRate,
         isFailed,
         isAtLimit,
@@ -329,6 +389,7 @@ export async function getCourseStudents(
       weeklySessionCount: course.weeklySessionCount,
       totalWeeks: course.totalWeeks,
       totalClosedSessions,
+      ydoPhase: course.ydoPhase,
     },
     students,
     summary,
@@ -345,7 +406,7 @@ export async function addCourseStudent(
   },
   context: RequestContext,
 ) {
-  await assertOwnedCourse(teacherId, courseId);
+  const course = await assertOwnedCourse(teacherId, courseId);
 
   const fullName = data.fullName.trim();
   const schoolNumber = data.schoolNumber.trim();
@@ -364,6 +425,19 @@ export async function addCourseStudent(
       },
     },
   });
+
+  if (course.academicPeriodId && course.ydoPhase && (!existing || existing.archivedAt)) {
+    await importEnrollments(
+      teacherId,
+      courseId,
+      [{ rowNumber: 1, fullName, normalizedName, schoolNumber, isMandatory, errors: [] }],
+      context,
+    );
+    return prisma.enrollment.findUniqueOrThrow({
+      where: { courseId_schoolNumberOnList: { courseId, schoolNumberOnList: schoolNumber } },
+      include: { matchedUser: { select: { id: true, name: true, email: true, image: true, schoolNumber: true } } },
+    });
+  }
 
   if (existing) {
     if (!existing.archivedAt) {
@@ -498,6 +572,9 @@ export async function updateCourseStudent(
   }
 
   if (newSchoolNumber !== current.schoolNumberOnList) {
+    if (current.ydoPeriodId) {
+      throw new ApiError(409, "YDO_STUDENT_NUMBER_LOCKED", "YDO aktarımına bağlı öğrenci numarası değiştirilemez.");
+    }
     const duplicate = await prisma.enrollment.findUnique({
       where: {
         courseId_schoolNumberOnList: {

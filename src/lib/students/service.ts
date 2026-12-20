@@ -4,8 +4,11 @@ import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
 import { calculateAbsenceLimitStatus, type AbsenceLimitLevel } from "@/lib/attendance/absence-limit";
-import { canUseStudentMode } from "@/lib/auth/role-policy";
+import { parseSessionDate, todayInIstanbul } from "@/lib/attendance/slot";
 import { absenceContribution, countsAsAttended } from "@/lib/attendance/status";
+import { canUseStudentMode } from "@/lib/auth/role-policy";
+import { ydoAbsenceTotals } from "@/lib/ydo/absence";
+import { isInYdoDateRange, resolveYdoCarry, ydoCourseDates, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 import { arePersonNamesCompatible, normalizePersonName } from "./name";
 
@@ -63,12 +66,14 @@ export async function listStudentCourses(studentId: string): Promise<StudentCour
     select: {
       id: true,
       isMandatory: true,
+      ...ydoEnrollmentFields,
       course: {
         select: {
           id: true,
           code: true,
           name: true,
           mandatoryAlertLimit: true,
+          ...ydoCourseDates,
           _count: {
             select: {
               attendanceSessions: { where: { status: "CLOSED" } },
@@ -87,7 +92,10 @@ export async function listStudentCourses(studentId: string): Promise<StudentCour
     },
   });
 
-  return enrollments.map((enrollment) => {
+  const today = parseSessionDate(todayInIstanbul());
+  const current = enrollments.filter((enrollment) => isInYdoDateRange(enrollment.course, today));
+  const getCarry = await resolveYdoCarry(prisma, current);
+  return current.map((enrollment) => {
     const totalClosedSessions = enrollment.course._count.attendanceSessions;
     const attendedCount = enrollment.attendanceRecords.filter((r) => countsAsAttended(r.status)).length;
     const recordedAbsence = enrollment.attendanceRecords.reduce(
@@ -95,7 +103,10 @@ export async function listStudentCourses(studentId: string): Promise<StudentCour
       0,
     );
     const recordedCount = enrollment.attendanceRecords.length;
-    const absentCount = recordedAbsence + Math.max(0, totalClosedSessions - recordedCount);
+    const rawAbsences = recordedAbsence + Math.max(0, totalClosedSessions - recordedCount);
+    const absentCount = enrollment.ydoPeriodId
+      ? ydoAbsenceTotals(rawAbsences, { ...enrollment, ydoCarriedHours: getCarry(enrollment) }).total
+      : rawAbsences;
     const limit = enrollment.course.mandatoryAlertLimit;
     const { isFailed, isAtLimit, isNearLimit, limitLevel } =
       calculateAbsenceLimitStatus(absentCount, limit, enrollment.isMandatory);

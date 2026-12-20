@@ -15,6 +15,7 @@ type PreviewRow = {
   rawMandatory?: string;
   action: "CREATE" | "UPDATE" | "ERROR";
   errors: string[];
+  transfer?: { hours: number | null; branch: string | null; fromPhase?: number | null };
 };
 
 type Preview = {
@@ -50,6 +51,7 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
   const [preview, setPreview] = useState<Preview>();
   const [message, setMessage] = useState<{ text: string; variant: "success" | "error" | "info" }>();
   const [pending, setPending] = useState(false);
+  const showYdo = preview?.rows.some((row) => row.transfer);
 
   async function sendFile(endpoint: "preview" | "import") {
     if (!file) {
@@ -181,6 +183,7 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
                 <Th>Okul No</Th>
                 <Th>Alış / Ö.Not</Th>
                 <Th>Sonuç</Th>
+                {showYdo && <Th>YDO devri</Th>}
               </TableHead>
               <TableBody>
                 {preview.rows.slice(0, 50).map((row) => (
@@ -211,6 +214,15 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
                           ? "Yeni kayıt"
                           : "Güncellenecek"}
                     </Td>
+                    {showYdo && (
+                      <Td>
+                        {row.errors.length
+                          ? "—"
+                          : row.transfer?.hours == null
+                            ? "Önceki kayıt yok"
+                            : `${row.transfer.hours} saat${row.transfer.branch ? ` · Şube ${row.transfer.branch}` : ""}${row.transfer.fromPhase ? ` (${row.transfer.fromPhase}. Etap)` : ""}`}
+                      </Td>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

@@ -7,6 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { AttendanceStartModal } from "@/components/teacher/attendance-start-modal";
 import { DeleteCourseButton } from "@/components/teacher/delete-course-button";
 import type { PreparatoryDayPlan } from "@/lib/attendance/slot";
+import { ydoPhaseLabel } from "@/lib/ydo/absence";
 
 type CourseListItemProps = {
   course: {
@@ -25,7 +26,11 @@ type CourseListItemProps = {
       sessionIndexInWeek: number | null;
       sessionDate: string | null;
       lessonPeriod: number | null;
+      startedAt?: string | null;
     }>;
+    academicPeriod?: { name: string } | null;
+    ydoPhase?: number | null;
+    ydoStartsOn?: Date | null;
     allAttendanceSessionCount: number;
     plannedSessionCount: number;
     _count: {
@@ -45,6 +50,12 @@ export function CourseListItem({ course }: CourseListItemProps) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="code">{course.code}</Badge>
+          {course.ydoPhase && (
+            <Badge variant="info">
+              {course.academicPeriod?.name ? `${course.academicPeriod.name} · ` : ""}
+              {ydoPhaseLabel(course.ydoPhase)}
+            </Badge>
+          )}
           {course.hasActiveSession && (
             <span className="font-mono text-xs font-medium text-neutral-600">
               Oturum Açık
@@ -82,6 +93,8 @@ export function CourseListItem({ course }: CourseListItemProps) {
             totalWeeks={course.totalWeeks}
             weeklySessionCount={course.weeklySessionCount}
             completedSessions={course.completedSessions}
+            ydoPhase={course.ydoPhase}
+            ydoStartsOn={course.ydoStartsOn}
             renderTrigger={(onOpen) => (
               <Button type="button" size="sm" onClick={onOpen}>
                 Yoklama başlat
@@ -93,7 +106,7 @@ export function CourseListItem({ course }: CourseListItemProps) {
           Öğrenci listesi
         </ButtonLink>
         <ButtonLink href={`/ogretmen/ders/${course.id}/rapor`} variant="secondary" size="sm">
-          Yoklama geçmişi
+          {course.ydoPhase ? "Devamsızlık" : "Yoklama geçmişi"}
         </ButtonLink>
         <Link
           href={`/ogretmen/ders/${course.id}/manuel`}
