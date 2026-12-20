@@ -1,12 +1,11 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { sessionDateKey } from "@/lib/attendance/slot";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
-import { ydoAbsenceTotals, ydoBlockRange, type YdoActivePeriod } from "./absence";
+import { ydoAbsenceTotals, type YdoActivePeriod } from "./absence";
 import type { ydoAbsenceSchema, YdoBlockInput } from "./schema";
 import type { z } from "zod";
 
@@ -40,37 +39,19 @@ export async function resolveYdoPeriod(
   return period;
 }
 
-/** Ders formu için aktif dönemin tarihleri. */
-export function getYdoActivePeriod(
-  period: { name: string; startsOn: Date; endsOn: Date } | null | undefined,
-): YdoActivePeriod | null {
-  if (!period) return null;
-  return { name: period.name, startsOn: sessionDateKey(period.startsOn), endsOn: sessionDateKey(period.endsOn) };
+/** Ders formu için aktif dönem bilgisi. */
+export function getYdoActivePeriod(period: { name: string } | null | undefined): YdoActivePeriod | null {
+  return period ? { name: period.name } : null;
 }
 
-/** Yeni hazırlık dersinin dönemi ve shuffle aralığı; tarihler dönemden hesaplanır, derste saklanmaz. */
+/** Yeni hazırlık dersinin dönemi ve shuffle listesi. Shuffle'ın tarihi yoktur. */
 export async function getYdoBlockFields(
   db: Pick<Prisma.TransactionClient, "academicPeriod">,
   input: YdoBlockInput,
   periodId?: string | null,
 ) {
   const period = await resolveYdoPeriod(db, periodId);
-  const range = ydoBlockRange(period, input.phase);
-  if (range.isEmpty) {
-    throw new ApiError(
-      422,
-      "YDO_DATE_OUTSIDE_PERIOD",
-      `${period.name} dönemi ${input.phase}. shuffle için yeterince uzun değil.`,
-    );
-  }
-  return {
-    academicPeriodId: period.id,
-    periodName: period.name,
-    ydoPhase: input.phase,
-    ydoStartsOn: range.startsOn,
-    ydoEndsOn: range.endsBefore,
-    weeks: range.weeks,
-  };
+  return { academicPeriodId: period.id, periodName: period.name, ydoPhase: input.phase };
 }
 
 export const ydoEnrollmentFields = {
@@ -82,27 +63,33 @@ export const ydoEnrollmentFields = {
   ydoLocalAdjustment: true,
 } as const;
 
-/** Dersin shuffle aralığını hesaplamak için gereken alanlar (Prisma select). */
-export const ydoCourseDates = {
-  ydoPhase: true,
-  academicPeriod: { select: { startsOn: true, endsOn: true } },
-} as const;
+/** Öğrencinin bir sonraki shuffle listesine aktarılmadığı kayıtlar: güncel liste budur. */
+export const currentYdoEnrollmentWhere = {
+  ydoDerivedEnrollments: { none: { archivedAt: null } },
+} satisfies Prisma.EnrollmentWhereInput;
 
-type YdoDatedCourse = {
-  ydoPhase?: number | null;
-  academicPeriod?: { startsOn: Date; endsOn: Date } | null;
-};
-
-/** Hazırlık dersinin shuffle aralığı; hazırlık değilse null. */
-export function ydoCourseRange(course: YdoDatedCourse) {
-  if (!course.ydoPhase || !course.academicPeriod) return null;
-  const range = ydoBlockRange(course.academicPeriod, course.ydoPhase);
-  return { ydoStartsOn: range.startsOn, ydoEndsOn: range.endsBefore, weeks: range.weeks };
+/**
+ * Dönemde daha sonraki bir shuffle listesi açılmışsa önceki listeler biter.
+ * Dönem başına açık en yüksek shuffle numarasını döndürür.
+ */
+export async function getLatestYdoPhases(periodIds: (string | null)[]) {
+  const ids = [...new Set(periodIds.filter((id): id is string => Boolean(id)))];
+  if (ids.length === 0) return new Map<string, number>();
+  const groups = await prisma.course.groupBy({
+    by: ["academicPeriodId"],
+    where: { academicPeriodId: { in: ids }, ydoPhase: { not: null }, archivedAt: null },
+    _max: { ydoPhase: true },
+  });
+  return new Map(groups.flatMap((group) =>
+    group.academicPeriodId && group._max.ydoPhase ? [[group.academicPeriodId, group._max.ydoPhase] as const] : []));
 }
 
-export function isInYdoDateRange(course: YdoDatedCourse, day: Date) {
-  const range = ydoCourseRange(course);
-  return !range || (day >= range.ydoStartsOn && day < range.ydoEndsOn);
+export function isCurrentYdoCourse(
+  course: { ydoPhase?: number | null; academicPeriodId?: string | null },
+  latestPhases: Map<string, number>,
+) {
+  if (!course.ydoPhase || !course.academicPeriodId) return true;
+  return course.ydoPhase >= (latestPhases.get(course.academicPeriodId) ?? course.ydoPhase);
 }
 
 const absenceCountFields = {
@@ -160,7 +147,7 @@ export type YdoTransferRowInfo = {
 
 export async function getYdoTransferRows(
   db: Pick<DbClient, "enrollment">,
-  block: { academicPeriodId: string; ydoPhase: number; ydoStartsOn: Date },
+  block: { academicPeriodId: string; ydoPhase: number },
   schoolNumbers: string[],
   courseId?: string,
 ) {
@@ -168,7 +155,7 @@ export async function getYdoTransferRows(
     return new Map<string, YdoTransferRowInfo>();
   }
 
-  const priorSession = { status: "CLOSED", sessionDate: { lt: block.ydoStartsOn } } satisfies Prisma.AttendanceSessionWhereInput;
+  const priorSession = { status: "CLOSED" } satisfies Prisma.AttendanceSessionWhereInput;
   const records = await db.enrollment.findMany({
     where: {
       ydoPeriodId: block.academicPeriodId,

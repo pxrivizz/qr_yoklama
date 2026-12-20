@@ -1,7 +1,6 @@
 import "server-only";
 
 import QRCode from "qrcode";
-import type { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/db";
 import { getServerEnv } from "@/lib/env";
@@ -16,7 +15,7 @@ import { buildManualAttendanceRecords } from "@/lib/attendance/manual-state";
 import { getTeacherCourse } from "@/lib/courses/service";
 import { requireCoursePermission } from "@/lib/courses/permissions";
 import { createAttendanceNotifications } from "@/lib/notifications/service";
-import { isInYdoDateRange, ydoCourseDates } from "@/lib/ydo/service";
+import { currentYdoEnrollmentWhere } from "@/lib/ydo/service";
 import type { ManualAttendanceInput } from "@/lib/attendance/manual-schema";
 import type { StartAttendanceSessionInput } from "@/lib/attendance/start-schema";
 import type { ResetAttendanceSessionInput } from "@/lib/attendance/reset-schema";
@@ -51,9 +50,6 @@ function validateCourseSlot(course: AttendanceCourse, input: AttendanceSlot) {
       sessionDate = parseSessionDate(input.sessionDate);
     } catch {
       throw new ApiError(400, "INVALID_SESSION_DATE", "Geçerli bir yoklama tarihi seçin.");
-    }
-    if (!isInYdoDateRange(course, sessionDate)) {
-      throw new ApiError(409, "YDO_DATE_OUTSIDE_BLOCK", "Bu tarih dersin YDO shuffle listesinin dışında.");
     }
     const lessonCount = lessonCountForDate(course.preparatoryDayPlans, sessionDate);
     if (lessonCount === 0) {
@@ -115,19 +111,6 @@ function slotWhere(courseId: string, slot: ReturnType<typeof validateCourseSlot>
       };
 }
 
-async function assertYdoSlotInTransaction(
-  tx: Prisma.TransactionClient,
-  course: AttendanceCourse,
-  date: Date | null,
-  live = false,
-) {
-  if (!course.ydoPhase || !course.academicPeriodId || !date) return;
-  const current = await tx.course.findUniqueOrThrow({ where: { id: course.id }, select: ydoCourseDates });
-  if (!isInYdoDateRange(current, date) || (live && !isInYdoDateRange(current, parseSessionDate(todayInIstanbul())))) {
-    throw new ApiError(409, "YDO_DATE_OUTSIDE_BLOCK", "Yoklama tarihi dersin geçerli YDO shuffle listesi içinde olmalıdır.");
-  }
-}
-
 export async function startAttendanceSession(
   teacherId: string,
   courseId: string,
@@ -138,7 +121,6 @@ export async function startAttendanceSession(
   const slot = validateCourseSlot(course, input);
 
   const session = await prisma.$transaction(async (tx) => {
-    await assertYdoSlotInTransaction(tx, course, slot.sessionDate, true);
     const existing = await tx.attendanceSession.findFirst({
       where: { courseId, status: "ACTIVE" },
       select: { id: true },
@@ -487,9 +469,7 @@ export async function getManualAttendanceRoster(teacherId: string, courseId: str
     ? {
         sessionDate: selectedSession?.sessionDate
           ? sessionDateKey(selectedSession.sessionDate)
-          : course.ydoStartsOn && sessionDateKey(course.ydoStartsOn) > todayInIstanbul()
-            ? sessionDateKey(course.ydoStartsOn)
-            : todayInIstanbul(),
+          : todayInIstanbul(),
         lessonPeriod: selectedSession?.lessonPeriod ?? 1,
       }
     : {
@@ -605,7 +585,6 @@ export async function createManualAttendanceSession(
 
   const now = new Date();
   return prisma.$transaction(async (tx) => {
-    await assertYdoSlotInTransaction(tx, course, slot.sessionDate);
     if (course.ydoPhase) {
       const currentRoster = await tx.enrollment.findMany({
         where: { courseId, archivedAt: null },
@@ -755,7 +734,7 @@ export type StudentActiveSessionItem = {
 
 export async function getStudentActiveSessions(studentId: string): Promise<StudentActiveSessionItem[]> {
   const enrollments = await prisma.enrollment.findMany({
-    where: { matchedUserId: studentId, archivedAt: null, course: { archivedAt: null } },
+    where: { matchedUserId: studentId, archivedAt: null, course: { archivedAt: null }, ...currentYdoEnrollmentWhere },
     select: {
       id: true,
       courseId: true,
@@ -764,7 +743,6 @@ export async function getStudentActiveSessions(studentId: string): Promise<Stude
           id: true,
           name: true,
           code: true,
-          ...ydoCourseDates,
           attendanceSessions: {
             where: { status: "ACTIVE" },
             orderBy: { startedAt: "desc" },
@@ -796,10 +774,7 @@ export async function getStudentActiveSessions(studentId: string): Promise<Stude
   });
 
   const activeSessions: StudentActiveSessionItem[] = [];
-  const today = parseSessionDate(todayInIstanbul());
-
   for (const enrollment of enrollments) {
-    if (!isInYdoDateRange(enrollment.course, today)) continue;
     const session = enrollment.course.attendanceSessions[0];
     if (!session) continue;
 

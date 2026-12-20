@@ -16,7 +16,7 @@ import {
 } from "@/lib/attendance/slot";
 import { courseNameWithoutBranch } from "@/lib/courses/imported-course-name";
 import { DEFAULT_CAMPUS_LOCATION } from "@/lib/locations/campus-locations";
-import { YDO_PHASES, ydoBlockRange, ydoPhaseLabel, type YdoActivePeriod, type YdoPhaseNumber } from "@/lib/ydo/absence";
+import { YDO_PHASES, ydoPhaseLabel, type YdoActivePeriod, type YdoPhaseNumber } from "@/lib/ydo/absence";
 import { ydoBlockSchema } from "@/lib/ydo/schema";
 
 type VerificationMode = "REQUIRED" | "DISABLED";
@@ -35,7 +35,6 @@ type EditableCourse = {
   attendanceMode: "STANDARD" | "PREPARATORY";
   academicPeriod?: { name: string } | null;
   ydoPhase?: number | null;
-  ydoStartsOn?: Date | string | null;
   preparatoryDayPlans: PreparatoryDayPlan[];
   scheduleSlots?: CourseScheduleSlotItem[];
   mandatoryAlertLimit: number | null;
@@ -157,9 +156,7 @@ export function CourseForm({
     course?.attendanceMode ?? "STANDARD",
   );
   const [ydoPhase, setYdoPhase] = useState<YdoPhaseNumber>(1);
-  // Shuffle tarihleri dönemden hesaplanır: 1. shuffle dönem başı, 2. shuffle 8 hafta sonrası.
-  const ydoPlannedWeeks = activePeriod ? ydoBlockRange(activePeriod, ydoPhase).weeks : 8;
-  const plannedWeeks = !course && attendanceMode === "PREPARATORY" ? ydoPlannedWeeks : totalWeeks;
+  const plannedWeeks = !course && attendanceMode === "PREPARATORY" ? 8 : totalWeeks;
   const [attachLegacyYdo, setAttachLegacyYdo] = useState(false);
   const [ydoPreview, setYdoPreview] = useState<{
     file: File;
@@ -491,15 +488,11 @@ export function CourseForm({
   );
 
   const periodDisplayName = course?.academicPeriod?.name ?? activePeriod?.name ?? null;
-  const formattedCourseYdoStart = course?.ydoStartsOn
-    ? new Date(course.ydoStartsOn).toISOString().slice(0, 10)
-    : null;
 
   const ydoFields =
     attendanceMode !== "PREPARATORY" ? null : course?.ydoPhase ? (
       <p className="mt-3 rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface-variant">
         <strong className="text-on-surface">{periodDisplayName ?? "Dönem"}</strong> · {ydoPhaseLabel(course.ydoPhase)}
-        {formattedCourseYdoStart ? ` · Başlangıç: ${formattedCourseYdoStart}` : ""}
       </p>
     ) : (
       <div className="mt-4 grid gap-3 rounded-lg border border-outline-variant bg-surface-container-low/50 p-4">

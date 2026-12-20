@@ -185,7 +185,7 @@ async function main() {
   await recordAttendance(teacher.id, courseB, p1.B, (s) => s.abs1, p1Days);
   console.log(`1. shuffle: ${p1Days.length} gün × ${LESSONS_PER_DAY} saat = ${p1Days.length * LESSONS_PER_DAY} saat yoklama`);
 
-  // 2. shuffle: 8 hafta sonra öğrenciler yeni şubelere karışır
+  // 2. shuffle: öğrenciler yeni şubelere karışır
   const p2Days = teachingDays(p2Start, today);
   const p2 = {
     C: students.filter((s) => s.p2 === "C"),

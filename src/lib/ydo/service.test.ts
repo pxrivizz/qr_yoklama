@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ prisma: {} }));
 
 import type { Prisma } from "@/generated/prisma/client";
-import { getYdoBlockFields, getYdoTransferRows, isInYdoDateRange, resolveYdoCarry } from "./service";
+import { getYdoBlockFields, getYdoTransferRows, isCurrentYdoCourse, resolveYdoCarry } from "./service";
 
 function makeRecord(
   id: string,
@@ -53,7 +53,6 @@ describe("YDO dönem bazlı 2 shuffle aktarımı", () => {
     const block = {
       academicPeriodId: "period-guz",
       ydoPhase: 2,
-      ydoStartsOn: new Date("2026-11-23"),
     };
 
     const transfers = await getYdoTransferRows(db, block, ["260001", "260002", "260003", "260004"]);
@@ -91,34 +90,21 @@ describe("YDO dönem bazlı 2 shuffle aktarımı", () => {
     expect(getCarry({ ydoSourceEnrollmentId: "etap2", ydoCarriedOverride: 0 })).toBe(0);
   });
 
-  it("shuffle tarihlerini yalnızca dönemden hesaplar, 2. shuffle dönem sonuna kadar geçerlidir", async () => {
-    const period = {
-      id: "period-guz",
-      name: "2026-2027 Güz",
-      startsOn: new Date("2026-09-28"),
-      endsOn: new Date("2027-01-30"),
-    };
+  it("shuffle listesi tarih içermez; yalnızca dönem ve liste numarası tutulur", async () => {
+    const period = { id: "period-guz", name: "2026-2027 Güz", startsOn: new Date("2026-09-28"), endsOn: new Date("2027-01-30") };
     const db = {
       academicPeriod: { findFirst: vi.fn().mockResolvedValue(period), findUnique: vi.fn().mockResolvedValue(period) },
     } as unknown as Prisma.TransactionClient;
 
-    const first = await getYdoBlockFields(db, { phase: 1 });
-    expect(first).toMatchObject({ ydoStartsOn: new Date("2026-09-28"), ydoEndsOn: new Date("2026-11-23"), weeks: 8 });
-
-    const second = await getYdoBlockFields(db, { phase: 2 });
-    expect(second).toMatchObject({ ydoStartsOn: new Date("2026-11-23"), ydoEndsOn: new Date("2027-01-31"), weeks: 10 });
-
-    const course = { ydoPhase: 2, academicPeriod: period };
-    expect(isInYdoDateRange(course, new Date("2026-11-22"))).toBe(false);
-    expect(isInYdoDateRange(course, new Date("2026-11-23"))).toBe(true);
-    expect(isInYdoDateRange(course, new Date("2027-01-30"))).toBe(true);
-    expect(isInYdoDateRange(course, new Date("2027-01-31"))).toBe(false);
-    expect(isInYdoDateRange({ ydoPhase: null, academicPeriod: period }, new Date("2030-01-01"))).toBe(true);
+    expect(await getYdoBlockFields(db, { phase: 1 })).toEqual({ academicPeriodId: "period-guz", periodName: "2026-2027 Güz", ydoPhase: 1 });
+    expect(await getYdoBlockFields(db, { phase: 2 })).toEqual({ academicPeriodId: "period-guz", periodName: "2026-2027 Güz", ydoPhase: 2 });
   });
 
-  it("dönem 2. shuffle'a yetmeyecek kadar kısaysa reddeder", async () => {
-    const period = { id: "p", name: "Kısa", startsOn: new Date("2026-09-28"), endsOn: new Date("2026-11-10") };
-    const db = { academicPeriod: { findUnique: vi.fn().mockResolvedValue(period) } } as unknown as Prisma.TransactionClient;
-    await expect(getYdoBlockFields(db, { phase: 2 }, "p")).rejects.toMatchObject({ code: "YDO_DATE_OUTSIDE_PERIOD" });
+  it("dönemde 2. shuffle açılınca 1. shuffle dersleri güncel sayılmaz", () => {
+    const latest = new Map([["guz", 2], ["bahar", 1]]);
+    expect(isCurrentYdoCourse({ ydoPhase: 1, academicPeriodId: "guz" }, latest)).toBe(false);
+    expect(isCurrentYdoCourse({ ydoPhase: 2, academicPeriodId: "guz" }, latest)).toBe(true);
+    expect(isCurrentYdoCourse({ ydoPhase: 1, academicPeriodId: "bahar" }, latest)).toBe(true);
+    expect(isCurrentYdoCourse({ ydoPhase: null, academicPeriodId: "guz" }, latest)).toBe(true);
   });
 });

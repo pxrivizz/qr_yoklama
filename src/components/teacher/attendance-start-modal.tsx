@@ -9,12 +9,10 @@ import { StatusMessage } from "@/components/ui/status-message";
 import {
   formatPreparatorySlot,
   lessonCountForDate,
-  parseSessionDate,
   todayInIstanbul,
   type PreparatoryAttendanceSlot,
   type PreparatoryDayPlan,
 } from "@/lib/attendance/slot";
-import { isYdoWeekInPhase, ydoWeekNumber } from "@/lib/ydo/absence";
 
 type CompletedSession = {
   id: string;
@@ -51,9 +49,6 @@ type AttendanceStartModalProps = {
   weeklySessionCount: number;
   completedSessions: CompletedSession[];
   initialCalendarSlot?: PreparatoryAttendanceSlot;
-  ydoPhase?: number | null;
-  ydoStartsOn?: Date | string | null;
-  ydoEndsOn?: Date | string | null;
   renderTrigger?: (onOpen: () => void) => ReactNode;
 };
 
@@ -74,9 +69,6 @@ export function AttendanceStartModal({
   weeklySessionCount,
   completedSessions,
   initialCalendarSlot,
-  ydoPhase,
-  ydoStartsOn,
-  ydoEndsOn,
   renderTrigger,
 }: AttendanceStartModalProps) {
   const router = useRouter();
@@ -223,21 +215,10 @@ export function AttendanceStartModal({
     }
   }
 
-  const parsedYdoStart = ydoStartsOn ? new Date(ydoStartsOn) : null;
-  const parsedYdoEnd = ydoEndsOn ? new Date(ydoEndsOn) : null;
-  const computedYdoWeek = preparatory && ydoPhase && parsedYdoStart && sessionDate &&
-    (!parsedYdoEnd || parseSessionDate(sessionDate) < parsedYdoEnd)
-    ? ydoWeekNumber(ydoPhase, parsedYdoStart, parseSessionDate(sessionDate))
-    : null;
-  const selectedYdoWeek =
-    ydoPhase && computedYdoWeek !== null && isYdoWeekInPhase(ydoPhase, computedYdoWeek)
-      ? computedYdoWeek
-      : null;
-
   const selectionLabel = preparatory
     ? sessionDate
       ? selectedDayLessonCount > 0
-        ? `${selectedYdoWeek === null ? "" : `${selectedYdoWeek}. hafta · `}${formatPreparatorySlot(sessionDate, lessonPeriod)}`
+        ? formatPreparatorySlot(sessionDate, lessonPeriod)
         : "Seçilen günde ders yok"
       : "Tarih seçilmedi"
     : `Hafta ${weekNumber}, Oturum ${sessionIndexInWeek}`;
@@ -266,9 +247,6 @@ export function AttendanceStartModal({
         className="max-w-lg"
       >
         <div className="grid gap-5">
-          {selectedYdoWeek !== null && (
-            <p className="text-sm font-medium text-on-surface">{selectedYdoWeek}. hafta</p>
-          )}
           {preparatory ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block font-label-sm text-label-sm text-on-surface">

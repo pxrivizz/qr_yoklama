@@ -5,9 +5,8 @@ import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
 import type { AbsenceLimitLevel } from "@/lib/attendance/absence-limit";
 import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
-import { parseSessionDate, todayInIstanbul } from "@/lib/attendance/slot";
 import { canUseStudentMode } from "@/lib/auth/role-policy";
-import { isInYdoDateRange, resolveYdoCarry, ydoCourseDates, ydoEnrollmentFields } from "@/lib/ydo/service";
+import { currentYdoEnrollmentWhere, resolveYdoCarry, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 import { arePersonNamesCompatible, normalizePersonName } from "./name";
 
@@ -60,7 +59,8 @@ export type StudentCourseItem = {
 
 export async function listStudentCourses(studentId: string): Promise<StudentCourseItem[]> {
   const enrollments = await prisma.enrollment.findMany({
-    where: { matchedUserId: studentId, archivedAt: null, course: { archivedAt: null } },
+    // 2. shuffle listesine aktarılan öğrencinin 1. listedeki kaydı artık güncel değildir.
+    where: { matchedUserId: studentId, archivedAt: null, course: { archivedAt: null }, ...currentYdoEnrollmentWhere },
     orderBy: { course: { code: "asc" } },
     select: {
       id: true,
@@ -72,7 +72,6 @@ export async function listStudentCourses(studentId: string): Promise<StudentCour
           code: true,
           name: true,
           mandatoryAlertLimit: true,
-          ...ydoCourseDates,
           _count: {
             select: {
               attendanceSessions: { where: { status: "CLOSED" } },
@@ -91,8 +90,7 @@ export async function listStudentCourses(studentId: string): Promise<StudentCour
     },
   });
 
-  const today = parseSessionDate(todayInIstanbul());
-  const current = enrollments.filter((enrollment) => isInYdoDateRange(enrollment.course, today));
+  const current = enrollments;
   const getCarry = await resolveYdoCarry(prisma, current);
   return current.map((enrollment) => {
     const limit = enrollment.course.mandatoryAlertLimit;

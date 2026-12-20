@@ -12,8 +12,6 @@ import { getTeacherCourse } from "@/lib/courses/service";
 import { requireTeacher } from "@/lib/auth/authorization";
 import { listAcademicPeriods } from "@/lib/academic-periods/service";
 import { getYdoActivePeriod } from "@/lib/ydo/service";
-import { parseSessionDate, todayInIstanbul } from "@/lib/attendance/slot";
-import { isInYdoDateRange } from "@/lib/ydo/service";
 import { CourseMembersManager } from "@/components/teacher/course-members-manager";
 
 type PageProps = {
@@ -36,7 +34,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
   const currentRole = course.members.find((member) => member.user.id === teacher.id)?.role;
   const canManageCourse = currentRole === "OWNER" || currentRole === "INSTRUCTOR";
   const canManageAttendance = canManageCourse || currentRole === "ASSISTANT";
-  const canStartAttendance = canManageAttendance && isInYdoDateRange(course, parseSessionDate(todayInIstanbul()));
+  const canStartAttendance = canManageAttendance;
 
   return (
     <PageContainer>
@@ -71,9 +69,6 @@ export default async function CourseSettingsPage({ params }: PageProps) {
                 totalWeeks={course.totalWeeks}
                 weeklySessionCount={course.weeklySessionCount}
                 completedSessions={course.completedSessions}
-                ydoPhase={course.ydoPhase}
-                ydoStartsOn={course.ydoStartsOn}
-                ydoEndsOn={course.ydoEndsOn}
               />
             ) : null}
             {canManageAttendance && (

@@ -17,7 +17,6 @@ export async function POST(request: Request) {
     const rawBlock = form.get("ydo");
     let rows = workbook.rows;
     let periodName: string | undefined;
-    let resolvedStartsOn: string | undefined;
 
     if (rawBlock !== null) {
       if (typeof rawBlock !== "string" || rawBlock.length > 500) {
@@ -31,7 +30,6 @@ export async function POST(request: Request) {
       }
       const block = await getYdoBlockFields(prisma, ydoBlockSchema.parse(input));
       periodName = block.periodName;
-      resolvedStartsOn = block.ydoStartsOn.toISOString().slice(0, 10);
       const transfers = await getYdoTransferRows(
         prisma,
         block,
@@ -58,7 +56,7 @@ export async function POST(request: Request) {
       data: {
         rows,
         metadata: workbook.metadata,
-        ydo: periodName ? { periodName, startsOn: resolvedStartsOn } : undefined,
+        ydo: periodName ? { periodName } : undefined,
         summary: {
           total: rows.length,
           valid: validRows.length,

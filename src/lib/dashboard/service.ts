@@ -13,7 +13,7 @@ import type { AttendanceStatus } from "@/generated/prisma/enums";
 import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
-import { isInYdoDateRange, resolveYdoCarry, ydoCourseDates, ydoCourseRange, ydoEnrollmentFields } from "@/lib/ydo/service";
+import { currentYdoEnrollmentWhere, getLatestYdoPhases, isCurrentYdoCourse, resolveYdoCarry, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 /** Öğretmenin yoklama yönetebildiği derslerin bulunduğu akademik dönemler. */
 export async function listTeacherCoursePeriodIds(teacherId: string): Promise<Set<string>> {
@@ -57,7 +57,8 @@ export async function getTeacherDashboardData(
       weeklySessionCount: true,
       totalWeeks: true,
       attendanceMode: true,
-      ...ydoCourseDates,
+      ydoPhase: true,
+      academicPeriodId: true,
       preparatoryDayPlans: {
         orderBy: { weekday: "asc" },
         select: { weekday: true, lessonCount: true },
@@ -68,7 +69,7 @@ export async function getTeacherDashboardData(
       },
       mandatoryAlertLimit: true,
       enrollments: {
-        where: { archivedAt: null, isMandatory: true },
+        where: { archivedAt: null, isMandatory: true, ...currentYdoEnrollmentWhere },
         select: { id: true, fullNameOnList: true, ...ydoEnrollmentFields },
       },
       attendanceSessions: {
@@ -90,7 +91,8 @@ export async function getTeacherDashboardData(
     },
   });
 
-  const todayDate = parseSessionDate(today);
+  // Dönemde 2. shuffle listesi açıldıysa 1. shuffle dersleri plandan ve risk kartından düşer.
+  const latestYdoPhases = await getLatestYdoPhases(courses.map((course) => course.academicPeriodId));
   const getCarry = await resolveYdoCarry(prisma, courses.flatMap((course) => course.enrollments));
   let alertStudentCount = 0;
   const atRiskStudents: AtRiskStudent[] = [];
@@ -98,7 +100,7 @@ export async function getTeacherDashboardData(
     const closed = course.attendanceSessions.filter((session) => session.status === "CLOSED");
     const active = course.attendanceSessions.find((session) => session.status === "ACTIVE");
 
-    if (course.mandatoryAlertLimit && course.mandatoryAlertLimit > 0 && isInYdoDateRange(course, todayDate)) {
+    if (course.mandatoryAlertLimit && course.mandatoryAlertLimit > 0 && isCurrentYdoCourse(course, latestYdoPhases)) {
       const statusesByEnrollment = new Map<string, AttendanceStatus[]>();
       for (const session of closed) {
         for (const record of session.attendanceRecords) {
@@ -133,15 +135,13 @@ export async function getTeacherDashboardData(
       }
     }
 
-    const ydoRange = ydoCourseRange(course);
     return {
       id: course.id,
       name: course.name,
       code: course.code,
       attendanceMode: course.attendanceMode,
-      ydoStartsOn: ydoRange?.ydoStartsOn ?? null,
       ydoPhase: course.ydoPhase,
-      ydoEndsOn: ydoRange?.ydoEndsOn ?? null,
+      isCurrentYdo: isCurrentYdoCourse(course, latestYdoPhases),
       preparatoryDayPlans: course.preparatoryDayPlans,
       scheduleSlots: course.scheduleSlots ?? [],
       totalWeeks: course.totalWeeks,
@@ -172,7 +172,7 @@ export async function getTeacherDashboardData(
   const todayPreparatoryCourses = summaries
     .filter((course) => course.attendanceMode === "PREPARATORY")
     .flatMap((course) => {
-      if (!isInYdoDateRange(course, todayDate)) return [];
+      if (!course.isCurrentYdo) return [];
       const lessonCount = lessonCountForDate(course.preparatoryDayPlans, today);
       if (lessonCount === 0) return [];
 
@@ -231,7 +231,7 @@ export async function getTeacherDashboardData(
     const scheduled = summaries
       .flatMap((course) => {
         if (course.attendanceMode === "PREPARATORY") {
-          if (!isInYdoDateRange(course, nextDate)) return [];
+          if (!course.isCurrentYdo) return [];
           const lessonCount = lessonCountForDate(course.preparatoryDayPlans, date);
           return lessonCount > 0
             ? [{
