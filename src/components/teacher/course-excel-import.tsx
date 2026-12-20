@@ -60,20 +60,25 @@ export function CourseExcelImport({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
 
+  const latestFile = useRef<File | undefined>(undefined);
+
   function selectFile(nextFile?: File) {
+    latestFile.current = nextFile;
     setFile(nextFile);
     setPreview(undefined);
     setShowStudentList(false);
     setError(undefined);
     onPrepared(undefined);
+    // Seçilen dosya hemen incelenir; aksi halde "Dersi oluştur" dersi öğrencisiz kaydederdi.
+    if (nextFile) void inspectFile(nextFile);
   }
 
-  async function inspectFile() {
-    if (!file) return;
+  async function inspectFile(target = file) {
+    if (!target) return;
     setPending(true);
     setError(undefined);
     const formData = new FormData();
-    formData.set("file", file);
+    formData.set("file", target);
 
     try {
       const response = await fetch("/api/courses/import-preview", {
@@ -81,12 +86,14 @@ export function CourseExcelImport({
         body: formData,
       });
       const body = (await response.json()) as ApiBody;
+      // Bu sırada başka bir dosya seçildiyse eski sonucu yok say.
+      if (latestFile.current !== target) return;
       if (!response.ok || !body.data) {
         throw new Error(body.error?.message ?? "Excel dosyası incelenemedi.");
       }
       setPreview(body.data);
       if (body.data.summary.invalid === 0) {
-        onPrepared({ ...body.data, file });
+        onPrepared({ ...body.data, file: target });
       } else {
         onPrepared(undefined);
       }
@@ -140,7 +147,7 @@ export function CourseExcelImport({
               {(file.size / 1024).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} KB
             </p>
           </div>
-          <Button type="button" disabled={pending} onClick={inspectFile}>
+          <Button type="button" disabled={pending} onClick={() => void inspectFile()}>
             {pending ? "İnceleniyor…" : "Dosyayı incele"}
           </Button>
         </div>

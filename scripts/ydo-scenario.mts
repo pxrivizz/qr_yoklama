@@ -167,6 +167,8 @@ async function main() {
     orderBy: { ydoPhase: "desc" },
   });
   for (const course of old) {
+    // Yoklama oturumları silinince kayıtları da silinir; ardından öğrenci kayıtları ve ders.
+    await prisma.attendanceSession.deleteMany({ where: { courseId: course.id } });
     await prisma.enrollment.deleteMany({ where: { courseId: course.id } });
     await prisma.course.delete({ where: { id: course.id } });
   }

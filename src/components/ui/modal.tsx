@@ -125,7 +125,7 @@ export function Modal({
       ) : (
       <div
         className={cn(
-          "mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-[20px] border border-line bg-surface-container-lowest shadow-[0_24px_80px_rgba(14,22,38,0.28)]",
+          "mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto text-left overscroll-contain rounded-[20px] border border-line bg-surface-container-lowest shadow-[0_24px_80px_rgba(14,22,38,0.28)]",
           className,
         )}
       >
