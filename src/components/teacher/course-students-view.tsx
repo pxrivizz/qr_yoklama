@@ -20,17 +20,20 @@ import type { CourseStudentItem, CourseStudentsData } from "@/lib/enrollments/se
 
 type CourseStudentsViewProps = {
   initialData: CourseStudentsData;
+  /** Panelden "Dikkat gerektirenler" ile gelindiğinde Riskli filtresi açık başlar. */
+  initialRiskOnly?: boolean;
 };
 
-export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
+export function CourseStudentsView({ initialData, initialRiskOnly = false }: CourseStudentsViewProps) {
   const router = useRouter();
   const { course, students, summary } = initialData;
+  const isYdo = Boolean(course.ydoPhase);
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
   const [filterMandatory, setFilterMandatory] = useState<"ALL" | "MANDATORY" | "OPTIONAL">("ALL");
   const [filterMatched, setFilterMatched] = useState<"ALL" | "MATCHED" | "UNMATCHED">("ALL");
-  const [filterRiskOnly, setFilterRiskOnly] = useState(false);
+  const [filterRiskOnly, setFilterRiskOnly] = useState(initialRiskOnly);
 
   // Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -574,7 +577,7 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
             </div>
             {course.mandatoryAlertLimit !== null && (
               <Badge variant="warning">
-                Devamsızlık Hakkı: {course.mandatoryAlertLimit} Oturum
+                Devamsızlık Hakkı: {course.mandatoryAlertLimit} {isYdo ? "ders saati" : "Oturum"}
               </Badge>
             )}
           </div>
@@ -687,21 +690,35 @@ export function CourseStudentsView({ initialData }: CourseStudentsViewProps) {
                       ) : (
                         <div className="flex flex-col items-center gap-1">
                           <div className="flex items-center gap-2 tabular-nums text-xs">
-                            <span className="text-success font-semibold" title="Katıldığı Oturum">
+                            <span className="whitespace-nowrap text-success font-semibold" title="Katıldığı Oturum">
                               {student.stats.attendedCount} Var
                             </span>
                             <span className="text-outline-variant">·</span>
                             <span
-                              className={`font-semibold ${student.stats.absentCount > 0 ? "text-error" : "text-on-surface-variant"}`}
-                              title="Devamsızlık Sayısı"
+                              className={`whitespace-nowrap font-semibold ${(student.stats.ydo?.local ?? student.stats.absentCount) > 0 ? "text-error" : "text-on-surface-variant"}`}
+                              title={student.stats.ydo ? "Bu shuffle'daki devamsızlık" : "Devamsızlık Sayısı"}
                             >
-                              {student.stats.absentCount} Yok
+                              {student.stats.ydo?.local ?? student.stats.absentCount} Yok
                             </span>
                             <span className="text-outline-variant">·</span>
                             <span className="font-bold text-on-surface">
                               %{student.stats.attendanceRate}
                             </span>
                           </div>
+                          {student.stats.ydo && (
+                            <span className="flex flex-col items-center text-xs leading-4 tabular-nums text-on-surface-variant">
+                              <span className="whitespace-nowrap">
+                                Toplam{" "}
+                                <span className="font-semibold text-on-surface">
+                                  {student.stats.ydo.total}
+                                  {course.mandatoryAlertLimit !== null ? `/${course.mandatoryAlertLimit}` : ""} saat
+                                </span>
+                              </span>
+                              {student.stats.ydo.carried > 0 && (
+                                <span className="whitespace-nowrap">{student.stats.ydo.carried} saat devreden</span>
+                              )}
+                            </span>
+                          )}
 
                           {student.stats.isFailed && (
                             <Badge variant="critical" className="gap-1">

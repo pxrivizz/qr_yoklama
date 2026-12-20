@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { PageContainer } from "@/components/layout/page-container";
+import { AtRiskStudentsCard } from "@/components/teacher/at-risk-students-card";
 import { DashboardAttendancePicker } from "@/components/teacher/dashboard-attendance-picker";
 import { AcademicPeriodSelect } from "@/components/teacher/academic-period-select";
 import { ButtonLink } from "@/components/ui/button";
@@ -62,7 +63,7 @@ export default async function TeacherDashboard({
     ?? fallbackPeriod
     ?? defaultPeriod;
   const now = new Date();
-  const { today, activeCourses, todayCourses, upcoming, allCourses, alertStudentCount, hasCourses, hasSchedule } =
+  const { today, activeCourses, todayCourses, upcoming, allCourses, atRiskStudents, hasCourses, hasSchedule } =
     await getTeacherDashboardData(teacher.id, now, selectedPeriod?.id);
   const [activeCourse] = activeCourses;
   const hasMultipleActiveCourses = activeCourses.length > 1;
@@ -243,19 +244,7 @@ export default async function TeacherDashboard({
         </section>
       )}
 
-      {alertStudentCount > 0 && (
-        <div className="mt-4 flex items-start gap-3 rounded-[20px] border border-warning-line bg-warning-container px-6 py-5">
-          <MaterialIcon name="warning" className="mt-0.5 text-xl text-warning" />
-          <div>
-            <p className="text-sm text-on-warning-container">
-              <strong>{alertStudentCount} öğrenci kaydı</strong> devamsızlık sınırına ulaştı.
-            </p>
-            <Link href="/ogretmen/dersler" className="mt-1.5 inline-block text-[13px] font-semibold text-on-warning-container underline underline-offset-4">
-              Ders raporlarına git
-            </Link>
-          </div>
-        </div>
-      )}
+      <AtRiskStudentsCard students={atRiskStudents} />
     </PageContainer>
   );
 }

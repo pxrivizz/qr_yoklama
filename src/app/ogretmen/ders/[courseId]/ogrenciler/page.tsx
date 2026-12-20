@@ -6,12 +6,13 @@ import { requireTeacher } from "@/lib/auth/authorization";
 
 type PageProps = {
   params: Promise<{ courseId: string }>;
+  searchParams: Promise<{ filtre?: string | string[] }>;
 };
 
-export default async function CourseStudentsPage({ params }: PageProps) {
+export default async function CourseStudentsPage({ params, searchParams }: PageProps) {
   const teacher = await requireTeacher();
 
-  const { courseId } = await params;
+  const [{ courseId }, { filtre }] = await Promise.all([params, searchParams]);
 
   let data;
   try {
@@ -21,6 +22,6 @@ export default async function CourseStudentsPage({ params }: PageProps) {
   }
 
   return (
-    <CourseStudentsView initialData={data} />
+    <CourseStudentsView initialData={data} initialRiskOnly={filtre === "riskli"} />
   );
 }

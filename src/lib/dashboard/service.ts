@@ -9,6 +9,7 @@ import {
   todayInIstanbul,
   weekdayForSessionDate,
 } from "@/lib/attendance/slot";
+import { calculateAbsenceLimitStatus } from "@/lib/attendance/absence-limit";
 import { absenceContribution } from "@/lib/attendance/status";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
@@ -23,6 +24,18 @@ export async function listTeacherCoursePeriodIds(teacherId: string): Promise<Set
   });
   return new Set(groups.flatMap(({ academicPeriodId }) => (academicPeriodId ? [academicPeriodId] : [])));
 }
+
+export type AtRiskStudent = {
+  enrollmentId: string;
+  fullName: string;
+  courseId: string;
+  courseCode: string;
+  branchCode: string | null;
+  absentCount: number;
+  limit: number;
+  /** Sınır doldu veya aşıldı; değilse son 1 hakkı kaldı. */
+  isFailed: boolean;
+};
 
 export async function getTeacherDashboardData(
   teacherId: string,
@@ -41,6 +54,7 @@ export async function getTeacherDashboardData(
       id: true,
       name: true,
       code: true,
+      branchCode: true,
       weeklySessionCount: true,
       totalWeeks: true,
       attendanceMode: true,
@@ -57,7 +71,7 @@ export async function getTeacherDashboardData(
       mandatoryAlertLimit: true,
       enrollments: {
         where: { archivedAt: null, isMandatory: true },
-        select: { id: true, ...ydoEnrollmentFields },
+        select: { id: true, fullNameOnList: true, ...ydoEnrollmentFields },
       },
       attendanceSessions: {
         where: { status: { in: ["ACTIVE", "CLOSED"] } },
@@ -81,6 +95,7 @@ export async function getTeacherDashboardData(
   const todayDate = parseSessionDate(today);
   const getCarry = await resolveYdoCarry(prisma, courses.flatMap((course) => course.enrollments));
   let alertStudentCount = 0;
+  const atRiskStudents: AtRiskStudent[] = [];
   const summaries = courses.map((course) => {
     const closed = course.attendanceSessions.filter((session) => session.status === "CLOSED");
     const active = course.attendanceSessions.find((session) => session.status === "ACTIVE");
@@ -96,13 +111,27 @@ export async function getTeacherDashboardData(
         }
       }
       const limit = course.mandatoryAlertLimit;
-      alertStudentCount += course.enrollments.filter((enrollment) => {
+      for (const enrollment of course.enrollments) {
         const count = closed.length - (nonAbsentByEnrollment.get(enrollment.id) ?? 0);
         const total = enrollment.ydoPeriodId
           ? ydoAbsenceTotals(count, { ...enrollment, ydoCarriedHours: getCarry(enrollment) }).total
           : count;
-        return total >= limit;
-      }).length;
+        // Ders öğrenci listesindeki "Riskli" filtresiyle aynı ölçü: sınır doldu ya da son 1 hak.
+        const { isFailed, isNearLimit } = calculateAbsenceLimitStatus(total, limit, true);
+        if (isFailed) alertStudentCount += 1;
+        if (isFailed || isNearLimit) {
+          atRiskStudents.push({
+            enrollmentId: enrollment.id,
+            fullName: enrollment.fullNameOnList,
+            courseId: course.id,
+            courseCode: course.code,
+            branchCode: course.branchCode || null,
+            absentCount: total,
+            limit,
+            isFailed,
+          });
+        }
+      }
     }
 
     return {
@@ -259,6 +288,11 @@ export async function getTeacherDashboardData(
     standardCourses,
     allCourses: summaries.map(({ active, ...course }) => ({ ...course, hasActiveSession: Boolean(active) })),
     alertStudentCount,
+    atRiskStudents: atRiskStudents.sort((a, b) =>
+      Number(b.isFailed) - Number(a.isFailed) ||
+      (a.limit - a.absentCount) - (b.limit - b.absentCount) ||
+      a.fullName.localeCompare(b.fullName, "tr-TR"),
+    ),
     hasCourses: courses.length > 0,
     hasSchedule,
   };

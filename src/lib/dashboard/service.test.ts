@@ -74,7 +74,11 @@ it("does not include excused sessions in the absence warning", async () => {
     weeklySessionCount: 1,
     preparatoryDayPlans: [],
     mandatoryAlertLimit: 1,
-    enrollments: [{ id: "excused" }, { id: "absent" }, { id: "missing" }],
+    enrollments: [
+      { id: "excused", fullNameOnList: "Ece Mazeretli" },
+      { id: "absent", fullNameOnList: "Ada Gelmedi" },
+      { id: "missing", fullNameOnList: "Can Kayıtsız" },
+    ],
     attendanceSessions: [{
       id: "session",
       status: "CLOSED",
@@ -155,4 +159,44 @@ it("standart fakülte derslerinin gün ve saat programını Bugün ve yaklaşan 
       },
     ],
   });
+});
+
+it("lists students who reached the absence limit or have one absence left, most critical first", async () => {
+  const session = (id: string, records: Array<{ enrollmentId: string; status: string }>) => ({
+    id,
+    status: "CLOSED",
+    slotType: "WEEKLY",
+    weekNumber: 1,
+    sessionIndexInWeek: 1,
+    attendanceRecords: records,
+  });
+
+  findMany.mockResolvedValueOnce([{
+    id: "course",
+    name: "Bilgisayar Ağları",
+    code: "BLM101",
+    attendanceMode: "STANDARD",
+    totalWeeks: 14,
+    weeklySessionCount: 1,
+    preparatoryDayPlans: [],
+    mandatoryAlertLimit: 3,
+    enrollments: [
+      { id: "safe", fullNameOnList: "Ali Güvenli" },
+      { id: "near", fullNameOnList: "Zeynep Sınırda" },
+      { id: "failed", fullNameOnList: "Mert Kalan" },
+    ],
+    attendanceSessions: [
+      session("s1", [{ enrollmentId: "safe", status: "PRESENT" }, { enrollmentId: "near", status: "ABSENT" }]),
+      session("s2", [{ enrollmentId: "safe", status: "PRESENT" }, { enrollmentId: "near", status: "ABSENT" }]),
+      session("s3", [{ enrollmentId: "safe", status: "PRESENT" }, { enrollmentId: "near", status: "PRESENT" }]),
+    ],
+  }]);
+
+  const dashboard = await getTeacherDashboardData("teacher");
+
+  expect(dashboard.alertStudentCount).toBe(1);
+  expect(dashboard.atRiskStudents).toEqual([
+    { enrollmentId: "failed", fullName: "Mert Kalan", courseId: "course", courseCode: "BLM101", branchCode: null, absentCount: 3, limit: 3, isFailed: true },
+    { enrollmentId: "near", fullName: "Zeynep Sınırda", courseId: "course", courseCode: "BLM101", branchCode: null, absentCount: 2, limit: 3, isFailed: false },
+  ]);
 });
