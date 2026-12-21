@@ -87,6 +87,7 @@ export function ActiveAttendanceBanner({ initialSessions = [] }: ActiveAttendanc
           }}
           targetCourseId={selectedSession.courseId}
           targetCourseName={selectedSession.courseName}
+          targetCourseCode={selectedSession.courseCode}
         />
       )}
     </>

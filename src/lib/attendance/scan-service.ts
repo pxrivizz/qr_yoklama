@@ -12,6 +12,47 @@ import { createQrScanLog } from "@/lib/attendance/qr-log-service";
 import { deriveSessionDeviceFingerprint } from "@/lib/attendance/device-identity";
 import { resolveAttendancePolicy } from "@/lib/attendance/policy";
 import { scanAttendanceStatus } from "@/lib/attendance/status";
+import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
+import { resolveYdoCarry, ydoEnrollmentFields } from "@/lib/ydo/service";
+
+export type ScanCheckMode = "REQUIRED" | "DISABLED";
+
+/** Öğrenci ekranındaki güvenlik kontrolleri listesi için dersin yoklama kuralları. */
+function scanChecks(policySnapshot: unknown, allowedRadiusMeters: number) {
+  const policy = resolveAttendancePolicy(policySnapshot);
+  return {
+    location: policy.locationMode as ScanCheckMode,
+    network: policy.networkMode as ScanCheckMode,
+    device: policy.deviceMode as ScanCheckMode,
+    allowedRadiusMeters,
+  };
+}
+
+/** Yoklama kaydedildikten sonra öğrencinin bu dersteki güncel devamsızlığı (açık oturum sayılmaz). */
+async function enrollmentAbsenceAfterScan(enrollmentId: string, limit: number | null) {
+  const enrollment = await prisma.enrollment.findUniqueOrThrow({
+    where: { id: enrollmentId },
+    select: {
+      isMandatory: true,
+      ...ydoEnrollmentFields,
+      course: { select: { _count: { select: { attendanceSessions: { where: { status: "CLOSED" } } } } } },
+      attendanceRecords: { where: { session: { status: "CLOSED" } }, select: { status: true } },
+    },
+  });
+  const getCarry = await resolveYdoCarry(prisma, [enrollment]);
+  const summary = summarizeEnrollmentAttendance({
+    closedSessionCount: enrollment.course._count.attendanceSessions,
+    statuses: enrollment.attendanceRecords.map((record) => record.status),
+    isMandatory: enrollment.isMandatory,
+    limit,
+    ydo: { ...enrollment, ydoCarriedHours: getCarry(enrollment) },
+  });
+  return {
+    absentCount: summary.absentCount,
+    limit: summary.hasLimit ? limit : null,
+    unit: summary.ydo ? ("hours" as const) : ("sessions" as const),
+  };
+}
 
 async function resolveToken(token: string) {
   let claims;
@@ -29,7 +70,7 @@ async function resolveToken(token: string) {
     where: { signature: token },
     include: {
       session: {
-        include: { course: { select: { id: true, name: true, code: true } } },
+        include: { course: { select: { id: true, name: true, code: true, mandatoryAlertLimit: true } } },
       },
     },
   });
@@ -97,6 +138,7 @@ export async function inspectAttendanceToken(
     courseName: tokenRecord.session.course.name,
     courseCode: tokenRecord.session.course.code,
     requiresLocation: resolveAttendancePolicy(tokenRecord.session.policySnapshot).locationMode === "REQUIRED",
+    checks: scanChecks(tokenRecord.session.policySnapshot, tokenRecord.session.allowedRadiusMeters),
   };
 }
 
@@ -465,5 +507,9 @@ export async function recordAttendanceScan(
     courseName: attendanceSession.course.name,
     courseCode: attendanceSession.course.code,
     sessionId: claims.sessionId,
+    recordedAt: new Date().toISOString(),
+    attendanceStatus,
+    checks: scanChecks(attendanceSession.policySnapshot, attendanceSession.allowedRadiusMeters),
+    absence: await enrollmentAbsenceAfterScan(enrollment.id, attendanceSession.course.mandatoryAlertLimit),
   };
 }

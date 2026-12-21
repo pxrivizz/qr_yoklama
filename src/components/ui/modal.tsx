@@ -21,7 +21,8 @@ type ModalProps = {
    * "immersive": mobilde tam ekran, masaüstünde dar bir panel; başlık ortada, kapatma solda.
    * Kamera gibi tam odak isteyen akışlar için. `tone` zemin rengini belirler.
    */
-  variant?: "default" | "immersive";
+  /** "bare": immersive ile aynı boyut, ama başlık ve kapatma düğmesini içerik kendisi çizer. */
+  variant?: "default" | "immersive" | "bare";
   tone?: "light" | "dark";
 };
 
@@ -37,7 +38,8 @@ export function Modal({
   variant = "default",
   tone = "light",
 }: ModalProps) {
-  const immersive = variant === "immersive";
+  const bare = variant === "bare";
+  const immersive = variant === "immersive" || bare;
   const dark = immersive && tone === "dark";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -95,7 +97,18 @@ export function Modal({
         if (closeOnBackdrop && event.target === event.currentTarget) closeWithAnimation();
       }}
     >
-      {immersive ? (
+      {bare ? (
+        <div
+          className={cn(
+            "mx-auto flex h-dvh w-full max-w-md flex-col overflow-y-auto overscroll-contain sm:h-[min(860px,calc(100dvh-2rem))] sm:rounded-[24px] sm:shadow-[0_24px_80px_rgba(14,22,38,0.35)]",
+            className,
+          )}
+        >
+          <h2 id={titleId} className="sr-only">{title}</h2>
+          {description && <p id={descriptionId} className="sr-only">{description}</p>}
+          {children}
+        </div>
+      ) : immersive ? (
         <div
           className={cn(
             "mx-auto flex h-dvh w-full max-w-md flex-col overflow-y-auto overscroll-contain sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:min-h-[640px] sm:rounded-[24px] sm:shadow-[0_24px_80px_rgba(14,22,38,0.35)]",

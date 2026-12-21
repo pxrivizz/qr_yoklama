@@ -453,6 +453,7 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
         onClose={() => setIsQrModalOpen(false)}
         targetCourseId={course.id}
         targetCourseName={course.name}
+        targetCourseCode={course.code}
         onSuccess={handleQrScanSuccess}
       />
     </div>

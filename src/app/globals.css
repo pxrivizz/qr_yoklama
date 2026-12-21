@@ -803,3 +803,13 @@ dialog.modal-is-closing>div {
     border-color: #a3a3a3;
   }
 }
+
+/* Öğrenci QR okutma ekranındaki tarama çizgisi */
+@keyframes qr-scan-line {
+  0%, 100% { transform: translateY(-5.5rem); opacity: 0.35; }
+  50% { transform: translateY(5.5rem); opacity: 1; }
+}
+
+.qr-scan-line {
+  animation: qr-scan-line 2.4s ease-in-out infinite;
+}

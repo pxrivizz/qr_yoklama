@@ -4,6 +4,17 @@ const mocks = vi.hoisted(() => ({
   userFindUnique: vi.fn(),
   qrTokenFindUnique: vi.fn(),
   enrollmentFindFirst: vi.fn(),
+  enrollmentFindUniqueOrThrow: vi.fn(async () => ({
+    isMandatory: true,
+    ydoPeriodId: null,
+    ydoPhase: null,
+    ydoSourceEnrollmentId: null,
+    ydoCarriedHours: null,
+    ydoCarriedOverride: null,
+    ydoLocalAdjustment: 0,
+    course: { _count: { attendanceSessions: 2 } },
+    attendanceRecords: [{ status: "PRESENT" }],
+  })),
   attendanceRecordFindUnique: vi.fn(),
   attendanceRecordFindFirst: vi.fn(),
   attendanceAttemptCreate: vi.fn(),
@@ -22,7 +33,7 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: mocks.userFindUnique },
     qrToken: { findUnique: mocks.qrTokenFindUnique },
-    enrollment: { findFirst: mocks.enrollmentFindFirst },
+    enrollment: { findFirst: mocks.enrollmentFindFirst, findUniqueOrThrow: mocks.enrollmentFindUniqueOrThrow },
     attendanceRecord: {
       findUnique: mocks.attendanceRecordFindUnique,
       findFirst: mocks.attendanceRecordFindFirst,
@@ -67,7 +78,7 @@ const attendanceSession = {
   schoolLat: 41.0082,
   schoolLng: 28.9784,
   allowedRadiusMeters: 100,
-  course: { id: "course-1", name: "Test Dersi", code: "TST101" },
+  course: { id: "course-1", name: "Test Dersi", code: "TST101", mandatoryAlertLimit: 4 },
 };
 
 const tokenRecord = {
@@ -136,7 +147,11 @@ describe("recordAttendanceScan device reuse protection", () => {
 
     await expect(
       recordAttendanceScan("student-a", input, context, deviceId),
-    ).resolves.toMatchObject({ sessionId: attendanceSession.id });
+    ).resolves.toMatchObject({
+      sessionId: attendanceSession.id,
+      checks: { location: "REQUIRED", network: "DISABLED", device: "REQUIRED", allowedRadiusMeters: 100 },
+      absence: { absentCount: 1, limit: 4, unit: "sessions" },
+    });
 
     const acceptedRecord = mocks.transactionRecordCreate.mock.calls[0][0].data;
     expect(acceptedRecord.deviceFingerprintHash).toMatch(/^[a-f0-9]{64}$/);
