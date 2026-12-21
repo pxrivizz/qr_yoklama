@@ -17,6 +17,7 @@ import { Modal } from "@/components/ui/modal";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/components/ui/table";
 import type { CourseStudentItem, CourseStudentsData } from "@/lib/enrollments/service";
+import { isYdoPhase, YDO_FIRST_PHASE } from "@/lib/ydo/absence";
 
 type CourseStudentsViewProps = {
   initialData: CourseStudentsData;
@@ -27,7 +28,8 @@ type CourseStudentsViewProps = {
 export function CourseStudentsView({ initialData, initialRiskOnly = false }: CourseStudentsViewProps) {
   const router = useRouter();
   const { course, students, summary } = initialData;
-  const isYdo = Boolean(course.ydoPhase);
+  const isYdo = isYdoPhase(course.ydoPhase);
+  const isFirstShuffle = course.ydoPhase === YDO_FIRST_PHASE;
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
@@ -507,7 +509,7 @@ export function CourseStudentsView({ initialData, initialRiskOnly = false }: Cou
               </button>
             </div>
 
-            {course.mandatoryAlertLimit !== null && (
+            {(course.mandatoryAlertLimit !== null || isYdo) && (
               <button
                 type="button"
                 onClick={() => setFilterRiskOnly(!filterRiskOnly)}
@@ -575,9 +577,13 @@ export function CourseStudentsView({ initialData, initialRiskOnly = false }: Cou
                 </span>
               )}
             </div>
-            {course.mandatoryAlertLimit !== null && (
+            {isYdo && !isFirstShuffle ? (
+              <Badge variant="info">Yıllık hak 0. Shuffle&apos;dan gelir</Badge>
+            ) : course.mandatoryAlertLimit !== null && (
               <Badge variant="warning">
-                Devamsızlık Hakkı: {course.mandatoryAlertLimit} {isYdo ? "ders saati" : "Oturum"}
+                {isYdo
+                  ? `Yıllık Devamsızlık Hakkı: ${course.mandatoryAlertLimit} ders saati`
+                  : `Devamsızlık Hakkı: ${course.mandatoryAlertLimit} Oturum`}
               </Badge>
             )}
           </div>
@@ -696,9 +702,9 @@ export function CourseStudentsView({ initialData, initialRiskOnly = false }: Cou
                             <span className="text-outline-variant">·</span>
                             <span
                               className={`whitespace-nowrap font-semibold ${(student.stats.ydo?.local ?? student.stats.absentCount) > 0 ? "text-error" : "text-on-surface-variant"}`}
-                              title={student.stats.ydo ? "Bu shuffle'daki devamsızlık" : "Devamsızlık Sayısı"}
+                              title={student.stats.ydo ? "Bu shuffle'daki devamsızlık (saat)" : "Devamsızlık Sayısı"}
                             >
-                              {student.stats.ydo?.local ?? student.stats.absentCount} Yok
+                              {student.stats.ydo ? `Bu shuffle ${student.stats.ydo.local} saat` : `${student.stats.absentCount} Yok`}
                             </span>
                             <span className="text-outline-variant">·</span>
                             <span className="font-bold text-on-surface">
@@ -708,13 +714,18 @@ export function CourseStudentsView({ initialData, initialRiskOnly = false }: Cou
                           {student.stats.ydo && (
                             <span className="flex flex-col items-center text-xs leading-4 tabular-nums text-on-surface-variant">
                               <span className="whitespace-nowrap">
-                                Toplam{" "}
+                                Yıllık{" "}
                                 <span className="font-semibold text-on-surface">
                                   {student.stats.ydo.total}
-                                  {course.mandatoryAlertLimit !== null ? `/${course.mandatoryAlertLimit}` : ""} saat
+                                  {student.stats.ydo.yearlyLimit !== null ? ` / ${student.stats.ydo.yearlyLimit}` : ""} saat
                                 </span>
+                                {student.stats.ydo.remaining !== null && ` · kalan ${student.stats.ydo.remaining}`}
                               </span>
-                              {student.stats.ydo.carried > 0 && (
+                              {student.stats.ydo.yearlyLimit === null ? (
+                                <span className="whitespace-nowrap text-on-warning-container">
+                                  Yıllık hak girilmedi{!student.ydoHasSource && " · Devamsızlık sayfasından girin"}
+                                </span>
+                              ) : student.stats.ydo.carried > 0 && (
                                 <span className="whitespace-nowrap">{student.stats.ydo.carried} saat devreden</span>
                               )}
                             </span>

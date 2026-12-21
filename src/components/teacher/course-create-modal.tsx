@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 
-import type { YdoActivePeriod } from "@/lib/ydo/absence";
-
 import { CourseForm } from "@/components/teacher/course-form";
 import {
   CourseExcelImport,
@@ -13,11 +11,7 @@ import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
 
-export function CourseCreateModal({
-  activePeriod,
-}: {
-  activePeriod?: YdoActivePeriod | null;
-}) {
+export function CourseCreateModal() {
   const [open, setOpen] = useState(false);
   const [preparedImport, setPreparedImport] = useState<PreparedCourseImport>();
 
@@ -47,7 +41,6 @@ export function CourseCreateModal({
               code: preparedImport?.metadata?.courseCode,
               branchCode: preparedImport?.metadata?.branchCode?.replace(/^şube\s+/iu, "").trim(),
             }}
-            activePeriod={activePeriod}
             enrollmentFile={preparedImport?.file}
             importedStudentCount={preparedImport?.summary.valid}
             onSaved={closeModal}

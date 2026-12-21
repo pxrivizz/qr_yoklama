@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/components/ui/table";
-import { ydoPhaseLabel } from "@/lib/ydo/absence";
+import { isYdoPhase, ydoPhaseLabel } from "@/lib/ydo/absence";
 
 type PreviewRow = {
   rowNumber: number;
@@ -16,7 +16,7 @@ type PreviewRow = {
   rawMandatory?: string;
   action: "CREATE" | "UPDATE" | "ERROR";
   errors: string[];
-  transfer?: { hours: number | null; branch: string | null; fromPhase?: number | null };
+  transfer?: { hours: number | null; branch: string | null; fromPhase?: number | null; warning?: string | null };
 };
 
 type Preview = {
@@ -219,9 +219,11 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
                       <Td>
                         {row.errors.length
                           ? "—"
-                          : row.transfer?.hours == null
-                            ? "Önceki kayıt yok"
-                            : `${row.transfer.hours} saat${row.transfer.branch ? ` · Şube ${row.transfer.branch}` : ""}${row.transfer.fromPhase ? ` (${ydoPhaseLabel(row.transfer.fromPhase)})` : ""}`}
+                          : row.transfer?.warning
+                            ? <span className="text-on-warning-container">{row.transfer.warning}</span>
+                            : row.transfer?.hours == null
+                              ? "—"
+                              : `${row.transfer.hours} saat${row.transfer.branch ? ` · Şube ${row.transfer.branch}` : ""}${isYdoPhase(row.transfer.fromPhase) ? ` (${ydoPhaseLabel(row.transfer.fromPhase)})` : ""}`}
                       </Td>
                     )}
                   </TableRow>

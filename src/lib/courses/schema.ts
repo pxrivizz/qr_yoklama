@@ -2,7 +2,31 @@ import ipaddr from "ipaddr.js";
 import { z } from "zod";
 
 import { attendancePolicySchema } from "@/lib/attendance/policy";
+import { isYdoPhase, YDO_FIRST_PHASE, YDO_YEARLY_LIMIT_MAX } from "@/lib/ydo/absence";
 import { ydoBlockSchema } from "@/lib/ydo/schema";
+
+const STANDARD_LIMIT_MAX = 100;
+
+/**
+ * Devamsızlık hakkı kuralı:
+ * - Normal ve YDO dışı hazırlık derslerinde 1–100 arası zorunlu.
+ * - 0. Shuffle'da yıllık hak (saat) 1–500 arası zorunlu.
+ * - 1., 2. ve 3. Shuffle'da hak girilmez; yıllık hak 0. Shuffle'dan gelir.
+ */
+export function courseLimitIssue(limit: number | null | undefined, ydoPhase: number | null | undefined) {
+  if (isYdoPhase(ydoPhase) && ydoPhase !== YDO_FIRST_PHASE) {
+    return limit == null ? null : "1., 2. ve 3. Shuffle'da devamsızlık hakkı girilmez; yıllık hak 0. Shuffle'dan gelir.";
+  }
+  if (limit == null) {
+    return ydoPhase === YDO_FIRST_PHASE ? "Yıllık devamsızlık hakkını girin." : "Devamsızlık hakkını girin.";
+  }
+  const max = ydoPhase === YDO_FIRST_PHASE ? YDO_YEARLY_LIMIT_MAX : STANDARD_LIMIT_MAX;
+  return limit > max
+    ? ydoPhase === YDO_FIRST_PHASE
+      ? `Yıllık devamsızlık hakkı 1 ile ${max} saat arasında olmalıdır.`
+      : `Devamsızlık hakkı 1 ile ${max} arasında olmalıdır.`
+    : null;
+}
 
 const cidrSchema = z
   .string()
@@ -62,7 +86,7 @@ const courseFields = {
   attendanceMode: z.enum(["STANDARD", "PREPARATORY"]),
   preparatoryDayPlans: z.array(preparatoryDayPlanSchema).max(7),
   scheduleSlots: z.array(courseScheduleSlotSchema).max(14).optional(),
-  mandatoryAlertLimit: z.number().int().min(1).max(100),
+  mandatoryAlertLimit: z.number().int().min(1).max(YDO_YEARLY_LIMIT_MAX).nullable(),
   attendancePolicy: attendancePolicySchema.optional(),
   ydo: ydoBlockSchema.optional(),
 };
@@ -132,7 +156,14 @@ function validateAttendanceMode(
   }
 }
 
-export const createCourseSchema = z.object(courseFields).strict().superRefine(validateAttendanceMode);
+export const createCourseSchema = z
+  .object(courseFields)
+  .strict()
+  .superRefine(validateAttendanceMode)
+  .superRefine((value, context) => {
+    const issue = courseLimitIssue(value.mandatoryAlertLimit, value.ydo?.phase);
+    if (issue) context.addIssue({ code: "custom", path: ["mandatoryAlertLimit"], message: issue });
+  });
 
 export const updateCourseSchema = z
   .object(courseFields)

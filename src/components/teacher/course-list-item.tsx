@@ -7,7 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { AttendanceStartModal } from "@/components/teacher/attendance-start-modal";
 import { DeleteCourseButton } from "@/components/teacher/delete-course-button";
 import type { PreparatoryDayPlan } from "@/lib/attendance/slot";
-import { ydoPhaseLabel } from "@/lib/ydo/absence";
+import { isYdoPhase, ydoPhaseLabel } from "@/lib/ydo/absence";
 
 type CourseListItemProps = {
   course: {
@@ -49,12 +49,7 @@ export function CourseListItem({ course }: CourseListItemProps) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="code">{course.code}</Badge>
-          {course.ydoPhase && (
-            <Badge variant="info">
-              {course.academicPeriod?.name ? `${course.academicPeriod.name} · ` : ""}
-              {ydoPhaseLabel(course.ydoPhase)}
-            </Badge>
-          )}
+          {isYdoPhase(course.ydoPhase) && <Badge variant="info">{ydoPhaseLabel(course.ydoPhase)}</Badge>}
           {course.hasActiveSession && (
             <span className="tabular-nums text-xs font-medium text-on-surface-variant">
               Oturum Açık
@@ -103,7 +98,7 @@ export function CourseListItem({ course }: CourseListItemProps) {
           Öğrenci listesi
         </ButtonLink>
         <ButtonLink href={`/ogretmen/ders/${course.id}/rapor`} variant="secondary" size="sm">
-          {course.ydoPhase ? "Devamsızlık" : "Yoklama geçmişi"}
+          {isYdoPhase(course.ydoPhase) ? "Devamsızlık" : "Yoklama geçmişi"}
         </ButtonLink>
         <Link
           href={`/ogretmen/ders/${course.id}/manuel`}

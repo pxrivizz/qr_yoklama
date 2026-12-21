@@ -10,10 +10,11 @@ import { DEFAULT_ATTENDANCE_POLICY, type AttendancePolicy } from "@/lib/attendan
 import type { ParsedEnrollmentRow } from "@/lib/enrollments/excel-parser";
 import { importEnrollments } from "@/lib/enrollments/service";
 import { courseAccessWhere } from "@/lib/courses/permissions";
-import { getYdoBlockFields, resolveYdoPeriod } from "@/lib/ydo/service";
+import { isYdoPhase } from "@/lib/ydo/absence";
+import { assertYdoPreviousPhase } from "@/lib/ydo/service";
 
 import { courseNameWithoutBranch, importedCourseName } from "./imported-course-name";
-import type { CreateCourseInput, UpdateCourseInput } from "./schema";
+import { courseLimitIssue, type CreateCourseInput, type UpdateCourseInput } from "./schema";
 
 const courseSelect = {
   id: true,
@@ -196,12 +197,9 @@ export async function createTeacherCourse(
       where: { isActive: true },
       select: { id: true },
     });
-    let ydoData: { academicPeriodId: string; ydoPhase: number } | undefined;
-    if (ydo) {
-      const period = await resolveYdoPeriod(tx, activePeriod?.id);
-      const block = await getYdoBlockFields(tx, ydo, period.id);
-      ydoData = { academicPeriodId: block.academicPeriodId, ydoPhase: block.ydoPhase };
-    }
+    if (ydo) await assertYdoPreviousPhase(tx, ydo.phase);
+    // YDO shuffle'ları akademik döneme bağlanmaz; yıl, öğrencinin aktarım zinciridir.
+    const ydoData = ydo ? { ydoPhase: ydo.phase } : undefined;
     const created = await tx.course.create({
       data: {
         ...courseInput,
@@ -219,7 +217,7 @@ export async function createTeacherCourse(
           : undefined,
         mandatoryAlertLimit: input.mandatoryAlertLimit ?? null,
         teacherId,
-        academicPeriodId: ydoData?.academicPeriodId ?? activePeriod?.id,
+        academicPeriodId: ydoData ? null : activePeriod?.id,
         members: { create: { userId: teacherId, role: "OWNER" } },
         attendancePolicy: { create: effectiveAttendancePolicy },
       },
@@ -262,17 +260,19 @@ export async function updateTeacherCourse(
     }
 
     const nextAttendanceMode = input.attendanceMode ?? current.attendanceMode;
-    if (current.ydoPhase && (input.ydo || nextAttendanceMode !== "PREPARATORY")) {
+    if (isYdoPhase(current.ydoPhase) && (input.ydo || nextAttendanceMode !== "PREPARATORY")) {
       throw new ApiError(409, "YDO_BLOCK_LOCKED", "YDO shuffle bağlantısı değiştirilemez.");
     }
     if (input.ydo && nextAttendanceMode !== "PREPARATORY") {
       throw new ApiError(422, "YDO_REQUIRES_PREPARATORY", "YDO shuffle listesi yalnızca hazırlık derslerinde seçilebilir.");
     }
-    let ydoUpdate: { academicPeriodId: string; ydoPhase: number } | undefined;
-    if (input.ydo) {
-      const period = await resolveYdoPeriod(tx, current.academicPeriodId);
-      const block = await getYdoBlockFields(tx, input.ydo, period.id);
-      ydoUpdate = { academicPeriodId: block.academicPeriodId, ydoPhase: block.ydoPhase };
+    if (input.ydo) await assertYdoPreviousPhase(tx, input.ydo.phase);
+    const ydoUpdate = input.ydo ? { ydoPhase: input.ydo.phase, academicPeriodId: null } : undefined;
+    const nextYdoPhase = input.ydo?.phase ?? current.ydoPhase;
+    if (input.mandatoryAlertLimit !== undefined || input.ydo) {
+      const limit = input.mandatoryAlertLimit !== undefined ? input.mandatoryAlertLimit : current.mandatoryAlertLimit;
+      const issue = courseLimitIssue(limit, nextYdoPhase);
+      if (issue) throw new ApiError(422, "INVALID_ABSENCE_LIMIT", issue);
     }
     const nextPlans = input.preparatoryDayPlans ?? current.preparatoryDayPlans;
     if (nextAttendanceMode === "PREPARATORY" && nextPlans.length !== 5) {

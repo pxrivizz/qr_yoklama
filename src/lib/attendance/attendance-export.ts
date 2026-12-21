@@ -2,6 +2,7 @@ import XLSX from "xlsx-js-style";
 
 import type { AttendanceStatus } from "@/generated/prisma/enums";
 import type { CourseAttendanceReport } from "@/lib/attendance/report-service";
+import { isYdoPhase } from "@/lib/ydo/absence";
 
 const statusLabels: Record<AttendanceStatus, string> = {
   PRESENT: "Var",
@@ -69,7 +70,7 @@ export function buildAttendanceWorkbook(
   generatedAt = new Date(),
 ) {
   const sessionHeaders = report.sessions.map(sessionColumnLabel);
-  const isYdo = Boolean(report.course.ydoPhase);
+  const isYdo = isYdoPhase(report.course.ydoPhase);
   const headers = [
     "Öğrenci",
     "Öğrenci No",
@@ -77,7 +78,8 @@ export function buildAttendanceWorkbook(
     ...(isYdo ? ["Devreden (saat)", "Bu shuffle'daki (saat)"] : []),
     ...sessionHeaders,
     "Var",
-    isYdo ? "Dönem toplamı (saat)" : "Yok",
+    isYdo ? "Yıllık toplam (saat)" : "Yok",
+    ...(isYdo ? ["Yıllık hak (saat)", "Kalan hak (saat)"] : []),
     "Katılım Oranı",
   ];
 
@@ -89,6 +91,7 @@ export function buildAttendanceWorkbook(
     ...row.statuses.map((status, index) => compactAttendanceCell(status, row.recordDetails[index])),
     row.presentCount,
     row.absentCount,
+    ...(isYdo ? [row.ydo?.yearlyLimit ?? "", row.ydo?.remaining ?? ""] : []),
     row.attendanceRate / 100,
   ]);
 

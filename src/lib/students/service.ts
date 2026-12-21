@@ -6,7 +6,7 @@ import type { RequestContext } from "@/lib/http/request-context";
 import type { AbsenceLimitLevel } from "@/lib/attendance/absence-limit";
 import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
 import { canUseStudentMode } from "@/lib/auth/role-policy";
-import { currentYdoEnrollmentWhere, resolveYdoCarry, ydoEnrollmentFields } from "@/lib/ydo/service";
+import { currentYdoEnrollmentWhere, enrollmentAbsenceLimit, resolveYdoChain, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 import { arePersonNamesCompatible, normalizePersonName } from "./name";
 
@@ -72,6 +72,7 @@ export async function listStudentCourses(studentId: string): Promise<StudentCour
           code: true,
           name: true,
           mandatoryAlertLimit: true,
+          ydoPhase: true,
           _count: {
             select: {
               attendanceSessions: { where: { status: "CLOSED" } },
@@ -91,15 +92,15 @@ export async function listStudentCourses(studentId: string): Promise<StudentCour
   });
 
   const current = enrollments;
-  const getCarry = await resolveYdoCarry(prisma, current);
+  const chain = await resolveYdoChain(prisma, current);
   return current.map((enrollment) => {
-    const limit = enrollment.course.mandatoryAlertLimit;
+    const limit = enrollmentAbsenceLimit(chain, enrollment, enrollment.course);
     const summary = summarizeEnrollmentAttendance({
       closedSessionCount: enrollment.course._count.attendanceSessions,
       statuses: enrollment.attendanceRecords.map((record) => record.status),
       isMandatory: enrollment.isMandatory,
       limit,
-      ydo: { ...enrollment, ydoCarriedHours: getCarry(enrollment) },
+      ydo: { ...enrollment, ydoCarriedHours: chain.carried(enrollment) },
     });
 
     return {

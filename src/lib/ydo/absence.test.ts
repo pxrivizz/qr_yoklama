@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ydoAbsenceTotals, ydoPhaseLabel } from "./absence";
+import { isYdoPhase, ydoAbsenceTotals, ydoPhaseLabel, ydoPhaseLongLabel } from "./absence";
 
 describe("YDO devamsızlık hesapları ve hafta numaraları", () => {
   it("devreden, yerel düzeltme ve toplam ders saatini hesaplar", () => {
@@ -23,8 +23,10 @@ describe("YDO devamsızlık hesapları ve hafta numaraları", () => {
     });
   });
 
-  it("shuffle etiketlerini döndürür", () => {
-    expect(ydoPhaseLabel(1)).toBe("1. Shuffle");
-    expect(ydoPhaseLabel(2)).toBe("2. Shuffle");
+  it("dört shuffle etiketini döndürür; 0. Shuffle da YDO sayılır", () => {
+    expect(ydoPhaseLongLabel(0)).toBe("0. Shuffle (Yıl Başlangıcı)");
+    expect([0, 1, 2, 3].map(ydoPhaseLabel)).toEqual(["0. Shuffle", "1. Shuffle", "2. Shuffle", "3. Shuffle"]);
+    expect(isYdoPhase(0)).toBe(true);
+    expect(isYdoPhase(null)).toBe(false);
   });
 });

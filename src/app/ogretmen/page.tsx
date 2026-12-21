@@ -3,15 +3,13 @@ import Link from "next/link";
 import { PageContainer } from "@/components/layout/page-container";
 import { AtRiskStudentsCard } from "@/components/teacher/at-risk-students-card";
 import { DashboardAttendancePicker } from "@/components/teacher/dashboard-attendance-picker";
-import { AcademicPeriodSelect } from "@/components/teacher/academic-period-select";
 import { ButtonLink } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
 import { parseSessionDate, WEEKDAYS, weekdayForSessionDate } from "@/lib/attendance/slot";
 import { requireTeacher } from "@/lib/auth/authorization";
-import { getTeacherDashboardData, listTeacherCoursePeriodIds } from "@/lib/dashboard/service";
+import { getTeacherDashboardData } from "@/lib/dashboard/service";
 import { istanbulTimeOfDay, pickCurrentCourseId } from "@/lib/attendance/current-course";
 import { formatTurkeyDateTime } from "@/lib/date-time";
-import { listAcademicPeriods } from "@/lib/academic-periods/service";
 
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
@@ -43,33 +41,16 @@ function DateTile({ date }: { date: string }) {
   );
 }
 
-export default async function TeacherDashboard({
-  searchParams,
-}: {
-  searchParams?: Promise<{ period?: string }>;
-}) {
+export default async function TeacherDashboard() {
   const teacher = await requireTeacher();
-  const [periods, params, coursePeriodIds] = await Promise.all([
-    listAcademicPeriods(),
-    searchParams,
-    listTeacherCoursePeriodIds(teacher.id),
-  ]);
-  const defaultPeriod = periods.find((period) => period.isActive) ?? periods[0];
-  // Aktif dönemde hocanın dersi yoksa dersinin bulunduğu döneme düş; elle seçim her zaman korunur.
-  const fallbackPeriod = defaultPeriod && coursePeriodIds.size > 0 && !coursePeriodIds.has(defaultPeriod.id)
-    ? periods.find((period) => coursePeriodIds.has(period.id))
-    : undefined;
-  const selectedPeriod = periods.find((period) => period.id === params?.period)
-    ?? fallbackPeriod
-    ?? defaultPeriod;
   const now = new Date();
   const { today, activeCourses, todayCourses, upcoming, allCourses, atRiskStudents, hasCourses, hasSchedule } =
-    await getTeacherDashboardData(teacher.id, now, selectedPeriod?.id);
+    await getTeacherDashboardData(teacher.id, now);
   const [activeCourse] = activeCourses;
   const hasMultipleActiveCourses = activeCourses.length > 1;
 
   const todayWeekday = weekdayForSessionDate(today);
-  // Açılır listede dönemin bütün dersleri olur; bugünkü dersler başta ve saatleriyle gelir.
+  // Açılır listede bütün dersler olur; bugünkü dersler başta ve saatleriyle gelir.
   const todayAttendanceCourses = todayCourses.map(({ active, ...course }) => ({
     ...course,
     hasActiveSession: Boolean(active),
@@ -100,12 +81,6 @@ export default async function TeacherDashboard({
           </h1>
         </div>
         <div className="flex w-full flex-wrap items-end justify-start gap-3 sm:w-auto sm:justify-end">
-          {selectedPeriod && (
-            <AcademicPeriodSelect
-              periods={periods.map(({ id, name }) => ({ id, name }))}
-              selectedId={selectedPeriod.id}
-            />
-          )}
           {activeCourse ? (
             <Link
               href={hasMultipleActiveCourses ? "#acik-yoklamalar" : `/ogretmen/ders/${activeCourse.id}/yoklama`}

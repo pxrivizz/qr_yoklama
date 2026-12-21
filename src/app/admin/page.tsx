@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 
 import { AdminAccountManager } from "@/components/admin/admin-account-manager";
-import { AcademicPeriodManager } from "@/components/admin/academic-period-manager";
 import { AdminOverview } from "@/components/admin/admin-overview";
 import { PageContainer } from "@/components/layout/page-container";
 import { TeacherManager } from "@/components/admin/teacher-manager";
@@ -9,7 +8,6 @@ import { BugReportsView } from "@/components/teacher/bug-reports-view";
 import { getAdminDashboardOverview, listAdmins, listTeachers } from "@/lib/admin/service";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { listBugReports } from "@/lib/bug-reports/service";
-import { listAcademicPeriods } from "@/lib/academic-periods/service";
 
 export default async function AdminPage() {
   let admin;
@@ -18,12 +16,11 @@ export default async function AdminPage() {
   } catch {
     redirect("/giris");
   }
-  const [teachers, admins, bugReportData, overview, academicPeriods] = await Promise.all([
+  const [teachers, admins, bugReportData, overview] = await Promise.all([
     listTeachers(),
     listAdmins(),
     listBugReports({ page: 1, pageSize: 20 }),
     getAdminDashboardOverview(),
-    listAcademicPeriods(),
   ]);
 
   const unresolvedReportCount =
@@ -46,17 +43,7 @@ export default async function AdminPage() {
           />
         </section>
 
-        <section id="donemler" className="scroll-mt-24 border-t border-line pt-10">
-          <div className="mb-7 max-w-2xl">
-            <h2 className="font-h2 text-h2 text-on-surface">Akademik dönemler</h2>
-            <p className="mt-2 text-on-surface-variant">Öğretmenlerin Derslerim ekranında kullanacağı dönemleri tanımlayın ve aktif dönemi seçin.</p>
-          </div>
-          <AcademicPeriodManager initialPeriods={academicPeriods.map((period) => ({
-            ...period,
-            startsOn: period.startsOn.toISOString().slice(0, 10),
-            endsOn: period.endsOn.toISOString().slice(0, 10),
-          }))} />
-        </section>
+        {/* Akademik dönem yönetimi şimdilik gizli; veriler ve /api/admin/academic-periods yerinde duruyor. */}
 
         <section id="ogretmenler" className="scroll-mt-24 border-t border-line pt-10">
           <div className="mb-7 max-w-2xl">

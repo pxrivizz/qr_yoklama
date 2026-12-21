@@ -15,6 +15,7 @@ import { buildManualAttendanceRecords } from "@/lib/attendance/manual-state";
 import { getTeacherCourse } from "@/lib/courses/service";
 import { requireCoursePermission } from "@/lib/courses/permissions";
 import { createAttendanceNotifications } from "@/lib/notifications/service";
+import { isYdoPhase } from "@/lib/ydo/absence";
 import { currentYdoEnrollmentWhere } from "@/lib/ydo/service";
 import type { ManualAttendanceInput } from "@/lib/attendance/manual-schema";
 import type { StartAttendanceSessionInput } from "@/lib/attendance/start-schema";
@@ -585,7 +586,7 @@ export async function createManualAttendanceSession(
 
   const now = new Date();
   return prisma.$transaction(async (tx) => {
-    if (course.ydoPhase) {
+    if (isYdoPhase(course.ydoPhase)) {
       const currentRoster = await tx.enrollment.findMany({
         where: { courseId, archivedAt: null },
         select: { id: true },

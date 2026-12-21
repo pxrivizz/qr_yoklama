@@ -141,7 +141,9 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
         </h2>
         <dl className="grid grid-cols-2 overflow-hidden rounded-[20px] border border-line bg-surface-container-lowest sm:grid-cols-4">
           <div className="border-b border-line-soft px-4 py-5 sm:border-b-0 sm:px-5">
-            <dt className="text-xs font-medium text-on-surface-variant">Toplam devamsızlık</dt>
+            <dt className="text-xs font-medium text-on-surface-variant">
+              {summary.ydo ? "Yıllık toplam devamsızlık" : "Toplam devamsızlık"}
+            </dt>
             <dd className={cn(
               "mt-2 font-display text-[28px] leading-none font-semibold tabular-nums",
               summary.isFailed ? "text-error" : "text-on-surface",
@@ -149,11 +151,13 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
               {summary.totalAbsenceCount}
             </dd>
             <dd className="mt-0.5 text-xs text-on-surface-variant">
-              {summary.hasLimit ? `Sınır: ${summary.limit} ${summary.ydo ? "ders saati" : "oturum"}` : "Sınır belirtilmedi"}
+              {summary.hasLimit
+                ? `${summary.ydo ? "Yıllık hak" : "Sınır"}: ${summary.limit} ${summary.ydo ? "ders saati" : "oturum"}`
+                : "Sınır belirtilmedi"}
             </dd>
             {summary.ydo && (
               <dd className="text-xs text-on-surface-variant">
-                Devreden {summary.ydo.carried} · Bu shuffle&apos;da {summary.ydo.local} saat
+                Bu shuffle&apos;da {summary.ydo.local} saat · önceki shuffle&apos;lardan {summary.ydo.carried} saat
               </dd>
             )}
             {summary.excusedAbsenceCount > 0 && (
@@ -186,7 +190,9 @@ export function CourseDetailView({ initialData }: CourseDetailViewProps) {
                 : "Belirtilmedi"}
             </dd>
             <dd className="mt-0.5 text-xs text-on-surface-variant">
-              {summary.hasLimit ? (summary.isFailed ? "Hak bitti — kaldınız" : "Kalan hak") : "Öğretmen sınır belirlemedi"}
+              {summary.hasLimit
+                ? (summary.isFailed ? "Hak bitti — kaldınız" : summary.ydo ? "Yıllık kalan hak" : "Kalan hak")
+                : "Öğretmen sınır belirlemedi"}
             </dd>
           </div>
 

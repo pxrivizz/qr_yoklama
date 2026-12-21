@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/authorization";
-import { ydoPhaseLabel } from "@/lib/ydo/absence";
+import { isYdoPhase, YDO_FIRST_PHASE, ydoPhaseLongLabel } from "@/lib/ydo/absence";
 
 const statusLabels: Record<AttendanceStatus, string> = {
   PRESENT: "Var",
@@ -66,7 +66,8 @@ export default async function AttendanceReportPage({
 
   const { courseId } = await params;
   const report = await getCourseAttendanceReport(teacher.id, courseId);
-  const isYdo = Boolean(report.course.ydoPhase);
+  const isYdo = isYdoPhase(report.course.ydoPhase);
+  const isFirstShuffle = report.course.ydoPhase === YDO_FIRST_PHASE;
   const canEditYdo = Boolean(
     isYdo &&
       (await prisma.course.findFirst({
@@ -91,7 +92,7 @@ export default async function AttendanceReportPage({
             <p className="mt-2 font-body-md text-body-md text-on-surface-variant">
               {report.course.name}
               {isYdo
-                ? ` · ${report.course.academicPeriodName ? `${report.course.academicPeriodName} · ` : ""}${ydoPhaseLabel(report.course.ydoPhase)}`
+                ? ` · ${ydoPhaseLongLabel(report.course.ydoPhase)}`
                 : " · öğrenci ve oturum bazlı katılım görünümü"}
             </p>
           </div>
@@ -142,9 +143,13 @@ export default async function AttendanceReportPage({
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-0 sm:justify-end">
-                {report.course.mandatoryAlertLimit !== null && (
+                {isYdo && !isFirstShuffle ? (
+                  <Badge variant="info">Yıllık hak 0. Shuffle&apos;dan gelir</Badge>
+                ) : report.course.mandatoryAlertLimit !== null && (
                   <Badge variant="warning">
-                    Devamsızlık hakkı: {report.course.mandatoryAlertLimit} {isYdo ? "ders saati" : "yoklama"}
+                    {isYdo
+                      ? `Yıllık devamsızlık hakkı: ${report.course.mandatoryAlertLimit} ders saati`
+                      : `Devamsızlık hakkı: ${report.course.mandatoryAlertLimit} yoklama`}
                   </Badge>
                 )}
                 <ButtonLink href={`/ogretmen/ders/${courseId}/manuel`} variant="primary" size="sm">
@@ -169,7 +174,8 @@ export default async function AttendanceReportPage({
                     </span>
                   </Th>
                 ))}
-                <Th className="text-center">{isYdo ? "Dönem toplamı (saat)" : "Katılmadı"}</Th>
+                <Th className="text-center">{isYdo ? "Yıllık toplam (saat)" : "Katılmadı"}</Th>
+                {isYdo && <Th className="min-w-36 text-center">Yıllık hak · kalan</Th>}
                 <Th className="min-w-28 text-center">Toplam katılım</Th>
               </TableHead>
               <TableBody>
@@ -237,6 +243,26 @@ export default async function AttendanceReportPage({
                       </Td>
                     ))}
                     <Td className="text-center tabular-nums text-error">{row.absentCount}</Td>
+                    {isYdo && (
+                      <Td className="text-center tabular-nums">
+                        {canEditYdo && !isFirstShuffle && !row.ydoSourceEnrollmentId ? (
+                          <YdoAbsenceEditor
+                            courseId={courseId}
+                            enrollmentId={row.id}
+                            studentName={row.fullNameOnList}
+                            field="yearlyLimit"
+                            hours={row.ydo?.yearlyLimit ?? null}
+                          />
+                        ) : row.ydo?.yearlyLimit != null ? (
+                          <span className="whitespace-nowrap">
+                            {row.ydo.yearlyLimit}
+                            <span className="ml-1.5 text-on-surface-variant">· kalan {row.ydo.remaining}</span>
+                          </span>
+                        ) : (
+                          <span className="text-on-surface-variant">Girilmedi</span>
+                        )}
+                      </Td>
+                    )}
                     <Td className="text-center tabular-nums">
                       <span className="font-medium text-on-surface">
                         {row.presentCount} / {report.summary.sessionCount}

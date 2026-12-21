@@ -3,8 +3,6 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CourseCreateModal } from "@/components/teacher/course-create-modal";
 import { CourseListItem } from "@/components/teacher/course-list-item";
-import { listAcademicPeriods } from "@/lib/academic-periods/service";
-import { getYdoActivePeriod } from "@/lib/ydo/service";
 import { listTeacherCourses } from "@/lib/courses/service";
 import { requireTeacher } from "@/lib/auth/authorization";
 
@@ -13,13 +11,7 @@ type PageProps = {
 };
 
 export default async function TeacherCoursesPage({ searchParams }: PageProps) {
-  const [teacher, params, periods] = await Promise.all([
-    requireTeacher(),
-    searchParams,
-    listAcademicPeriods(),
-  ]);
-  const activePeriod = periods.find((period) => period.isActive);
-  const ydoActivePeriod = getYdoActivePeriod(activePeriod);
+  const [teacher, params] = await Promise.all([requireTeacher(), searchParams]);
 
   const allCourses = await listTeacherCourses(teacher.id);
   const search = params?.search?.trim().toLocaleLowerCase("tr-TR");
@@ -41,9 +33,7 @@ export default async function TeacherCoursesPage({ searchParams }: PageProps) {
             Öğrenci listelerine, yoklama geçmişine ve ders ayarlarına ulaşın.
           </p>
         </div>
-        <CourseCreateModal
-          activePeriod={ydoActivePeriod}
-        />
+        <CourseCreateModal />
       </div>
 
       {courses.length === 0 ? (

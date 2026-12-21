@@ -13,7 +13,7 @@ import { deriveSessionDeviceFingerprint } from "@/lib/attendance/device-identity
 import { resolveAttendancePolicy } from "@/lib/attendance/policy";
 import { scanAttendanceStatus } from "@/lib/attendance/status";
 import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
-import { resolveYdoCarry, ydoEnrollmentFields } from "@/lib/ydo/service";
+import { enrollmentAbsenceLimit, resolveYdoChain, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 export type ScanCheckMode = "REQUIRED" | "DISABLED";
 
@@ -29,26 +29,35 @@ function scanChecks(policySnapshot: unknown, allowedRadiusMeters: number) {
 }
 
 /** Yoklama kaydedildikten sonra öğrencinin bu dersteki güncel devamsızlığı (açık oturum sayılmaz). */
-async function enrollmentAbsenceAfterScan(enrollmentId: string, limit: number | null) {
+async function enrollmentAbsenceAfterScan(enrollmentId: string) {
   const enrollment = await prisma.enrollment.findUniqueOrThrow({
     where: { id: enrollmentId },
     select: {
       isMandatory: true,
       ...ydoEnrollmentFields,
-      course: { select: { _count: { select: { attendanceSessions: { where: { status: "CLOSED" } } } } } },
+      course: {
+        select: {
+          ydoPhase: true,
+          mandatoryAlertLimit: true,
+          _count: { select: { attendanceSessions: { where: { status: "CLOSED" } } } },
+        },
+      },
       attendanceRecords: { where: { session: { status: "CLOSED" } }, select: { status: true } },
     },
   });
-  const getCarry = await resolveYdoCarry(prisma, [enrollment]);
+  const chain = await resolveYdoChain(prisma, [enrollment]);
+  const limit = enrollmentAbsenceLimit(chain, enrollment, enrollment.course);
   const summary = summarizeEnrollmentAttendance({
     closedSessionCount: enrollment.course._count.attendanceSessions,
     statuses: enrollment.attendanceRecords.map((record) => record.status),
     isMandatory: enrollment.isMandatory,
     limit,
-    ydo: { ...enrollment, ydoCarriedHours: getCarry(enrollment) },
+    ydo: { ...enrollment, ydoCarriedHours: chain.carried(enrollment) },
   });
   return {
     absentCount: summary.absentCount,
+    /** YDO: bu shuffle'daki saat; absentCount yıllık toplamdır. */
+    shuffleCount: summary.ydo ? summary.ydo.local : null,
     limit: summary.hasLimit ? limit : null,
     unit: summary.ydo ? ("hours" as const) : ("sessions" as const),
   };
@@ -510,6 +519,6 @@ export async function recordAttendanceScan(
     recordedAt: new Date().toISOString(),
     attendanceStatus,
     checks: scanChecks(attendanceSession.policySnapshot, attendanceSession.allowedRadiusMeters),
-    absence: await enrollmentAbsenceAfterScan(enrollment.id, attendanceSession.course.mandatoryAlertLimit),
+    absence: await enrollmentAbsenceAfterScan(enrollment.id),
   };
 }

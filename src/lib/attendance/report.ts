@@ -1,6 +1,5 @@
 import type { AttendanceStatus } from "@/generated/prisma/enums";
-import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
-import { ydoAbsenceTotals } from "@/lib/ydo/absence";
+import { summarizeEnrollmentAttendance, type YdoAttendanceSummary } from "@/lib/attendance/enrollment-summary";
 
 type ReportSession = {
   id: string;
@@ -25,7 +24,11 @@ type ReportEnrollment = {
   fullNameOnList: string;
   schoolNumberOnList: string;
   isMandatory: boolean;
-  ydoPeriodId?: string | null;
+  ydoPhase?: number | null;
+  ydoSourceEnrollmentId?: string | null;
+  ydoYearlyLimitOverride?: number | null;
+  /** YDO'da öğrencinin çözülmüş yıllık hakkı; verilmezse dersin hakkı kullanılır. */
+  absenceLimit?: number | null;
   ydoCarriedHours?: number | null;
   ydoCarriedOverride?: number | null;
   ydoLocalAdjustment?: number;
@@ -43,7 +46,7 @@ export type StudentAttendanceReportRow = ReportEnrollment & {
   } | null>;
   presentCount: number;
   absentCount: number;
-  ydo?: ReturnType<typeof ydoAbsenceTotals>;
+  ydo?: YdoAttendanceSummary;
   attendanceRate: number;
   alert: boolean;
 };
@@ -75,7 +78,7 @@ export function buildStudentAttendanceRows(
       closedSessionCount: sessions.length,
       statuses,
       isMandatory: enrollment.isMandatory,
-      limit: mandatoryAlertLimit,
+      limit: enrollment.absenceLimit !== undefined ? enrollment.absenceLimit : mandatoryAlertLimit,
       ydo: enrollment,
     });
 

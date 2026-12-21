@@ -4,11 +4,12 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
-import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
+import { summarizeEnrollmentAttendance, type YdoAttendanceSummary } from "@/lib/attendance/enrollment-summary";
+import { isYdoPhase } from "@/lib/ydo/absence";
 import {
   getYdoTransferRows,
-  lockYdoPeriod,
-  resolveYdoCarry,
+  lockYdo,
+  resolveYdoChain,
   ydoEnrollmentFields,
 } from "@/lib/ydo/service";
 
@@ -18,14 +19,14 @@ import { courseAccessWhere, requireCoursePermission } from "@/lib/courses/permis
 
 export type EnrollmentPreviewRow = ParsedEnrollmentRow & {
   action: "CREATE" | "UPDATE" | "ERROR";
-  transfer?: { hours: number | null; branch: string | null; fromPhase: number | null };
+  transfer?: { hours: number | null; branch: string | null; fromPhase: number | null; warning: string | null };
 };
 
 async function assertOwnedCourse(teacherId: string, courseId: string) {
   await requireCoursePermission(teacherId, courseId, "ENROLLMENT_MANAGE");
   return prisma.course.findUniqueOrThrow({
     where: { id: courseId },
-    select: { id: true, name: true, academicPeriodId: true, ydoPhase: true },
+    select: { id: true, name: true, ydoPhase: true },
   });
 }
 
@@ -37,7 +38,7 @@ export async function previewEnrollments(
 ) {
   const course = await db.course.findFirst({
     where: { id: courseId, ...courseAccessWhere(teacherId, "ENROLLMENT_MANAGE") },
-    select: { id: true, academicPeriodId: true, ydoPhase: true },
+    select: { id: true, ydoPhase: true },
   });
   if (!course) throw new ApiError(404, "COURSE_NOT_FOUND", "Ders bulunamadı.");
 
@@ -49,13 +50,10 @@ export async function previewEnrollments(
     select: { schoolNumberOnList: true },
   });
   const existingNumbers = new Set(existing.map((row) => row.schoolNumberOnList));
-  const transfers = course.academicPeriodId && course.ydoPhase
+  const transfers = isYdoPhase(course.ydoPhase)
     ? await getYdoTransferRows(
         db,
-        {
-          academicPeriodId: course.academicPeriodId,
-          ydoPhase: course.ydoPhase,
-        },
+        { ydoPhase: course.ydoPhase },
         rows.filter((row) => row.errors.length === 0).map((row) => row.schoolNumber),
         courseId,
       )
@@ -67,7 +65,7 @@ export async function previewEnrollments(
       ...row,
       errors,
       transfer: transfer
-        ? { hours: transfer.hours, branch: transfer.branch, fromPhase: transfer.fromPhase }
+        ? { hours: transfer.hours, branch: transfer.branch, fromPhase: transfer.fromPhase, warning: transfer.warning }
         : undefined,
       action: errors.length ? "ERROR" : existingNumbers.has(row.schoolNumber) ? "UPDATE" : "CREATE",
     };
@@ -80,7 +78,6 @@ export async function previewEnrollments(
   return {
     rows: previewRows,
     transfers,
-    ydoPeriodId: course.ydoPhase ? course.academicPeriodId : null,
     ydoPhase: course.ydoPhase,
     summary: {
       total: previewRows.length,
@@ -104,10 +101,10 @@ export async function importEnrollments(
   async function runImport(tx: Prisma.TransactionClient) {
     const course = await tx.course.findFirst({
       where: { id: courseId, ...courseAccessWhere(teacherId, "ENROLLMENT_MANAGE") },
-      select: { academicPeriodId: true, ydoPhase: true },
+      select: { ydoPhase: true },
     });
-    if (course?.academicPeriodId && course.ydoPhase) {
-      await lockYdoPeriod(tx, course.academicPeriodId);
+    if (isYdoPhase(course?.ydoPhase)) {
+      await lockYdo(tx);
     }
     const preview = await previewEnrollments(teacherId, courseId, rows, tx);
     if (preview.summary.invalid > 0) {
@@ -150,7 +147,7 @@ export async function importEnrollments(
       const shouldAutoMatch = !existingEnrollment?.matchedUserId && matchedStudent;
       const transfer = preview.transfers?.get(row.schoolNumber);
       const shouldLinkSource =
-        Boolean(preview.ydoPeriodId) &&
+        isYdoPhase(preview.ydoPhase) &&
         !existingEnrollment?.ydoSourceEnrollmentId &&
         Boolean(transfer?.sourceId);
       const enrollment = await tx.enrollment.upsert({
@@ -162,7 +159,6 @@ export async function importEnrollments(
         },
         create: {
           courseId,
-          ydoPeriodId: preview.ydoPeriodId,
           ydoPhase: preview.ydoPhase,
           ydoCarriedHours: transfer?.hours,
           ydoSourceEnrollmentId: transfer?.sourceId,
@@ -222,6 +218,8 @@ export type CourseStudentItem = {
   createdAt: Date;
   matchedUserId: string | null;
   matchedAt: Date | null;
+  /** YDO: öğrenci önceki bir shuffle'dan aktarıldı mı (yıllık hak oradan gelir). */
+  ydoHasSource?: boolean;
   matchedUser: {
     id: string;
     name: string | null;
@@ -233,7 +231,7 @@ export type CourseStudentItem = {
     totalSessions: number;
     attendedCount: number;
     absentCount: number;
-    ydo?: { carried: number; local: number; total: number };
+    ydo?: YdoAttendanceSummary;
     attendanceRate: number;
     isFailed: boolean;
     isAtLimit: boolean;
@@ -317,14 +315,15 @@ export async function getCourseStudents(
 
   const totalClosedSessions = course.attendanceSessions.length;
 
-  const getCarry = await resolveYdoCarry(prisma, course.enrollments);
+  const chain = await resolveYdoChain(prisma, course.enrollments);
+  const isYdo = isYdoPhase(course.ydoPhase);
   const students: CourseStudentItem[] = course.enrollments.map((enrollment) => {
     const summary = summarizeEnrollmentAttendance({
       closedSessionCount: totalClosedSessions,
       statuses: enrollment.attendanceRecords.map((record) => record.status),
       isMandatory: enrollment.isMandatory,
-      limit: course.mandatoryAlertLimit,
-      ydo: { ...enrollment, ydoCarriedHours: getCarry(enrollment) },
+      limit: isYdo ? chain.yearlyLimit(enrollment, course) : course.mandatoryAlertLimit,
+      ydo: { ...enrollment, ydoCarriedHours: chain.carried(enrollment) },
     });
 
     return {
@@ -336,6 +335,7 @@ export async function getCourseStudents(
       matchedUserId: enrollment.matchedUserId,
       matchedAt: enrollment.matchedAt,
       matchedUser: enrollment.matchedUser,
+      ydoHasSource: Boolean(enrollment.ydoSourceEnrollmentId),
       stats: {
         totalSessions: summary.totalSessions,
         attendedCount: summary.attendedCount,
@@ -407,7 +407,7 @@ export async function addCourseStudent(
     },
   });
 
-  if (course.academicPeriodId && course.ydoPhase && (!existing || existing.archivedAt)) {
+  if (isYdoPhase(course.ydoPhase) && (!existing || existing.archivedAt)) {
     await importEnrollments(
       teacherId,
       courseId,
@@ -553,7 +553,7 @@ export async function updateCourseStudent(
   }
 
   if (newSchoolNumber !== current.schoolNumberOnList) {
-    if (current.ydoPeriodId) {
+    if (isYdoPhase(current.ydoPhase)) {
       throw new ApiError(409, "YDO_STUDENT_NUMBER_LOCKED", "YDO aktarımına bağlı öğrenci numarası değiştirilemez.");
     }
     const duplicate = await prisma.enrollment.findUnique({

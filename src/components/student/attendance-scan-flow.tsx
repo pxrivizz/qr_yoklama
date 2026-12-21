@@ -39,7 +39,8 @@ type ScanResult = {
   recordedAt: string;
   attendanceStatus: string;
   checks: ScanChecks;
-  absence: { absentCount: number; limit: number | null; unit: "hours" | "sessions" };
+  /** YDO'da absentCount yıllık toplam, shuffleCount bu shuffle'daki saattir. */
+  absence: { absentCount: number; shuffleCount?: number | null; limit: number | null; unit: "hours" | "sessions" };
 };
 
 type ApiError = { message?: string; code?: string };
@@ -632,7 +633,8 @@ function ScanHelp() {
 
 function ScanSuccess({ result, onDone }: { result: ScanResult; onDone: () => void }) {
   const late = result.attendanceStatus === "LATE";
-  const { absentCount, limit, unit } = result.absence;
+  const { absentCount, shuffleCount, limit, unit } = result.absence;
+  const isYdo = unit === "hours";
   const overLimit = limit !== null && absentCount >= limit;
   const rows: { label: string; value: string; ok: boolean }[] = [
     { label: "Konum", value: result.checks.location === "REQUIRED" ? "Derslikte" : "Kontrol edilmedi", ok: result.checks.location === "REQUIRED" },
@@ -668,11 +670,17 @@ function ScanSuccess({ result, onDone }: { result: ScanResult; onDone: () => voi
             <dd className={cn("text-[16px] font-semibold", row.ok ? "text-success" : "text-on-surface-variant")}>{row.value}</dd>
           </div>
         ))}
+        {isYdo && shuffleCount != null && (
+          <div className="flex min-h-14 items-center justify-between gap-4">
+            <dt className="text-[16px] text-on-surface-variant">Bu shuffle&apos;daki devamsızlık</dt>
+            <dd className="text-[16px] font-bold tabular-nums text-on-surface">{shuffleCount} saat</dd>
+          </div>
+        )}
         <div className="flex min-h-14 items-center justify-between gap-4">
-          <dt className="text-[16px] text-on-surface-variant">Bu dersteki devamsızlık</dt>
+          <dt className="text-[16px] text-on-surface-variant">{isYdo ? "Yıllık toplam devamsızlık" : "Bu dersteki devamsızlık"}</dt>
           <dd className={cn("text-[16px] font-bold tabular-nums", overLimit ? "text-error" : "text-on-surface")}>
             {limit === null ? absentCount : `${absentCount} / ${limit}`}
-            {unit === "hours" ? " saat" : ""}
+            {isYdo ? " saat" : ""}
           </dd>
         </div>
       </dl>

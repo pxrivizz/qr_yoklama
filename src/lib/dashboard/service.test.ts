@@ -75,9 +75,9 @@ it("does not include excused sessions in the absence warning", async () => {
     preparatoryDayPlans: [],
     mandatoryAlertLimit: 1,
     enrollments: [
-      { id: "excused", fullNameOnList: "Ece Mazeretli" },
-      { id: "absent", fullNameOnList: "Ada Gelmedi" },
-      { id: "missing", fullNameOnList: "Can Kayıtsız" },
+      { id: "excused", fullNameOnList: "Ece Mazeretli", isMandatory: true },
+      { id: "absent", fullNameOnList: "Ada Gelmedi", isMandatory: true },
+      { id: "missing", fullNameOnList: "Can Kayıtsız", isMandatory: true },
     ],
     attendanceSessions: [{
       id: "session",
@@ -96,13 +96,34 @@ it("does not include excused sessions in the absence warning", async () => {
   expect(dashboard.alertStudentCount).toBe(2);
 });
 
-it("seçilen akademik dönemi ders sorgusuna uygular", async () => {
-  findMany.mockResolvedValueOnce([]);
+it("öğrencileri bir sonraki shuffle'a aktarılmış hazırlık dersini güncel saymaz", async () => {
+  const ydoCourse = (id: string, ydoPhase: number, transferred: number, current: number) => ({
+    id,
+    name: `YDO ${id}`,
+    code: "YDO101",
+    attendanceMode: "PREPARATORY",
+    ydoPhase,
+    totalWeeks: 8,
+    weeklySessionCount: 20,
+    preparatoryDayPlans: [{ weekday: 1, lessonCount: 4 }],
+    mandatoryAlertLimit: null,
+    enrollments: Array.from({ length: current }, (_, index) => ({ id: `${id}-${index}`, fullNameOnList: "Öğrenci", isMandatory: true })),
+    _count: { enrollments: transferred },
+    attendanceSessions: [],
+  });
+  findMany.mockResolvedValueOnce([
+    // 3 öğrenci 1. Shuffle'a aktarıldı, 1 öğrenci ayrıldı ve 0. Shuffle'da kaldı
+    ydoCourse("shuffle-0", 0, 3, 1),
+    ydoCourse("shuffle-1", 1, 0, 3),
+    ydoCourse("empty", 2, 0, 0),
+  ]);
 
-  await getTeacherDashboardData("teacher", new Date("2026-11-23T09:00:00Z"), "period-1");
+  // 2026-11-23 Pazartesi
+  const dashboard = await getTeacherDashboardData("teacher", new Date("2026-11-23T09:00:00Z"));
 
+  expect(dashboard.todayCourses.map(({ id }) => id).sort()).toEqual(["empty", "shuffle-1"]);
   expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
-    where: expect.objectContaining({ academicPeriodId: "period-1" }),
+    where: expect.not.objectContaining({ academicPeriodId: expect.anything() }),
   }));
 });
 
@@ -181,9 +202,9 @@ it("lists students who reached the absence limit or have one absence left, most 
     preparatoryDayPlans: [],
     mandatoryAlertLimit: 3,
     enrollments: [
-      { id: "safe", fullNameOnList: "Ali Güvenli" },
-      { id: "near", fullNameOnList: "Zeynep Sınırda" },
-      { id: "failed", fullNameOnList: "Mert Kalan" },
+      { id: "safe", fullNameOnList: "Ali Güvenli", isMandatory: true },
+      { id: "near", fullNameOnList: "Zeynep Sınırda", isMandatory: true },
+      { id: "failed", fullNameOnList: "Mert Kalan", isMandatory: true },
     ],
     attendanceSessions: [
       session("s1", [{ enrollmentId: "safe", status: "PRESENT" }, { enrollmentId: "near", status: "ABSENT" }]),

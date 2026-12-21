@@ -1,11 +1,13 @@
 /**
- * YDO 2 shuffle senaryosu (yalnızca yerel geliştirme veritabanı için).
+ * YDO yıllık 4 shuffle senaryosu (yalnızca yerel geliştirme veritabanı için).
  *
- * Aktif dönemde (2026-2027 Güz) 15 öğrencilik gerçekçi bir hazırlık senaryosu kurar:
- *  - 1. shuffle (28.09 – 22.11): Şube A (8) + Şube B (7), günde 4 saat, 29 Ekim tatil.
- *  - 2. shuffle (23.11 – ): öğrenciler C ve D şubelerine karışır, 1 öğrenci ayrılır, 1 yeni öğrenci gelir.
- *  - Devamsızlık sınırı 50 saat; 1. listedeki saatler 2. listeye devreder.
- *  - İrem Polat için 1. listedeki 8 saatlik raporlu devamsızlık hoca düzeltmesiyle düşülür.
+ * 15 öğrencilik gerçekçi bir hazırlık yılı kurar:
+ *  - 0. Shuffle (Yıl Başlangıcı) 28.09'da başlar; yıllık devamsızlık hakkı 50 saat burada girilir.
+ *  - 1., 2. ve 3. Shuffle'da öğrenciler her seferinde iki yeni şubeye karışır; günde 4 saat, 29 Ekim tatil.
+ *  - Devamsızlık zincir boyunca birikir; her shuffle'da "bu shuffle" ve "yıllık toplam / hak" görünür.
+ *  - Ayşe Çelik 2. Shuffle'dan sonra ayrılır.
+ *  - Arda Güneş 2. Shuffle'da yıl ortasında gelir: önceki kaydı yoktur, yıllık hakkı (40 saat) elle girilir.
+ *  - İrem Polat'ın 1. Shuffle'a devreden saati sağlık raporu nedeniyle hoca düzeltmesiyle düşürülür.
  * Uygulamanın gerçek servis fonksiyonlarını kullanır ve sonunda beklenen değerleri doğrular.
  *
  * Çalıştırma:
@@ -25,40 +27,46 @@ const TEACHER_EMAIL = process.env.SCENARIO_TEACHER_EMAIL;
 if (!TEACHER_EMAIL) throw new Error("SCENARIO_TEACHER_EMAIL ile senaryonun kurulacağı hoca hesabını verin.");
 const CODE = "YDO-SNR";
 const LIMIT = 50;
+const NEWCOMER_LIMIT = 40;
 const LESSONS_PER_DAY = 4;
 const HOLIDAYS = new Set(["2026-10-29"]);
+const PHASE_STARTS = ["2026-09-28", "2026-10-19", "2026-11-09", "2026-11-30"] as const;
 const ctx = { ipAddress: "127.0.0.1", userAgent: "ydo-scenario-script" };
 
+type Phase = 0 | 1 | 2 | 3;
 type Student = {
   name: string;
   number: string;
-  p1: "A" | "B";
-  p2: "C" | "D" | null;
-  /** Devamsız olduğu saat sayısı (1. liste, 2. liste). */
-  abs1: number;
-  abs2: number;
-  /** Hoca düzeltmesi sonrası devreden saat (raporlu devamsızlık düşülmesi). */
+  /** Her shuffle'daki şube ("A"/"B"); null: o shuffle'da listede yok. */
+  branches: [("A" | "B" | null), ("A" | "B" | null), ("A" | "B" | null), ("A" | "B" | null)];
+  /** Her shuffle'da devamsız olduğu saat. */
+  abs: [number, number, number, number];
+  /** 1. Shuffle'da hoca düzeltmesiyle devreden saat. */
   carriedOverride?: number;
 };
 
+const s = (name: string, number: string, branches: Student["branches"], abs: Student["abs"], extra: Partial<Student> = {}): Student =>
+  ({ name, number, branches, abs, ...extra });
+
 const students: Student[] = [
-  { name: "Yusuf Tekin", number: "261601004", p1: "A", p2: "C", abs1: 12, abs2: 8 },
-  { name: "Zeynep Arslan", number: "261601001", p1: "A", p2: "C", abs1: 0, abs2: 0 },
-  { name: "Mehmet Yıldız", number: "261601002", p1: "A", p2: "D", abs1: 24, abs2: 16 },
-  { name: "Elif Kaya", number: "261601003", p1: "A", p2: "D", abs1: 36, abs2: 16 },
-  { name: "Burak Demir", number: "261601005", p1: "A", p2: "C", abs1: 8, abs2: 4 },
-  { name: "Ayşe Çelik", number: "261601006", p1: "A", p2: null, abs1: 16, abs2: 0 },
-  { name: "Can Öztürk", number: "261601007", p1: "A", p2: "D", abs1: 45, abs2: 4 },
-  { name: "Selin Aydın", number: "261601008", p1: "A", p2: "C", abs1: 4, abs2: 0 },
-  { name: "Emre Şahin", number: "261601009", p1: "B", p2: "C", abs1: 20, abs2: 12 },
-  { name: "Deniz Koç", number: "261601010", p1: "B", p2: "D", abs1: 28, abs2: 20 },
-  { name: "Merve Kurt", number: "261601011", p1: "B", p2: "C", abs1: 0, abs2: 4 },
-  { name: "Oğuz Aslan", number: "261601012", p1: "B", p2: "D", abs1: 52, abs2: 8 },
-  { name: "İrem Polat", number: "261601013", p1: "B", p2: "C", abs1: 12, abs2: 8, carriedOverride: 4 },
-  { name: "Kaan Erdoğan", number: "261601014", p1: "B", p2: "D", abs1: 16, abs2: 8 },
-  { name: "Ece Yılmaz", number: "261601015", p1: "B", p2: "D", abs1: 8, abs2: 0 },
+  s("Yusuf Tekin", "261601004", ["A", "A", "B", "A"], [4, 4, 4, 4]),
+  s("Zeynep Arslan", "261601001", ["A", "B", "A", "B"], [0, 0, 0, 0]),
+  s("Mehmet Yıldız", "261601002", ["A", "A", "A", "B"], [8, 8, 8, 4]),
+  s("Elif Kaya", "261601003", ["A", "B", "B", "A"], [12, 12, 16, 8]),
+  s("Burak Demir", "261601005", ["A", "A", "B", "B"], [4, 0, 4, 0]),
+  s("Ayşe Çelik", "261601006", ["A", "B", "A", null], [8, 4, 4, 0]),
+  s("Can Öztürk", "261601007", ["A", "A", "A", "A"], [16, 12, 12, 9]),
+  s("Selin Aydın", "261601008", ["A", "B", "B", "B"], [0, 4, 0, 0]),
+  s("Emre Şahin", "261601009", ["B", "A", "A", "A"], [8, 4, 8, 4]),
+  s("Deniz Koç", "261601010", ["B", "B", "B", "A"], [8, 8, 8, 8]),
+  s("Merve Kurt", "261601011", ["B", "A", "B", "B"], [0, 0, 4, 0]),
+  s("Oğuz Aslan", "261601012", ["B", "B", "A", "A"], [20, 16, 12, 8]),
+  s("İrem Polat", "261601013", ["B", "A", "B", "B"], [12, 4, 4, 0], { carriedOverride: 4 }),
+  s("Kaan Erdoğan", "261601014", ["B", "B", "A", "A"], [4, 8, 4, 4]),
+  s("Ece Yılmaz", "261601015", ["B", "A", "B", "A"], [4, 0, 0, 4]),
+  s("Arda Güneş", "261601016", [null, null, "A", "B"], [0, 0, 4, 4]),
 ];
-const newcomer: Student = { name: "Arda Güneş", number: "261601016", p1: "A", p2: "D", abs1: 0, abs2: 4 };
+const NEWCOMER = "261601016";
 
 function addDays(key: string, days: number) {
   const date = new Date(`${key}T00:00:00.000Z`);
@@ -102,11 +110,11 @@ function rows(list: Student[]): ParsedEnrollmentRow[] {
   }));
 }
 
-async function createBranch(teacherId: string, branch: string, phase: 1 | 2, list: Student[]) {
+async function createBranch(teacherId: string, branch: string, phase: Phase, list: Student[]) {
   const input = createCourseSchema.parse({
     name: "Senaryo Hazırlık İngilizce",
     code: CODE,
-    branchCode: branch,
+    branchCode: `${phase}${branch}`,
     schoolLat: 37.1614,
     schoolLng: 28.3767,
     allowedRadiusMeters: 300,
@@ -115,7 +123,8 @@ async function createBranch(teacherId: string, branch: string, phase: 1 | 2, lis
     totalWeeks: 8,
     attendanceMode: "PREPARATORY",
     preparatoryDayPlans: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, lessonCount: LESSONS_PER_DAY })),
-    mandatoryAlertLimit: LIMIT,
+    // Yıllık hak yalnızca 0. Shuffle'da girilir.
+    mandatoryAlertLimit: phase === 0 ? LIMIT : null,
     ydo: { phase },
   });
   const course = await createTeacherCourse(teacherId, input, ctx, rows(list));
@@ -157,93 +166,105 @@ async function recordAttendance(
 
 async function main() {
   const teacher = await prisma.user.findUniqueOrThrow({ where: { email: TEACHER_EMAIL }, select: { id: true } });
-  const period = await prisma.academicPeriod.findFirstOrThrow({ where: { isActive: true } });
   const today = new Date().toISOString().slice(0, 10);
 
-  // Önceki senaryo derslerini temizle (2. liste kayıtları 1. listeye bağlı olduğu için önce onlar).
+  // Önceki senaryo derslerini temizle (sonraki shuffle kayıtları öncekilere bağlı olduğu için önce onlar).
   const old = await prisma.course.findMany({
-    where: { teacherId: teacher.id, code: CODE, academicPeriodId: period.id },
-    select: { id: true, ydoPhase: true },
-    orderBy: { ydoPhase: "desc" },
+    where: { teacherId: teacher.id, code: CODE },
+    select: { id: true },
+    orderBy: [{ ydoPhase: "desc" }, { createdAt: "desc" }],
   });
   for (const course of old) {
-    // Yoklama oturumları silinince kayıtları da silinir; ardından öğrenci kayıtları ve ders.
     await prisma.attendanceSession.deleteMany({ where: { courseId: course.id } });
     await prisma.enrollment.deleteMany({ where: { courseId: course.id } });
     await prisma.course.delete({ where: { id: course.id } });
   }
   if (old.length) console.log(`Önceki senaryodan ${old.length} ders silindi.`);
 
-  // 1. shuffle: okul başındaki ilk liste
-  const p1Start = "2026-09-28";
-  const p2Start = "2026-11-23";
-  const p1Days = teachingDays(p1Start, p2Start);
-  const p1 = { A: students.filter((s) => s.p1 === "A"), B: students.filter((s) => s.p1 === "B") };
-  const courseA = await createBranch(teacher.id, "A", 1, p1.A);
-  const courseB = await createBranch(teacher.id, "B", 1, p1.B);
-  await recordAttendance(teacher.id, courseA, p1.A, (s) => s.abs1, p1Days);
-  await recordAttendance(teacher.id, courseB, p1.B, (s) => s.abs1, p1Days);
-  console.log(`1. shuffle: ${p1Days.length} gün × ${LESSONS_PER_DAY} saat = ${p1Days.length * LESSONS_PER_DAY} saat yoklama`);
+  const courses: Record<Phase, Record<"A" | "B", string>> = {} as never;
+  for (const phase of [0, 1, 2, 3] as const) {
+    const end = phase === 3 ? today : PHASE_STARTS[phase + 1];
+    const days = teachingDays(PHASE_STARTS[phase], end);
+    const byBranch = {
+      A: students.filter((student) => student.branches[phase] === "A"),
+      B: students.filter((student) => student.branches[phase] === "B"),
+    };
+    courses[phase] = {
+      A: await createBranch(teacher.id, "A", phase, byBranch.A),
+      B: await createBranch(teacher.id, "B", phase, byBranch.B),
+    };
 
-  // 2. shuffle: öğrenciler yeni şubelere karışır
-  const p2Days = teachingDays(p2Start, today);
-  const p2 = {
-    C: students.filter((s) => s.p2 === "C"),
-    D: [...students.filter((s) => s.p2 === "D"), newcomer],
-  };
-  const courseC = await createBranch(teacher.id, "C", 2, p2.C);
-  const courseD = await createBranch(teacher.id, "D", 2, p2.D);
-  await recordAttendance(teacher.id, courseC, p2.C, (s) => s.abs2, p2Days);
-  await recordAttendance(teacher.id, courseD, p2.D, (s) => s.abs2, p2Days);
-  console.log(`2. shuffle: ${p2Days.length} gün × ${LESSONS_PER_DAY} saat = ${p2Days.length * LESSONS_PER_DAY} saat yoklama`);
+    if (phase === 1) {
+      // Hoca düzeltmesi: 0. Shuffle'daki raporlu saatler devreden saatten düşülür.
+      for (const student of students.filter((item) => item.carriedOverride !== undefined)) {
+        const courseId = courses[1][student.branches[1]!];
+        const enrollment = await prisma.enrollment.findFirstOrThrow({
+          where: { courseId, schoolNumberOnList: student.number },
+          select: { id: true },
+        });
+        await updateYdoAbsence(teacher.id, courseId, enrollment.id, {
+          carriedHours: student.carriedOverride,
+          reason: "Sağlık raporu: 0. Shuffle'daki 8 saat raporlu.",
+        }, ctx);
+      }
+    }
+    if (phase === 2) {
+      // Yıl ortasında gelen öğrencinin önceki kaydı yok: yıllık hakkı elle girilir.
+      const newcomer = students.find((student) => student.number === NEWCOMER)!;
+      const courseId = courses[2][newcomer.branches[2]!];
+      const enrollment = await prisma.enrollment.findFirstOrThrow({
+        where: { courseId, schoolNumberOnList: NEWCOMER },
+        select: { id: true },
+      });
+      await updateYdoAbsence(teacher.id, courseId, enrollment.id, {
+        yearlyLimit: NEWCOMER_LIMIT,
+        reason: "Yıl ortasında gelen öğrenci: yıllık hak yönetmeliğe göre girildi.",
+      }, ctx);
+    }
 
-  // Hoca düzeltmesi: raporlu devamsızlık devreden saatten düşülür
-  for (const student of students.filter((s) => s.carriedOverride !== undefined)) {
-    const courseId = student.p2 === "C" ? courseC : courseD;
-    const enrollment = await prisma.enrollment.findFirstOrThrow({
-      where: { courseId, schoolNumberOnList: student.number },
-      select: { id: true },
-    });
-    await updateYdoAbsence(
-      teacher.id,
-      courseId,
-      enrollment.id,
-      { carriedHours: student.carriedOverride, reason: "Sağlık raporu: 1. listedeki 8 saat raporlu." },
-      ctx,
-    );
+    await recordAttendance(teacher.id, courses[phase].A, byBranch.A, (student) => student.abs[phase], days);
+    await recordAttendance(teacher.id, courses[phase].B, byBranch.B, (student) => student.abs[phase], days);
+    console.log(`${phase}. Shuffle: ${days.length} gün × ${LESSONS_PER_DAY} saat, şube A ${byBranch.A.length} / B ${byBranch.B.length} öğrenci`);
   }
 
-  // Doğrulama: hoca ekranındaki toplamlar beklenenle aynı mı?
-  const expected = new Map(
-    [...students, newcomer].map((s) => {
-      const carried = s.carriedOverride ?? (s === newcomer ? 0 : s.abs1);
-      return [s.number, { carried, local: s.abs2, total: carried + s.abs2 }];
-    }),
-  );
+  // Doğrulama: 3. Shuffle'daki hoca ekranında bu shuffle, yıllık toplam ve hak beklenenle aynı mı?
   let failures = 0;
   const table: Record<string, unknown>[] = [];
-  for (const [branch, courseId] of [["C", courseC], ["D", courseD]] as const) {
-    const roster = await getCourseStudents(teacher.id, courseId);
+  for (const branch of ["A", "B"] as const) {
+    const roster = await getCourseStudents(teacher.id, courses[3][branch]);
     for (const student of roster.students) {
-      const number = student.schoolNumber;
-      const want = expected.get(number)!;
+      const plan = students.find((item) => item.number === student.schoolNumber)!;
+      const earlier = plan.abs.slice(0, 3).reduce((sum, hours, phase) =>
+        sum + (phase === 0 && plan.carriedOverride !== undefined ? 0 : hours), 0);
+      const want = {
+        carried: earlier + (plan.carriedOverride ?? 0),
+        local: plan.abs[3],
+        limit: plan.number === NEWCOMER ? NEWCOMER_LIMIT : LIMIT,
+      };
+      // İrem'in düzeltmesi 0. Shuffle'ın yerine geçer: devreden = düzeltme + 1. ve 2. Shuffle.
       const got = student.stats.ydo!;
-      const ok = got.carried === want.carried && got.local === want.local && got.total === want.total;
+      const ok =
+        got.carried === want.carried &&
+        got.local === want.local &&
+        got.total === want.carried + want.local &&
+        got.yearlyLimit === want.limit &&
+        got.remaining === Math.max(0, want.limit - got.total);
       if (!ok) failures += 1;
-      const remaining = LIMIT - got.total;
       table.push({
-        şube: branch,
+        şube: `3${branch}`,
         öğrenci: student.fullName,
         devreden: got.carried,
-        "bu liste": got.local,
-        toplam: got.total,
-        durum: remaining <= 0 ? "KALDI" : remaining === 1 ? "SON 1 HAK" : remaining <= 10 ? "dikkat" : "",
-        kontrol: ok ? "✓" : `✗ beklenen ${want.carried}+${want.local}`,
+        "bu shuffle": got.local,
+        "yıllık toplam": got.total,
+        hak: got.yearlyLimit,
+        kalan: got.remaining,
+        durum: student.stats.isFailed ? "KALDI" : student.stats.isNearLimit ? "SON 1 HAK" : "",
+        kontrol: ok ? "✓" : `✗ beklenen ${want.carried}+${want.local}/${want.limit}`,
       });
     }
   }
   console.table(table);
-  console.log(failures ? `${failures} öğrencide uyuşmazlık var.` : "Tüm devamsızlık toplamları beklenenle aynı.");
+  console.log(failures ? `${failures} öğrencide uyuşmazlık var.` : "Tüm yıllık devamsızlık toplamları ve haklar beklenenle aynı.");
   process.exitCode = failures ? 1 : 0;
 }
 

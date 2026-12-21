@@ -10,8 +10,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/icons";
 import { getTeacherCourse } from "@/lib/courses/service";
 import { requireTeacher } from "@/lib/auth/authorization";
-import { listAcademicPeriods } from "@/lib/academic-periods/service";
-import { getYdoActivePeriod } from "@/lib/ydo/service";
+import { isYdoPhase } from "@/lib/ydo/absence";
 import { CourseMembersManager } from "@/components/teacher/course-members-manager";
 
 type PageProps = {
@@ -22,15 +21,10 @@ export default async function CourseSettingsPage({ params }: PageProps) {
   const teacher = await requireTeacher();
 
   const { courseId } = await params;
-  const [course, periods] = await Promise.all([
-    getTeacherCourse(teacher.id, courseId),
-    listAcademicPeriods(),
-  ]);
+  const course = await getTeacherCourse(teacher.id, courseId);
 
   if (!course) redirect("/ogretmen");
 
-  const activePeriod = periods.find((period) => period.isActive);
-  const ydoActivePeriod = getYdoActivePeriod(activePeriod);
   const currentRole = course.members.find((member) => member.user.id === teacher.id)?.role;
   const canManageCourse = currentRole === "OWNER" || currentRole === "INSTRUCTOR";
   const canManageAttendance = canManageCourse || currentRole === "ASSISTANT";
@@ -49,7 +43,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
           </div>
           <div className="flex flex-wrap gap-2 lg:max-w-xl lg:shrink-0 lg:justify-end">
             <ButtonLink href={`/ogretmen/ders/${course.id}/rapor`} variant="secondary">
-              {course.ydoPhase ? "Devamsızlık" : "Yoklama raporu"}
+              {isYdoPhase(course.ydoPhase) ? "Devamsızlık" : "Yoklama raporu"}
             </ButtonLink>
             {canManageAttendance && (
               <ButtonLink href={`/ogretmen/ders/${course.id}/ogrenciler`} variant="secondary">
@@ -85,10 +79,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
               <h2 className="text-[17px] font-bold text-on-surface">Ders ayarları</h2>
               <p className="mt-1 font-body-md text-body-md text-on-surface-variant">Konum, ağ kuralları ve oturum planlaması.</p>
               <div className="mt-5">
-                <CourseForm
-                  course={course}
-                  activePeriod={ydoActivePeriod}
-                />
+                <CourseForm course={course} />
               </div>
             </Card>
           )}

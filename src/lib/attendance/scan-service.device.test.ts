@@ -6,13 +6,13 @@ const mocks = vi.hoisted(() => ({
   enrollmentFindFirst: vi.fn(),
   enrollmentFindUniqueOrThrow: vi.fn(async () => ({
     isMandatory: true,
-    ydoPeriodId: null,
     ydoPhase: null,
     ydoSourceEnrollmentId: null,
     ydoCarriedHours: null,
     ydoCarriedOverride: null,
     ydoLocalAdjustment: 0,
-    course: { _count: { attendanceSessions: 2 } },
+    ydoYearlyLimitOverride: null,
+    course: { ydoPhase: null, mandatoryAlertLimit: 4, _count: { attendanceSessions: 2 } },
     attendanceRecords: [{ status: "PRESENT" }],
   })),
   attendanceRecordFindUnique: vi.fn(),
@@ -150,7 +150,7 @@ describe("recordAttendanceScan device reuse protection", () => {
     ).resolves.toMatchObject({
       sessionId: attendanceSession.id,
       checks: { location: "REQUIRED", network: "DISABLED", device: "REQUIRED", allowedRadiusMeters: 100 },
-      absence: { absentCount: 1, limit: 4, unit: "sessions" },
+      absence: { absentCount: 1, shuffleCount: null, limit: 4, unit: "sessions" },
     });
 
     const acceptedRecord = mocks.transactionRecordCreate.mock.calls[0][0].data;

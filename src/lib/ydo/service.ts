@@ -5,62 +5,24 @@ import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
-import { ydoAbsenceTotals, type YdoActivePeriod } from "./absence";
-import type { ydoAbsenceSchema, YdoBlockInput } from "./schema";
+import { isYdoPhase, YDO_FIRST_PHASE, ydoAbsenceTotals, ydoPhaseLabel } from "./absence";
+import type { ydoAbsenceSchema } from "./schema";
 import type { z } from "zod";
 
-type DbClient = Pick<Prisma.TransactionClient, "academicPeriod" | "course" | "enrollment" | "attendanceSession">;
+type DbClient = Pick<Prisma.TransactionClient, "course" | "enrollment" | "attendanceSession">;
 
-export async function lockYdoPeriod(db: Prisma.TransactionClient, periodId: string) {
-  await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${"dersdevam-ydo:" + periodId}))`;
-}
-
-export async function resolveYdoPeriod(
-  db: Pick<Prisma.TransactionClient, "academicPeriod">,
-  periodId?: string | null,
-) {
-  const period = periodId
-    ? await db.academicPeriod.findUnique({
-        where: { id: periodId },
-        select: { id: true, name: true, startsOn: true, endsOn: true },
-      })
-    : await db.academicPeriod.findFirst({
-        where: { isActive: true },
-        select: { id: true, name: true, startsOn: true, endsOn: true },
-      });
-
-  if (!period) {
-    throw new ApiError(
-      422,
-      "YDO_ACTIVE_PERIOD_REQUIRED",
-      "Hazırlık shuffle listesi açmak için önce yönetici panelinden aktif akademik dönemi (Güz/Bahar) tanımlayın.",
-    );
-  }
-  return period;
-}
-
-/** Ders formu için aktif dönem bilgisi. */
-export function getYdoActivePeriod(period: { name: string } | null | undefined): YdoActivePeriod | null {
-  return period ? { name: period.name } : null;
-}
-
-/** Yeni hazırlık dersinin dönemi ve shuffle listesi. Shuffle'ın tarihi yoktur. */
-export async function getYdoBlockFields(
-  db: Pick<Prisma.TransactionClient, "academicPeriod">,
-  input: YdoBlockInput,
-  periodId?: string | null,
-) {
-  const period = await resolveYdoPeriod(db, periodId);
-  return { academicPeriodId: period.id, periodName: period.name, ydoPhase: input.phase };
+/** YDO aktarımları ve düzeltmeleri tek bir kilitle sıraya girer. */
+export async function lockYdo(db: Prisma.TransactionClient) {
+  await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${"dersdevam-ydo"}))`;
 }
 
 export const ydoEnrollmentFields = {
-  ydoPeriodId: true,
   ydoPhase: true,
   ydoSourceEnrollmentId: true,
   ydoCarriedHours: true,
   ydoCarriedOverride: true,
   ydoLocalAdjustment: true,
+  ydoYearlyLimitOverride: true,
 } as const;
 
 /** Öğrencinin bir sonraki shuffle listesine aktarılmadığı kayıtlar: güncel liste budur. */
@@ -68,59 +30,64 @@ export const currentYdoEnrollmentWhere = {
   ydoDerivedEnrollments: { none: { archivedAt: null } },
 } satisfies Prisma.EnrollmentWhereInput;
 
-/**
- * Dönemde daha sonraki bir shuffle listesi açılmışsa önceki listeler biter.
- * Dönem başına açık en yüksek shuffle numarasını döndürür.
- */
-export async function getLatestYdoPhases(periodIds: (string | null)[]) {
-  const ids = [...new Set(periodIds.filter((id): id is string => Boolean(id)))];
-  if (ids.length === 0) return new Map<string, number>();
-  const groups = await prisma.course.groupBy({
-    by: ["academicPeriodId"],
-    where: { academicPeriodId: { in: ids }, ydoPhase: { not: null }, archivedAt: null },
-    _max: { ydoPhase: true },
-  });
-  return new Map(groups.flatMap((group) =>
-    group.academicPeriodId && group._max.ydoPhase ? [[group.academicPeriodId, group._max.ydoPhase] as const] : []));
-}
+/** Bir sonraki shuffle'a aktarılmış aktif kayıtlar. */
+export const transferredYdoEnrollmentWhere = {
+  archivedAt: null,
+  ydoDerivedEnrollments: { some: { archivedAt: null } },
+} satisfies Prisma.EnrollmentWhereInput;
 
-export function isCurrentYdoCourse(
-  course: { ydoPhase?: number | null; academicPeriodId?: string | null },
-  latestPhases: Map<string, number>,
-) {
-  if (!course.ydoPhase || !course.academicPeriodId) return true;
-  return course.ydoPhase >= (latestPhases.get(course.academicPeriodId) ?? course.ydoPhase);
+/**
+ * Bir sonraki shuffle öğrencilerini bu dersten aktardıysa hazırlık dersi biter; plandan ve
+ * risk kartından düşer. Aktarılmadan ayrılan öğrenciler dersi açık tutmaz.
+ */
+export function isCurrentYdoCourse(course: { ydoPhase?: number | null; transferredEnrollmentCount: number }) {
+  if (!isYdoPhase(course.ydoPhase)) return true;
+  return course.transferredEnrollmentCount === 0;
 }
 
 const absenceCountFields = {
   _count: { select: { attendanceRecords: { where: { session: { status: "CLOSED" }, status: { not: "ABSENT" } } } } },
-  course: { select: { _count: { select: { attendanceSessions: { where: { status: "CLOSED" } } } } } },
+  course: {
+    select: {
+      ydoPhase: true,
+      mandatoryAlertLimit: true,
+      _count: { select: { attendanceSessions: { where: { status: "CLOSED" } } } },
+    },
+  },
 } satisfies Prisma.EnrollmentSelect;
 
 type LinkedYdoEnrollment = {
   ydoSourceEnrollmentId?: string | null;
   ydoCarriedHours?: number | null;
   ydoCarriedOverride?: number | null;
+  ydoYearlyLimitOverride?: number | null;
 };
 
-export async function resolveYdoCarry(
+type YdoCourseLimit = { ydoPhase?: number | null; mandatoryAlertLimit?: number | null };
+
+/**
+ * Öğrencinin 0. Shuffle'dan başlayan aktarım zincirini çözer.
+ * - carried: önceki shuffle'lardan devreden toplam saat.
+ * - yearlyLimit: yıllık devamsızlık hakkı. Elle girilen hak önceliklidir; yoksa zincirin kökü
+ *   0. Shuffle ise o dersin hakkı kullanılır. Kökü 0. Shuffle olmayan ve hakkı girilmemiş
+ *   öğrencinin hakkı bilinmez (null).
+ */
+export async function resolveYdoChain(
   db: Pick<DbClient, "enrollment">,
   enrollments: LinkedYdoEnrollment[],
 ) {
-  const pendingIds = (entries: LinkedYdoEnrollment[]) =>
-    entries
-      .filter((entry) => entry.ydoCarriedOverride == null)
-      .flatMap((entry) => (entry.ydoSourceEnrollmentId ? [entry.ydoSourceEnrollmentId] : []));
+  const sourceIds = (entries: LinkedYdoEnrollment[]) =>
+    entries.flatMap((entry) => (entry.ydoSourceEnrollmentId ? [entry.ydoSourceEnrollmentId] : []));
 
   const sourceSelect = { id: true, ...ydoEnrollmentFields, ...absenceCountFields } as const;
   type Source = Prisma.EnrollmentGetPayload<{ select: typeof sourceSelect }>;
   const sources = new Map<string, Source>();
 
-  let pending = pendingIds(enrollments);
+  let pending = [...new Set(sourceIds(enrollments))];
   while (pending.length) {
     const batch = await db.enrollment.findMany({ where: { id: { in: pending } }, select: sourceSelect });
     for (const source of batch) sources.set(source.id, source);
-    pending = pendingIds(batch).filter((id) => !sources.has(id));
+    pending = [...new Set(sourceIds(batch))].filter((id) => !sources.has(id));
   }
 
   const totals = new Map<string, number>();
@@ -134,7 +101,24 @@ export async function resolveYdoCarry(
     totals.set(source.id, total);
     return total;
   }
-  return carried;
+
+  function yearlyLimit(entry: LinkedYdoEnrollment, course?: YdoCourseLimit | null): number | null {
+    if (entry.ydoYearlyLimitOverride != null) return entry.ydoYearlyLimitOverride;
+    const source = entry.ydoSourceEnrollmentId ? sources.get(entry.ydoSourceEnrollmentId) : undefined;
+    if (source) return yearlyLimit(source, source.course);
+    if (entry.ydoSourceEnrollmentId) return null;
+    return course?.ydoPhase === YDO_FIRST_PHASE ? (course.mandatoryAlertLimit ?? null) : null;
+  }
+
+  return { carried, yearlyLimit };
+}
+
+/** Yalnızca devreden saat gereken yerler için kısayol. */
+export async function resolveYdoCarry(
+  db: Pick<DbClient, "enrollment">,
+  enrollments: LinkedYdoEnrollment[],
+) {
+  return (await resolveYdoChain(db, enrollments)).carried;
 }
 
 export type YdoTransferRowInfo = {
@@ -143,11 +127,23 @@ export type YdoTransferRowInfo = {
   branch: string | null;
   fromPhase: number | null;
   error: string | null;
+  /** Öğrenci kabul edilir ama hocanın dikkat etmesi gereken bir durum var. */
+  warning: string | null;
 };
 
+export const YDO_NO_SOURCE_WARNING =
+  "Önceki shuffle kaydı yok; devreden devamsızlık 0 sayılır. Yıllık hakkını öğrenci listesinden girin.";
+
+/**
+ * Yeni shuffle listesine girecek öğrencilerin önceki shuffle kayıtlarını bulur.
+ * Öğrencinin yılı, en son 0. Shuffle kaydıyla başlar; daha eski kayıtlar geçen yıla aittir.
+ * - Kaynak: bu yıl içinde, bu shuffle'dan küçük numaralı, henüz aktarılmamış en son kayıt.
+ * - Bu yıl aynı veya sonraki bir shuffle'da başka bir derste güncel kaydı olan öğrenci reddedilir.
+ * - Kaynağı olmayan öğrenci uyarıyla kabul edilir. 0. Shuffle yılı başlatır: aktarım ve uyarı yoktur.
+ */
 export async function getYdoTransferRows(
   db: Pick<DbClient, "enrollment">,
-  block: { academicPeriodId: string; ydoPhase: number },
+  block: { ydoPhase: number },
   schoolNumbers: string[],
   courseId?: string,
 ) {
@@ -158,89 +154,133 @@ export async function getYdoTransferRows(
   const priorSession = { status: "CLOSED" } satisfies Prisma.AttendanceSessionWhereInput;
   const records = await db.enrollment.findMany({
     where: {
-      ydoPeriodId: block.academicPeriodId,
+      ydoPhase: { not: null },
       archivedAt: null,
+      course: { archivedAt: null },
       schoolNumberOnList: { in: schoolNumbers },
+      OR: [
+        ...(courseId ? [{ courseId }] : []),
+        currentYdoEnrollmentWhere,
+        { ydoPhase: YDO_FIRST_PHASE },
+      ],
     },
-    orderBy: { ydoPhase: "desc" },
+    orderBy: [{ ydoPhase: "desc" }, { createdAt: "desc" }],
     select: {
       id: true,
       ...ydoEnrollmentFields,
       schoolNumberOnList: true,
       courseId: true,
+      createdAt: true,
+      _count: {
+        select: {
+          attendanceRecords: { where: { session: priorSession, status: { not: "ABSENT" } } },
+          ydoDerivedEnrollments: { where: { archivedAt: null } },
+        },
+      },
       course: {
         select: {
           branchCode: true,
           _count: { select: { attendanceSessions: { where: priorSession } } },
         },
       },
-      _count: { select: { attendanceRecords: { where: { session: priorSession, status: { not: "ABSENT" } } } } },
     },
   });
+  type TransferRecord = (typeof records)[number];
 
-  const sameCourseByNumber = new Map<string, (typeof records)[number]>();
-  const latestOtherByNumber = new Map<string, (typeof records)[number]>();
+  const byNumber = new Map<string, TransferRecord[]>();
   for (const record of records) {
-    if (courseId && record.courseId === courseId) {
-      sameCourseByNumber.set(record.schoolNumberOnList, record);
-    } else if (!latestOtherByNumber.has(record.schoolNumberOnList)) {
-      latestOtherByNumber.set(record.schoolNumberOnList, record);
+    const list = byNumber.get(record.schoolNumberOnList) ?? [];
+    list.push(record);
+    byNumber.set(record.schoolNumberOnList, list);
+  }
+
+  const sameCourseByNumber = new Map<string, TransferRecord>();
+  const laterByNumber = new Map<string, TransferRecord>();
+  const sourceByNumber = new Map<string, TransferRecord>();
+  for (const [number, list] of byNumber) {
+    const same = courseId ? list.find((record) => record.courseId === courseId) : undefined;
+    if (same) {
+      sameCourseByNumber.set(number, same);
+      continue;
     }
+    if (block.ydoPhase === YDO_FIRST_PHASE) continue;
+    const yearStart = list
+      .filter((record) => record.ydoPhase === YDO_FIRST_PHASE)
+      .reduce<Date | null>((latest, record) => (!latest || record.createdAt > latest ? record.createdAt : latest), null);
+    const currentThisYear = list.filter((record) =>
+      record._count.ydoDerivedEnrollments === 0 && (!yearStart || record.createdAt >= yearStart));
+    const later = currentThisYear.find((record) => (record.ydoPhase ?? 0) >= block.ydoPhase);
+    if (later) laterByNumber.set(number, later);
+    const source = currentThisYear.find((record) => (record.ydoPhase ?? 0) < block.ydoPhase);
+    if (source) sourceByNumber.set(number, source);
   }
 
   const carried = await resolveYdoCarry(db, [
     ...sameCourseByNumber.values(),
-    ...latestOtherByNumber.values(),
+    ...sourceByNumber.values(),
   ]);
 
+  const empty = { hours: null, sourceId: null, branch: null, fromPhase: null, error: null, warning: null };
   return new Map<string, YdoTransferRowInfo>(
     schoolNumbers.map((number) => {
-      const other = latestOtherByNumber.get(number);
       const same = sameCourseByNumber.get(number);
-
-      if (other && (other.ydoPhase ?? 0) >= block.ydoPhase) {
-        return [
-          number,
-          {
-            hours: null,
-            sourceId: null,
-            branch: null,
-            fromPhase: null,
-            error: "Öğrenci bu dönemde aynı veya sonraki bir shuffle listesinde başka bir YDO dersine kayıtlı.",
-          },
-        ];
-      }
-
-      if (other) {
-        const raw = Math.max(0, other.course._count.attendanceSessions - other._count.attendanceRecords);
-        return [
-          number,
-          {
-            hours: ydoAbsenceTotals(raw, { ...other, ydoCarriedHours: carried(other) }).total,
-            sourceId: other.id,
-            branch: other.course.branchCode || null,
-            fromPhase: other.ydoPhase ?? null,
-            error: null,
-          },
-        ];
-      }
-
       if (same) {
+        return [number, { ...empty, hours: carried(same), sourceId: same.ydoSourceEnrollmentId }];
+      }
+
+      const later = laterByNumber.get(number);
+      if (later) {
         return [
           number,
           {
-            hours: carried(same),
-            sourceId: same.ydoSourceEnrollmentId,
-            branch: null,
-            fromPhase: null,
-            error: null,
+            ...empty,
+            error: later.ydoPhase === block.ydoPhase
+              ? "Öğrenci bu shuffle listesinde başka bir YDO dersine kayıtlı."
+              : `Öğrenci ${ydoPhaseLabel(later.ydoPhase)} listesinde kayıtlı; önceki bir shuffle'a eklenemez.`,
           },
         ];
       }
 
-      return [number, { hours: null, sourceId: null, branch: null, fromPhase: null, error: null }];
+      const source = sourceByNumber.get(number);
+      if (source) {
+        const raw = Math.max(0, source.course._count.attendanceSessions - source._count.attendanceRecords);
+        return [
+          number,
+          {
+            ...empty,
+            hours: ydoAbsenceTotals(raw, { ...source, ydoCarriedHours: carried(source) }).total,
+            sourceId: source.id,
+            branch: source.course.branchCode || null,
+            fromPhase: source.ydoPhase ?? null,
+          },
+        ];
+      }
+
+      return [
+        number,
+        { ...empty, warning: block.ydoPhase === YDO_FIRST_PHASE ? null : YDO_NO_SOURCE_WARNING },
+      ];
     }),
   );
+}
+
+/**
+ * Shuffle'lar sırayla açılır: 1., 2. veya 3. Shuffle için bir önceki shuffle'ın
+ * arşivlenmemiş en az bir dersi olmalıdır.
+ */
+export async function assertYdoPreviousPhase(db: Pick<DbClient, "course">, phase: number) {
+  if (phase === YDO_FIRST_PHASE) return;
+  const previous = await db.course.findFirst({
+    where: { ydoPhase: phase - 1, archivedAt: null },
+    select: { id: true },
+  });
+  if (!previous) {
+    throw new ApiError(
+      422,
+      "YDO_PREVIOUS_PHASE_REQUIRED",
+      `${phase}. Shuffle açmak için önce ${phase - 1}. Shuffle listesinin açılmış olması gerekir.`,
+    );
+  }
 }
 
 export async function updateYdoAbsence(
@@ -255,16 +295,15 @@ export async function updateYdoAbsence(
       where: {
         id: courseId,
         ...courseAccessWhere(teacherId, "COURSE_MANAGE"),
-        academicPeriodId: { not: null },
         ydoPhase: { not: null },
         attendanceMode: "PREPARATORY",
       },
-      select: { academicPeriodId: true },
+      select: { ydoPhase: true, mandatoryAlertLimit: true },
     });
-    if (!course?.academicPeriodId) {
+    if (!course) {
       throw new ApiError(404, "YDO_COURSE_NOT_FOUND", "Hazırlık YDO dersi bulunamadı.");
     }
-    await lockYdoPeriod(tx, course.academicPeriodId);
+    await lockYdo(tx);
 
     const enrollment = await tx.enrollment.findFirst({
       where: { id: enrollmentId, courseId, archivedAt: null },
@@ -273,8 +312,17 @@ export async function updateYdoAbsence(
         ...absenceCountFields,
       },
     });
-    if (!enrollment?.ydoPeriodId) {
+    if (!enrollment || !isYdoPhase(enrollment.ydoPhase)) {
       throw new ApiError(404, "ENROLLMENT_NOT_FOUND", "Öğrenci kaydı bulunamadı.");
+    }
+    if (input.yearlyLimit !== undefined && (enrollment.ydoSourceEnrollmentId || course.ydoPhase === YDO_FIRST_PHASE)) {
+      throw new ApiError(
+        422,
+        "YDO_YEARLY_LIMIT_INHERITED",
+        course.ydoPhase === YDO_FIRST_PHASE
+          ? "0. Shuffle'da yıllık hak ders ayarlarından girilir."
+          : "Bu öğrencinin yıllık hakkı 0. Shuffle'dan gelir; buradan değiştirilemez.",
+      );
     }
 
     const raw = Math.max(0, enrollment.course._count.attendanceSessions - enrollment._count.attendanceRecords);
@@ -283,13 +331,18 @@ export async function updateYdoAbsence(
       data: {
         ydoCarriedOverride: input.carriedHours,
         ydoLocalAdjustment: input.localHours === undefined ? undefined : input.localHours - raw,
+        ydoYearlyLimitOverride: input.yearlyLimit,
       },
       select: ydoEnrollmentFields,
     });
 
-    const getCarry = await resolveYdoCarry(tx, [enrollment, updated]);
-    const before = ydoAbsenceTotals(raw, { ...enrollment, ydoCarriedHours: getCarry(enrollment) });
-    const after = ydoAbsenceTotals(raw, { ...updated, ydoCarriedHours: getCarry(updated) });
+    const chain = await resolveYdoChain(tx, [enrollment, updated]);
+    const snapshot = (entry: typeof updated) => ({
+      ...ydoAbsenceTotals(raw, { ...entry, ydoCarriedHours: chain.carried(entry) }),
+      yearlyLimit: chain.yearlyLimit(entry, course),
+    });
+    const before = snapshot(enrollment);
+    const after = snapshot(updated);
 
     await tx.auditLog.create({
       data: {
@@ -305,4 +358,16 @@ export async function updateYdoAbsence(
 
     return after;
   });
+}
+
+/**
+ * Kaydın devamsızlık hakkı: YDO'da çözülmüş yıllık hak, diğer derslerde dersin hakkı.
+ * `chain` aynı listedeki kayıtlar için bir kez `resolveYdoChain` ile hazırlanır.
+ */
+export function enrollmentAbsenceLimit(
+  chain: Awaited<ReturnType<typeof resolveYdoChain>>,
+  enrollment: LinkedYdoEnrollment,
+  course: YdoCourseLimit,
+) {
+  return isYdoPhase(course.ydoPhase) ? chain.yearlyLimit(enrollment, course) : (course.mandatoryAlertLimit ?? null);
 }

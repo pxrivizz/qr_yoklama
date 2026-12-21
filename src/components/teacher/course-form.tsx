@@ -16,7 +16,15 @@ import {
 } from "@/lib/attendance/slot";
 import { courseNameWithoutBranch } from "@/lib/courses/imported-course-name";
 import { DEFAULT_CAMPUS_LOCATION } from "@/lib/locations/campus-locations";
-import { YDO_PHASES, ydoPhaseLabel, type YdoActivePeriod, type YdoPhaseNumber } from "@/lib/ydo/absence";
+import {
+  isYdoPhase,
+  YDO_FIRST_PHASE,
+  YDO_PHASES,
+  YDO_YEARLY_LIMIT_MAX,
+  ydoPhaseLabel,
+  ydoPhaseLongLabel,
+  type YdoPhaseNumber,
+} from "@/lib/ydo/absence";
 import { ydoBlockSchema } from "@/lib/ydo/schema";
 
 type VerificationMode = "REQUIRED" | "DISABLED";
@@ -51,7 +59,6 @@ type EditableCourse = {
 
 type CourseFormProps = {
   course?: EditableCourse;
-  activePeriod?: YdoActivePeriod | null;
   initialValues?: { name?: string; code?: string; branchCode?: string };
   enrollmentFile?: File;
   importedStudentCount?: number;
@@ -66,7 +73,7 @@ type YdoPreviewRow = {
   fullName: string;
   schoolNumber: string;
   errors: string[];
-  transfer?: { hours: number | null; branch: string | null; fromPhase?: number | null };
+  transfer?: { hours: number | null; branch: string | null; fromPhase?: number | null; warning?: string | null };
 };
 
 type ApiErrorBody = {
@@ -79,10 +86,20 @@ function roundCoordinate(value: number) {
   return Number(value.toFixed(4));
 }
 
+/**
+ * Devamsızlık hakkı alanının hali: normal ders (1–100), 0. Shuffle yıllık hak (1–500 saat)
+ * veya 1.–3. Shuffle'da gizli (yıllık hak 0. Shuffle'dan gelir).
+ */
+function absenceLimitMode(ydoPhase: number | null) {
+  if (!isYdoPhase(ydoPhase)) return "standard" as const;
+  return ydoPhase === YDO_FIRST_PHASE ? ("yearly" as const) : ("inherited" as const);
+}
+
 function validateCourseFields(
   values: FormData,
   ipRestrictionEnabled: boolean,
   attendanceMode: "STANDARD" | "PREPARATORY",
+  limitMode: ReturnType<typeof absenceLimitMode>,
 ): FieldErrors {
   const errors: FieldErrors = {};
   const requiredFields: Array<readonly [string, string]> = [
@@ -92,8 +109,10 @@ function validateCourseFields(
     ["schoolLng", "Okul boylamı"],
     ["allowedRadiusMeters", "Yoklama alanı"],
     ["totalWeeks", "Toplam hafta"],
-    ["mandatoryAlertLimit", "Devamsızlık hakkı"],
   ];
+  if (limitMode !== "inherited") {
+    requiredFields.push(["mandatoryAlertLimit", limitMode === "yearly" ? "Yıllık devamsızlık hakkı" : "Devamsızlık hakkı"]);
+  }
 
   if (attendanceMode === "STANDARD") {
     requiredFields.push(["weeklySessionCount", "Haftalık yoklama"]);
@@ -114,15 +133,22 @@ function validateCourseFields(
     ["schoolLng", -180, 180, "Okul boylamı -180 ile 180 arasında olmalıdır."],
     ["allowedRadiusMeters", 10, 2_000, "Yoklama alanı 10 ile 2000 metre arasında olmalıdır."],
     ["totalWeeks", 1, 52, "Toplam hafta 1 ile 52 arasında olmalıdır."],
-    ["mandatoryAlertLimit", 1, 100, "Devamsızlık hakkı 1 ile 100 arasında olmalıdır."],
   ] as const;
 
-  const rules = attendanceMode === "STANDARD"
-    ? [
-      ...numericRules,
-      ["weeklySessionCount", 1, 10, "Haftalık yoklama 1 ile 10 arasında olmalıdır."] as const,
-    ]
-    : numericRules;
+  const rules: Array<readonly [string, number, number, string]> = [...numericRules];
+  if (limitMode === "standard") {
+    rules.push(["mandatoryAlertLimit", 1, 100, "Devamsızlık hakkı 1 ile 100 arasında olmalıdır."]);
+  } else if (limitMode === "yearly") {
+    rules.push([
+      "mandatoryAlertLimit",
+      1,
+      YDO_YEARLY_LIMIT_MAX,
+      `Yıllık devamsızlık hakkı 1 ile ${YDO_YEARLY_LIMIT_MAX} saat arasında olmalıdır.`,
+    ]);
+  }
+  if (attendanceMode === "STANDARD") {
+    rules.push(["weeklySessionCount", 1, 10, "Haftalık yoklama 1 ile 10 arasında olmalıdır."]);
+  }
 
   for (const [field, minimum, maximum, message] of rules) {
     if (errors[field]) continue;
@@ -137,7 +163,6 @@ function validateCourseFields(
 
 export function CourseForm({
   course,
-  activePeriod,
   initialValues,
   enrollmentFile,
   importedStudentCount,
@@ -155,7 +180,7 @@ export function CourseForm({
   const [attendanceMode, setAttendanceMode] = useState<"STANDARD" | "PREPARATORY">(
     course?.attendanceMode ?? "STANDARD",
   );
-  const [ydoPhase, setYdoPhase] = useState<YdoPhaseNumber>(1);
+  const [ydoPhase, setYdoPhase] = useState<YdoPhaseNumber>(YDO_FIRST_PHASE);
   const plannedWeeks = !course && attendanceMode === "PREPARATORY" ? 8 : totalWeeks;
   const [attachLegacyYdo, setAttachLegacyYdo] = useState(false);
   const [ydoPreview, setYdoPreview] = useState<{
@@ -163,8 +188,13 @@ export function CourseForm({
     key: string;
     rows: YdoPreviewRow[];
     invalid: number;
-    periodName?: string;
   }>();
+  const formYdoPhase = isYdoPhase(course?.ydoPhase)
+    ? course.ydoPhase
+    : attendanceMode === "PREPARATORY" && (!course || attachLegacyYdo)
+      ? ydoPhase
+      : null;
+  const limitMode = absenceLimitMode(formYdoPhase);
   const ydoInput = { phase: ydoPhase };
   const ydoKey = JSON.stringify(ydoInput);
   const activeYdoPreview =
@@ -243,7 +273,7 @@ export function CourseForm({
 
     const form = event.currentTarget;
     const values = new FormData(form);
-    const validationErrors = validateCourseFields(values, ipRestrictionEnabled, attendanceMode);
+    const validationErrors = validateCourseFields(values, ipRestrictionEnabled, attendanceMode, limitMode);
     if (attendanceMode === "PREPARATORY" && preparatoryWeeklyTotal === 0) {
       validationErrors.preparatoryDayPlans = "En az bir gün için ders sayısı girin.";
     }
@@ -280,7 +310,7 @@ export function CourseForm({
       validationErrors.lateAfterMinutes = "Geç katılım eşiği 1 ile 240 dakika arasında tam sayı olmalıdır.";
     }
     const configuringYdo =
-      attendanceMode === "PREPARATORY" && !course?.ydoPhase && (!course || attachLegacyYdo);
+      attendanceMode === "PREPARATORY" && !isYdoPhase(course?.ydoPhase) && (!course || attachLegacyYdo);
     const block = configuringYdo ? ydoBlockSchema.safeParse(ydoInput) : undefined;
     if (block && !block.success) {
       validationErrors.ydo = block.error.issues[0]?.message ?? "Shuffle bilgilerini kontrol edin.";
@@ -327,7 +357,7 @@ export function CourseForm({
               endTime: slot.endTime || null,
             }))
           : [],
-      mandatoryAlertLimit: Number(mandatoryLimit),
+      mandatoryAlertLimit: limitMode === "inherited" ? null : Number(mandatoryLimit),
       attendancePolicy: {
         photoMode,
         networkMode: ipRestrictionEnabled ? networkMode : "DISABLED",
@@ -354,7 +384,6 @@ export function CourseForm({
           const previewBody = (await previewResponse.json()) as ApiErrorBody & {
             data?: {
               rows: YdoPreviewRow[];
-              ydo?: { periodName?: string };
               summary: { invalid: number };
             };
           };
@@ -366,7 +395,6 @@ export function CourseForm({
             key: ydoKey,
             rows: previewBody.data.rows,
             invalid: previewBody.data.summary.invalid,
-            periodName: previewBody.data.ydo?.periodName,
           });
           return;
         }
@@ -412,7 +440,7 @@ export function CourseForm({
         setWeeklyCount(3);
         setTotalWeeks(9);
         setAttendanceMode("STANDARD");
-        setYdoPhase(1);
+        setYdoPhase(YDO_FIRST_PHASE);
         setAttachLegacyYdo(false);
         setYdoPreview(undefined);
         setPreparatoryDayPlans(WEEKDAYS.map(({ weekday }) => ({ weekday, lessonCount: 0 })));
@@ -441,17 +469,24 @@ export function CourseForm({
     }
   }
 
-  const absenceField = (
+  const absenceField = limitMode === "inherited" ? (
+    <p className="self-end rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface-variant">
+      <strong className="text-on-surface">Yıllık devamsızlık hakkı</strong> 0. Shuffle&apos;dan gelir; bu listede girilmez.
+    </p>
+  ) : (
     <Input
+      key={limitMode}
       name="mandatoryAlertLimit"
-      label="Devamsızlık hakkı"
+      label={limitMode === "yearly" ? "Yıllık devamsızlık hakkı (saat)" : "Devamsızlık hakkı"}
       required
       type="number"
       min="1"
-      max="100"
+      max={limitMode === "yearly" ? String(YDO_YEARLY_LIMIT_MAX) : "100"}
       defaultValue={course?.mandatoryAlertLimit ?? ""}
-      placeholder="Örn. 4"
-      hint="Öğrencinin başarısız sayılmadan önce kullanabileceği devamsızlık sayısı."
+      placeholder={limitMode === "yearly" ? "Örn. 50" : "Örn. 4"}
+      hint={limitMode === "yearly"
+        ? "Öğrencinin yıl boyunca bütün shuffle'larda kullanabileceği toplam devamsızlık saati."
+        : "Öğrencinin başarısız sayılmadan önce kullanabileceği devamsızlık sayısı."}
       error={fieldErrors.mandatoryAlertLimit}
       onChange={() => clearFieldError("mandatoryAlertLimit")}
     />
@@ -464,7 +499,7 @@ export function CourseForm({
         <select
           name="attendanceMode"
           value={attendanceMode}
-          disabled={Boolean(course?._count?.attendanceSessions || course?.ydoPhase)}
+          disabled={Boolean(course?._count?.attendanceSessions || isYdoPhase(course?.ydoPhase))}
           onChange={(event) => {
             const nextMode = event.target.value as "STANDARD" | "PREPARATORY";
             setAttendanceMode(nextMode);
@@ -487,12 +522,10 @@ export function CourseForm({
     </div>
   );
 
-  const periodDisplayName = course?.academicPeriod?.name ?? activePeriod?.name ?? null;
-
   const ydoFields =
-    attendanceMode !== "PREPARATORY" ? null : course?.ydoPhase ? (
+    attendanceMode !== "PREPARATORY" ? null : isYdoPhase(course?.ydoPhase) ? (
       <p className="mt-3 rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface-variant">
-        <strong className="text-on-surface">{periodDisplayName ?? "Dönem"}</strong> · {ydoPhaseLabel(course.ydoPhase)}
+        <strong className="text-on-surface">{ydoPhaseLongLabel(course.ydoPhase)}</strong>
       </p>
     ) : (
       <div className="mt-4 grid gap-3 rounded-lg border border-outline-variant bg-surface-container-low/50 p-4">
@@ -500,9 +533,8 @@ export function CourseForm({
           <div>
             <h4 className="font-semibold text-on-surface">Hazırlık shuffle takibi</h4>
             <p className="mt-0.5 text-xs text-on-surface-variant">
-              {periodDisplayName
-                ? `Aktif dönem: ${periodDisplayName} · Dönem değiştiğinde devamsızlık havuzu sıfırlanır.`
-                : "Önce yönetici panelinden aktif akademik dönemi (Güz/Bahar) tanımlayın."}
+              Yıl 0. Shuffle ile başlar; sonraki shuffle&apos;lar öğrencileri bir öncekinden aktarır ve
+              devamsızlık yıl boyunca birikir.
             </p>
           </div>
         </div>
@@ -517,13 +549,13 @@ export function CourseForm({
                 clearFieldError("ydo");
               }}
             />
-            <span>Bu dersi aktif dönem devamsızlık havuzuna bağla</span>
+            <span>Bu dersi YDO shuffle takibine bağla</span>
           </label>
         )}
         {(!course || attachLegacyYdo) && (
           <div className="grid gap-2">
             <label className="block font-label-sm text-label-sm text-on-surface">
-              Shuffle listesi (Her dönemde 2 shuffle)
+              Shuffle listesi (yılda 4 shuffle)
               <select
                 name="ydoPhase"
                 value={ydoPhase}
@@ -990,11 +1022,7 @@ export function CourseForm({
         <section className="mx-4 mb-3 grid gap-2 rounded-lg border border-outline-variant p-4 sm:mx-5 lg:mx-6" aria-label="YDO aktarım önizlemesi">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-semibold text-on-surface">YDO devamsızlık aktarımı</h3>
-            {activeYdoPreview.periodName && (
-              <span className="text-xs font-medium text-on-surface-variant">
-                {activeYdoPreview.periodName} · {ydoPhaseLabel(ydoPhase)}
-              </span>
-            )}
+            <span className="text-xs font-medium text-on-surface-variant">{ydoPhaseLongLabel(ydoPhase)}</span>
           </div>
           <p className="text-sm text-on-surface-variant">
             {activeYdoPreview.rows.length} öğrenci · {activeYdoPreview.invalid} hatalı satır
@@ -1015,17 +1043,23 @@ export function CourseForm({
                     <td className="p-2">
                       {[
                         row.transfer?.branch ? `Şube ${row.transfer.branch}` : null,
-                        row.transfer?.fromPhase ? ydoPhaseLabel(row.transfer.fromPhase) : null,
+                        isYdoPhase(row.transfer?.fromPhase) ? ydoPhaseLabel(row.transfer.fromPhase) : null,
                       ]
                         .filter(Boolean)
                         .join(" · ") || "—"}
                     </td>
                     <td className="p-2">
-                      {row.errors.length
-                        ? row.errors.join(" ")
-                        : row.transfer?.hours == null
-                          ? "Önceki kayıt yok"
-                          : `${row.transfer.hours} saat`}
+                      {row.errors.length ? (
+                        row.errors.join(" ")
+                      ) : row.transfer?.warning ? (
+                        <span className="inline-flex rounded-md bg-warning-container px-2 py-0.5 text-xs font-medium text-on-warning-container">
+                          {row.transfer.warning}
+                        </span>
+                      ) : row.transfer?.hours == null ? (
+                        "—"
+                      ) : (
+                        `${row.transfer.hours} saat`
+                      )}
                     </td>
                   </tr>
                 ))}

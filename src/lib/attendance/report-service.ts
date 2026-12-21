@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import { courseAccessWhere } from "@/lib/courses/permissions";
-import { resolveYdoCarry, ydoEnrollmentFields } from "@/lib/ydo/service";
+import { enrollmentAbsenceLimit, resolveYdoChain, ydoEnrollmentFields } from "@/lib/ydo/service";
 
 import { buildStudentAttendanceRows } from "./report";
 
@@ -15,7 +15,6 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
       name: true,
       code: true,
       mandatoryAlertLimit: true,
-      academicPeriod: { select: { name: true } },
       ydoPhase: true,
       enrollments: {
         where: { archivedAt: null },
@@ -60,13 +59,17 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
     throw new ApiError(404, "COURSE_NOT_FOUND", "Ders bulunamadı.");
   }
 
-  const getCarry = await resolveYdoCarry(prisma, course.enrollments);
+  const chain = await resolveYdoChain(prisma, course.enrollments);
   const rows = buildStudentAttendanceRows(
     course.attendanceSessions.map(({ attendanceRecords, ...attendanceSession }) => ({
       ...attendanceSession,
       records: attendanceRecords,
     })),
-    course.enrollments.map((enrollment) => ({ ...enrollment, ydoCarriedHours: getCarry(enrollment) })),
+    course.enrollments.map((enrollment) => ({
+      ...enrollment,
+      ydoCarriedHours: chain.carried(enrollment),
+      absenceLimit: enrollmentAbsenceLimit(chain, enrollment, course),
+    })),
     course.mandatoryAlertLimit,
   );
 
@@ -77,7 +80,6 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
       code: course.code,
       mandatoryAlertLimit: course.mandatoryAlertLimit,
       ydoPhase: course.ydoPhase,
-      academicPeriodName: course.academicPeriod?.name ?? null,
     },
     sessions: course.attendanceSessions.map(({ attendanceRecords, ...session }) => ({
       ...session,

@@ -5,6 +5,19 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { YDO_YEARLY_LIMIT_MAX, YDO_YEARLY_LIMIT_MIN } from "@/lib/ydo/absence";
+
+const FIELDS = {
+  carried: { label: "Devreden devamsızlık", input: "Ders saati", body: "carriedHours", min: 0, max: 5_000 },
+  local: { label: "Bu shuffle'daki devamsızlık", input: "Ders saati", body: "localHours", min: 0, max: 5_000 },
+  yearlyLimit: {
+    label: "Yıllık devamsızlık hakkı",
+    input: "Yıllık hak (saat)",
+    body: "yearlyLimit",
+    min: YDO_YEARLY_LIMIT_MIN,
+    max: YDO_YEARLY_LIMIT_MAX,
+  },
+} as const;
 
 export function YdoAbsenceEditor({
   courseId,
@@ -17,15 +30,17 @@ export function YdoAbsenceEditor({
   courseId: string;
   enrollmentId: string;
   studentName: string;
-  field: "carried" | "local";
-  hours: number;
+  field: keyof typeof FIELDS;
+  /** Yıllık hak henüz girilmediyse null. */
+  hours: number | null;
   canReset?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const label = field === "carried" ? "Devreden devamsızlık" : "Bu shuffle'daki devamsızlık";
+  const config = FIELDS[field];
+  const label = config.label;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,8 +48,9 @@ export function YdoAbsenceEditor({
     const rawHours = String(form.get("hours") ?? "").trim();
     const reset = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "reset";
     const reason = String(form.get("reason") ?? "").trim();
-    if (reason.length < 3 || (!reset && (!/^\d+$/.test(rawHours) || Number(rawHours) > 5_000))) {
-      setError("Geçerli bir ders saati ve en az üç karakterlik gerekçe girin.");
+    const value = Number(rawHours);
+    if (reason.length < 3 || (!reset && (!/^\d+$/.test(rawHours) || value < config.min || value > config.max))) {
+      setError(`${config.min}–${config.max} arasında bir saat ve en az üç karakterlik gerekçe girin.`);
       return;
     }
     setPending(true);
@@ -44,7 +60,7 @@ export function YdoAbsenceEditor({
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          [field === "carried" ? "carriedHours" : "localHours"]: reset ? null : Number(rawHours),
+          [config.body]: reset ? null : value,
           reason,
         }),
       });
@@ -66,13 +82,13 @@ export function YdoAbsenceEditor({
         variant="ghost"
         size="sm"
         className="whitespace-nowrap"
-        aria-label={`${studentName} · ${label} · ${hours} saat · Düzenle`}
+        aria-label={`${studentName} · ${label} · ${hours === null ? "girilmedi" : `${hours} saat`} · Düzenle`}
         onClick={() => {
           setError("");
           setOpen(true);
         }}
       >
-        {hours} · Düzenle
+        {hours === null ? "Hak gir" : `${hours} · Düzenle`}
       </Button>
       {open && (
         <Modal
@@ -87,13 +103,13 @@ export function YdoAbsenceEditor({
           <form className="grid gap-4 text-left" onSubmit={save}>
             <Input
               id={`hours-${enrollmentId}-${field}`}
-              label="Ders saati"
+              label={config.input}
               name="hours"
               type="number"
               inputMode="numeric"
-              min={0}
-              max={5_000}
-              defaultValue={hours}
+              min={config.min}
+              max={config.max}
+              defaultValue={hours ?? ""}
               required
             />
             <Textarea

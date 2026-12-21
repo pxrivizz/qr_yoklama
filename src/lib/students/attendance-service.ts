@@ -4,8 +4,8 @@ import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { AbsenceLimitLevel } from "@/lib/attendance/absence-limit";
 import { summarizeEnrollmentAttendance } from "@/lib/attendance/enrollment-summary";
-import { ydoAbsenceTotals } from "@/lib/ydo/absence";
-import { resolveYdoCarry } from "@/lib/ydo/service";
+import { enrollmentAbsenceLimit, resolveYdoChain } from "@/lib/ydo/service";
+import type { YdoAttendanceSummary } from "@/lib/attendance/enrollment-summary";
 import { countsAsAttended, isExcusedStatus } from "@/lib/attendance/status";
 
 export type StudentAttendanceSessionItem = {
@@ -34,6 +34,7 @@ export type StudentCourseAttendanceDetail = {
     code: string;
     name: string;
     mandatoryAlertLimit: number | null;
+    ydoPhase: number | null;
     weeklySessionCount: number;
     totalWeeks: number;
     teacher: {
@@ -53,7 +54,7 @@ export type StudentCourseAttendanceDetail = {
     excusedAbsenceCount: number;
     unexcusedAbsenceCount: number;
     totalAbsenceCount: number;
-    ydo?: ReturnType<typeof ydoAbsenceTotals>;
+    ydo?: YdoAttendanceSummary;
     absencePercentage: number;
     attendanceRate: number;
     hasLimit: boolean;
@@ -118,14 +119,14 @@ export async function getStudentCourseAttendanceDetail(
   });
 
   const closedSessions = sessions.filter((s) => s.status === "CLOSED");
-  const getCarry = await resolveYdoCarry(prisma, [enrollment]);
-  const limit = enrollment.course.mandatoryAlertLimit;
+  const chain = await resolveYdoChain(prisma, [enrollment]);
+  const limit = enrollmentAbsenceLimit(chain, enrollment, enrollment.course);
   const attendance = summarizeEnrollmentAttendance({
     closedSessionCount: closedSessions.length,
     statuses: closedSessions.flatMap((session) => session.attendanceRecords.slice(0, 1).map((record) => record.status)),
     isMandatory: enrollment.isMandatory,
     limit,
-    ydo: { ...enrollment, ydoCarriedHours: getCarry(enrollment) },
+    ydo: { ...enrollment, ydoCarriedHours: chain.carried(enrollment) },
   });
   const {
     totalSessions,
@@ -247,7 +248,8 @@ export async function getStudentCourseAttendanceDetail(
       id: enrollment.course.id,
       code: enrollment.course.code,
       name: enrollment.course.name,
-      mandatoryAlertLimit: enrollment.course.mandatoryAlertLimit,
+      mandatoryAlertLimit: limit,
+      ydoPhase: enrollment.course.ydoPhase,
       weeklySessionCount: enrollment.course.weeklySessionCount,
       totalWeeks: enrollment.course.totalWeeks,
       teacher: {
