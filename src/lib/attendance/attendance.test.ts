@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CAMPUS_EDUROAM_CIDR } from "@/lib/locations/campus-locations";
 import { haversineDistanceMeters, isWithinAllowedRadius } from "./geo";
 import { isIpAllowed } from "./ip";
 import { issueQrToken, verifyQrToken } from "./qr-token";
@@ -53,6 +54,11 @@ describe("konum doğrulama", () => {
 });
 
 describe("IP doğrulama", () => {
+  it("kampüs eduroam aralığı okul adresini kabul, dış adresi reddeder", () => {
+    expect(isIpAllowed("194.27.153.30", [CAMPUS_EDUROAM_CIDR])).toBe(true);
+    expect(isIpAllowed("95.7.253.15", [CAMPUS_EDUROAM_CIDR])).toBe(false);
+  });
+
   it("IPv4 CIDR aralığını doğrular", () => {
     expect(isIpAllowed("10.20.30.40", ["10.20.0.0/16"])).toBe(true);
     expect(isIpAllowed("10.21.30.40", ["10.20.0.0/16"])).toBe(false);

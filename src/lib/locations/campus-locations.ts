@@ -72,6 +72,9 @@ export const CAMPUS_LOCATION_PRESETS = [
   },
 ] as const satisfies readonly CampusLocationPreset[];
 
+/** Kampüs eduroam ağı; hazır konumların tamamı aynı ağı kullanır. */
+export const CAMPUS_EDUROAM_CIDR = "194.27.153.159/8";
+
 export const DEFAULT_CAMPUS_LOCATION = CAMPUS_LOCATION_PRESETS[0];
 
 function roundCoordinate(value: number) {

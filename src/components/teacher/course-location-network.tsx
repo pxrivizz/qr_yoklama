@@ -19,6 +19,7 @@ type CourseLocationNetworkProps = {
   longitude: number;
   radiusMeters: number;
   onLocationChange: (latitude: number, longitude: number) => void;
+  onCampusSelect: () => void;
   onIpAddressChange: (cidr: string) => void;
   compact?: boolean;
 };
@@ -59,6 +60,7 @@ export function CourseLocationNetwork({
   longitude,
   radiusMeters,
   onLocationChange,
+  onCampusSelect,
   onIpAddressChange,
   compact = false,
 }: CourseLocationNetworkProps) {
@@ -122,10 +124,11 @@ export function CourseLocationNetwork({
     if (!location) return;
 
     onLocationChange(location.latitude, location.longitude);
+    onCampusSelect();
     setAccuracyMeters(undefined);
     setStatus({
       variant: "success",
-      text: `${location.label} ders konumu olarak seçildi.`,
+      text: `${location.label} seçildi. Konum ve eduroam adresi dolduruldu.`,
     });
   }
 

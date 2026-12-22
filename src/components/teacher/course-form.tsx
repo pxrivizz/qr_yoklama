@@ -15,7 +15,7 @@ import {
   type PreparatoryDayPlan,
 } from "@/lib/attendance/slot";
 import { courseNameWithoutBranch } from "@/lib/courses/imported-course-name";
-import { DEFAULT_CAMPUS_LOCATION } from "@/lib/locations/campus-locations";
+import { CAMPUS_EDUROAM_CIDR, DEFAULT_CAMPUS_LOCATION, findCampusLocationPreset } from "@/lib/locations/campus-locations";
 import {
   isYdoPhase,
   YDO_FIRST_PHASE,
@@ -231,7 +231,7 @@ export function CourseForm({
     course?.allowedRadiusMeters ?? 100,
   );
   const [allowedIpRanges, setAllowedIpRanges] = useState(
-    course?.allowedIpRanges.join("\n") ?? "",
+    course?.allowedIpRanges.join("\n") ?? CAMPUS_EDUROAM_CIDR,
   );
   const [photoMode, setPhotoMode] = useState<VerificationMode>(course?.attendancePolicy.photoMode ?? "REQUIRED");
   const [networkMode, setNetworkMode] = useState<VerificationMode>(course?.attendancePolicy.networkMode ?? "REQUIRED");
@@ -448,7 +448,7 @@ export function CourseForm({
         setSchoolLat(roundCoordinate(DEFAULT_CAMPUS_LOCATION.latitude));
         setSchoolLng(roundCoordinate(DEFAULT_CAMPUS_LOCATION.longitude));
         setAllowedRadiusMeters(100);
-        setAllowedIpRanges("");
+        setAllowedIpRanges(CAMPUS_EDUROAM_CIDR);
         setPhotoMode("REQUIRED");
         setNetworkMode("REQUIRED");
         setLocationMode("REQUIRED");
@@ -601,6 +601,10 @@ export function CourseForm({
         clearFieldError("schoolLat");
         clearFieldError("schoolLng");
       }}
+      onCampusSelect={() => {
+        setAllowedIpRanges(CAMPUS_EDUROAM_CIDR);
+        clearFieldError("allowedIpRanges");
+      }}
       onIpAddressChange={(cidr) => {
         setAllowedIpRanges(cidr);
         setNetworkMode("REQUIRED");
@@ -626,7 +630,13 @@ export function CourseForm({
         İnternet kontrolü
         <select
           value={networkMode}
-          onChange={(event) => setNetworkMode(event.target.value as VerificationMode)}
+          onChange={(event) => {
+            const mode = event.target.value as VerificationMode;
+            setNetworkMode(mode);
+            if (mode === "REQUIRED" && !allowedIpRanges.trim() && findCampusLocationPreset(schoolLat, schoolLng)) {
+              setAllowedIpRanges(CAMPUS_EDUROAM_CIDR);
+            }
+          }}
           className="mt-1.5 min-h-11 w-full rounded-[10px] border border-outline bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface outline-none focus:border-ink focus:ring-4 focus:ring-ink/10"
         >
           <option value="REQUIRED">Açık</option>
