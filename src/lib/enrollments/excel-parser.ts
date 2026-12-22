@@ -208,16 +208,22 @@ function parseMandatory(value: string): { value: boolean; error?: string } {
   const normalized = normalizePersonName(trimmed);
 
   // Devamsızlıktan kalan öğrenciler (TT, DZ, Devamsız vb.) tekrar alsalar dahi devam zorunluluğu vardır.
-  // TT: MSKÜ yönetmeliğinde "devamsızlıktan kalınan ders"; listede "D.A./TT" biçiminde gelir.
-  const previousGrade = trimmed.split("/").at(-1)?.trim().toUpperCase();
+  // TT: MSKÜ yönetmeliğinde "devamsızlıktan kalınan ders". Not, eşdeğer dersin koduyla da gelebilir:
+  // "D.A./TT", "Devamlı Alttan/(BSM3519) TT".
+  const previousGrade = /(?:^|[/\s)])([a-z]{2})$/i.exec(trimmed)?.[1]?.toUpperCase();
   if (previousGrade === "TT" || normalized.includes("dz") || normalized.startsWith("devamsiz")) {
+    return { value: true };
+  }
+
+  // Devamlı Alttan (D.A.): ders alttan alınır ama devam şartı sürer.
+  if (normalized.startsWith("devamli alttan") || /^d\.?\s*a\.?\s*(\/|$)/i.test(trimmed)) {
     return { value: true };
   }
 
   // Zorunlu / İlk Alış / Normal kayıt
   if (
     ["evet", "e", "true", "1", "normal", "zorunludur"].includes(normalized) ||
-    normalized.startsWith("zorunlu") ||
+    (normalized.startsWith("zorunlu") && !normalized.startsWith("zorunlu degil")) ||
     normalized.startsWith("ilk") ||
     normalized.startsWith("1 alis") ||
     normalized.startsWith("1alis") ||
@@ -230,7 +236,8 @@ function parseMandatory(value: string): { value: boolean; error?: string } {
   if (
     (previousGrade && ATTENDED_GRADES.has(previousGrade)) ||
     normalized.includes("yukselt") ||
-    ["hayir", "h", "false", "0", "zorunlu degil", "muaf", "muafiyet"].includes(normalized) ||
+    ["hayir", "h", "false", "0", "muaf", "muafiyet"].includes(normalized) ||
+    normalized.startsWith("zorunlu degil") ||
     normalized.startsWith("alttan") ||
     normalized.startsWith("tekrar") ||
     normalized.startsWith("devamli")
@@ -238,9 +245,14 @@ function parseMandatory(value: string): { value: boolean; error?: string } {
     return { value: false };
   }
 
+  // Seçmeli ya da başka bir alış türü, önceki not boş ("Seçmeli/"): ders ilk kez alınıyor.
+  if (normalized.includes("secmeli") || trimmed.endsWith("/")) {
+    return { value: true };
+  }
+
   return {
     value: false,
-    error: `Alış/Ö.Not değeri tanınmadı: "${trimmed.slice(0, 40)}". Zorunlu, Alttan, Yükseltme veya Evet/Hayır yazın.`,
+    error: `Alış/Ö.Not değeri tanınmadı: "${trimmed.slice(0, 40)}". Zorunlu, Seçmeli, Alttan, Yükseltme veya Evet/Hayır yazın.`,
   };
 }
 

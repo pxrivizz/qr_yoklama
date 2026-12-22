@@ -116,8 +116,8 @@ describe("Excel öğrenci listesi", () => {
     // Boş / tire -> İlk kayıt kabul edilir (Zorunlu)
     expect(rows[6]).toMatchObject({ schoolNumber: "107", isMandatory: true });
     expect(rows[7]).toMatchObject({ schoolNumber: "108", isMandatory: true });
-    // Devamlı alttan -> Devam muaf
-    expect(rows[8]).toMatchObject({ schoolNumber: "109", isMandatory: false, rawMandatory: "Devamlı Alttan" });
+    // Devamlı alttan -> Alttan alınsa da devam zorunlu
+    expect(rows[8]).toMatchObject({ schoolNumber: "109", isMandatory: true, rawMandatory: "Devamlı Alttan" });
     // Üstten -> İlk kez alınan ders gibi devam zorunlu
     expect(rows[9]).toMatchObject({ schoolNumber: "110", isMandatory: true, rawMandatory: "Üstten" });
   });
@@ -129,7 +129,7 @@ describe("Excel öğrenci listesi", () => {
         ["301", "Deniz Ak", "D.A./TT"],
         ["302", "Umut Er", "Alttan/TT"],
         ["303", "Derya Su", "Alttan/FF"],
-        ["304", "Ekin Can", "D.A./XX"],
+        ["304", "Ekin Can", "Belirsiz/XX"],
       ]),
     );
 
@@ -139,7 +139,7 @@ describe("Excel öğrenci listesi", () => {
   });
 
   it("Yükseltme ve harf notu olan tekrar kayıtlarını devam muaf sayar", async () => {
-    const values = ["Yükseltme/DD", "YÜKSELTME/CC", "Not Yükseltme", "Yükseltme/", "N.Y./DC", "D.A./FF", "FD", "Yükseltme/TT", "Zorunlu/FF"];
+    const values = ["Yükseltme/DD", "YÜKSELTME/CC", "Not Yükseltme", "Yükseltme/", "N.Y./DC", "Seçmeli/FF", "FD", "Yükseltme/TT", "Zorunlu/FF"];
     const rows = await parseEnrollmentWorkbook(
       workbookBytes([
         ["Öğrenci No", "Adı Soyadı", "Alış/Ö.Not"],
@@ -149,6 +149,33 @@ describe("Excel öğrenci listesi", () => {
 
     expect(rows.flatMap((row) => row.errors)).toEqual([]);
     expect(rows.map((row) => row.isMandatory)).toEqual([false, false, false, false, false, false, false, true, true]);
+  });
+
+  it("Seçmeli, Devamlı Alttan ve ders kodlu notları okur", async () => {
+    const cases: [string, boolean][] = [
+      ["Seçmeli/", true],
+      ["SEÇMELİ/", true],
+      ["Teknik Seçmeli/", true],
+      ["Seçmeli/TT", true],
+      ["Seçmeli/DD", false],
+      ["Devamlı Alttan/(BSM3519) TT", true],
+      ["Devamlı Alttan/FF", true],
+      ["D.A./FF", true],
+      ["Alttan/(BSM3519) TT", true],
+      ["Alttan/(BSM3519) FF", false],
+      ["Alttan/", false],
+      ["Ortak/", true],
+      ["Zorunlu Değil", false],
+    ];
+    const rows = await parseEnrollmentWorkbook(
+      workbookBytes([
+        ["Öğrenci No", "Adı Soyadı", "Alış/Ö.Not"],
+        ...cases.map(([value], index) => [String(501 + index), "Deniz Ak", value]),
+      ]),
+    );
+
+    expect(rows.flatMap((row) => row.errors)).toEqual([]);
+    expect(rows.map((row) => [row.rawMandatory, row.isMandatory])).toEqual(cases);
   });
 
   it("Alış / Ö.Notu veya Alış Türü gibi başlık varyasyonlarını tanır", async () => {
@@ -173,7 +200,7 @@ describe("Excel öğrenci listesi", () => {
 
     const rows = await parseEnrollmentWorkbook(bytes);
     expect(rows[0]?.errors).toContain(
-      'Alış/Ö.Not değeri tanınmadı: "Belki". Zorunlu, Alttan, Yükseltme veya Evet/Hayır yazın.',
+      'Alış/Ö.Not değeri tanınmadı: "Belki". Zorunlu, Seçmeli, Alttan, Yükseltme veya Evet/Hayır yazın.',
     );
     expect(rows.every((row) => row.errors.some((error) => error.includes("birden fazla")))).toBe(true);
   });
