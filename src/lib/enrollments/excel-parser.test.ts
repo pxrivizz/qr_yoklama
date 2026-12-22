@@ -122,6 +122,35 @@ describe("Excel öğrenci listesi", () => {
     expect(rows[9]).toMatchObject({ schoolNumber: "110", isMandatory: true, rawMandatory: "Üstten" });
   });
 
+  it("TT (devamsızlıktan kalan) notunu alış türünden bağımsız devam zorunlu sayar", async () => {
+    const rows = await parseEnrollmentWorkbook(
+      workbookBytes([
+        ["Öğrenci No", "Adı Soyadı", "Alış/Ö.Not"],
+        ["301", "Deniz Ak", "D.A./TT"],
+        ["302", "Umut Er", "Alttan/TT"],
+        ["303", "Derya Su", "Alttan/FF"],
+        ["304", "Ekin Can", "D.A./XX"],
+      ]),
+    );
+
+    expect(rows.map((row) => row.isMandatory)).toEqual([true, true, false, false]);
+    expect(rows.slice(0, 3).flatMap((row) => row.errors)).toEqual([]);
+    expect(rows[3]?.errors).toHaveLength(1);
+  });
+
+  it("Yükseltme ve harf notu olan tekrar kayıtlarını devam muaf sayar", async () => {
+    const values = ["Yükseltme/DD", "YÜKSELTME/CC", "Not Yükseltme", "Yükseltme/", "N.Y./DC", "D.A./FF", "FD", "Yükseltme/TT", "Zorunlu/FF"];
+    const rows = await parseEnrollmentWorkbook(
+      workbookBytes([
+        ["Öğrenci No", "Adı Soyadı", "Alış/Ö.Not"],
+        ...values.map((value, index) => [String(401 + index), "Deniz Ak", value]),
+      ]),
+    );
+
+    expect(rows.flatMap((row) => row.errors)).toEqual([]);
+    expect(rows.map((row) => row.isMandatory)).toEqual([false, false, false, false, false, false, false, true, true]);
+  });
+
   it("Alış / Ö.Notu veya Alış Türü gibi başlık varyasyonlarını tanır", async () => {
     const bytes = workbookBytes([
       ["Öğrenci No", "Adı Soyadı", "Alış / Ö.Notu"],
@@ -144,7 +173,7 @@ describe("Excel öğrenci listesi", () => {
 
     const rows = await parseEnrollmentWorkbook(bytes);
     expect(rows[0]?.errors).toContain(
-      "Zorunlu alanı Evet/Hayır, Zorunlu veya Alttan olmalıdır.",
+      'Alış/Ö.Not değeri tanınmadı: "Belki". Zorunlu, Alttan, Yükseltme veya Evet/Hayır yazın.',
     );
     expect(rows.every((row) => row.errors.some((error) => error.includes("birden fazla")))).toBe(true);
   });

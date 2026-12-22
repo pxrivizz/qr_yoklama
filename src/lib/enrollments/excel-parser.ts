@@ -195,6 +195,9 @@ function extractMetadata(rows: unknown[][], headerRowIndex: number): EnrollmentW
   return undefined;
 }
 
+/** Bu notlardan biri verildiyse öğrenci devam şartını sağlamıştır; sağlamayan TT alır (MSKÜ yön. md. 17, 20). */
+const ATTENDED_GRADES = new Set(["AA", "BA", "BB", "CB", "CC", "DC", "DD", "FD", "FF"]);
+
 function parseMandatory(value: string): { value: boolean; error?: string } {
   const trimmed = value.trim();
   if (!trimmed || trimmed === "-" || trimmed === "--") {
@@ -204,8 +207,10 @@ function parseMandatory(value: string): { value: boolean; error?: string } {
 
   const normalized = normalizePersonName(trimmed);
 
-  // Devamsızlıktan kalan öğrenciler (DZ, Devamsız vb.) tekrar alsalar dahi devam zorunluluğu vardır.
-  if (normalized.includes("dz") || normalized.startsWith("devamsiz")) {
+  // Devamsızlıktan kalan öğrenciler (TT, DZ, Devamsız vb.) tekrar alsalar dahi devam zorunluluğu vardır.
+  // TT: MSKÜ yönetmeliğinde "devamsızlıktan kalınan ders"; listede "D.A./TT" biçiminde gelir.
+  const previousGrade = trimmed.split("/").at(-1)?.trim().toUpperCase();
+  if (previousGrade === "TT" || normalized.includes("dz") || normalized.startsWith("devamsiz")) {
     return { value: true };
   }
 
@@ -221,8 +226,10 @@ function parseMandatory(value: string): { value: boolean; error?: string } {
     return { value: true };
   }
 
-  // Alttan / Tekrar / Muaf (Devam şartı aranmaz)
+  // Alttan / Tekrar / Yükseltme / Muaf (Devam şartı aranmaz). Alış türü tanınmasa da önceki harf notu yeterlidir.
   if (
+    (previousGrade && ATTENDED_GRADES.has(previousGrade)) ||
+    normalized.includes("yukselt") ||
     ["hayir", "h", "false", "0", "zorunlu degil", "muaf", "muafiyet"].includes(normalized) ||
     normalized.startsWith("alttan") ||
     normalized.startsWith("tekrar") ||
@@ -233,7 +240,7 @@ function parseMandatory(value: string): { value: boolean; error?: string } {
 
   return {
     value: false,
-    error: "Zorunlu alanı Evet/Hayır, Zorunlu veya Alttan olmalıdır.",
+    error: `Alış/Ö.Not değeri tanınmadı: "${trimmed.slice(0, 40)}". Zorunlu, Alttan, Yükseltme veya Evet/Hayır yazın.`,
   };
 }
 
