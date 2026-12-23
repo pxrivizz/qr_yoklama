@@ -215,16 +215,9 @@ export async function getTeacherDashboardData(teacherId: string, now = new Date(
   const todayCourses = [...todayStandardCourses, ...todayPreparatoryCourses]
     .sort((a, b) => a.sortTime.localeCompare(b.sortTime) || a.name.localeCompare(b.name, "tr-TR"));
 
-  let upcoming: {
-    date: string;
-    courses: { id: string; name: string; code: string; lessonCount: number; scheduleLabel: string }[];
-  } | null = null;
-  const nextDate = parseSessionDate(today);
-  for (let offset = 1; hasSchedule && offset <= 7; offset++) {
-    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-    const date = sessionDateKey(nextDate);
-    const weekday = weekdayForSessionDate(nextDate);
-    const scheduled = summaries
+  const coursesOn = (date: string) => {
+    const weekday = weekdayForSessionDate(date);
+    return summaries
       .flatMap((course) => {
         if (course.attendanceMode === "PREPARATORY") {
           if (!course.isCurrentYdo) return [];
@@ -254,21 +247,23 @@ export async function getTeacherDashboardData(teacherId: string, now = new Date(
         }];
       })
       .sort((a, b) => a.sortTime.localeCompare(b.sortTime) || a.name.localeCompare(b.name, "tr-TR"));
+  };
 
-    if (scheduled.length > 0) {
-      upcoming = {
-        date,
-        courses: scheduled.map((item) => ({
-          id: item.id,
-          name: item.name,
-          code: item.code,
-          lessonCount: item.lessonCount,
-          scheduleLabel: item.scheduleLabel,
-        })),
-      };
-      break;
-    }
-  }
+  // Pazartesi–cuma her zaman listelenir; hafta sonu yalnızca o gün ders varsa eklenir.
+  // Hafta sonunda, bugün ders yoksa gelecek haftanın planı gösterilir.
+  const showNextWeek = todayWeekday > 5 && todayCourses.length === 0;
+  const weekPlan = Array.from({ length: 7 }, (_, index) => {
+    const day = parseSessionDate(today);
+    day.setUTCDate(day.getUTCDate() - (todayWeekday - 1) + index + (showNextWeek ? 7 : 0));
+    const date = sessionDateKey(day);
+    return {
+      date,
+      isToday: date === today,
+      courses: coursesOn(date).map(({ id, name, code, lessonCount, scheduleLabel }) => ({
+        id, name, code, lessonCount, scheduleLabel,
+      })),
+    };
+  }).filter((day, index) => index < 5 || day.courses.length > 0);
 
   const standardCourses = summaries.filter((course) =>
     course.attendanceMode === "STANDARD" &&
@@ -280,7 +275,7 @@ export async function getTeacherDashboardData(teacherId: string, now = new Date(
     today,
     activeCourses,
     todayCourses,
-    upcoming,
+    weekPlan,
     standardCourses,
     allCourses: summaries.map(({ active, ...course }) => ({ ...course, hasActiveSession: Boolean(active) })),
     alertStudentCount,

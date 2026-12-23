@@ -57,10 +57,13 @@ it("includes all open sessions and uses Istanbul's date to suggest the next plan
   expect(dashboard.todayCourses).toMatchObject([
     { id: "preparatory", lessonCount: 3, nextPeriod: 2 },
   ]);
-  expect(dashboard.upcoming).toMatchObject({
-    date: "2026-11-25",
-    courses: [{ id: "preparatory", lessonCount: 2 }],
-  });
+  expect(dashboard.weekPlan).toMatchObject([
+    { date: "2026-11-23", isToday: true, courses: [{ id: "preparatory", lessonCount: 3 }] },
+    { date: "2026-11-24", isToday: false, courses: [] },
+    { date: "2026-11-25", courses: [{ id: "preparatory", lessonCount: 2 }] },
+    { date: "2026-11-26", courses: [] },
+    { date: "2026-11-27", courses: [] },
+  ]);
   expect(dashboard.standardCourses.map(({ id }) => id)).toEqual(["standard"]);
 });
 
@@ -168,8 +171,13 @@ it("standart fakülte derslerinin gün ve saat programını Bugün ve yaklaşan 
     { id: "morning", label: "09:30–11:20" },
     { id: "afternoon", label: "13:30–15:20" },
   ]);
-  expect(dashboard.upcoming).toEqual({
+  expect(dashboard.weekPlan.map((day) => day.date)).toEqual([
+    "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18",
+  ]);
+  expect(dashboard.weekPlan[1].courses.map((c) => c.id)).toEqual(["morning", "afternoon"]);
+  expect(dashboard.weekPlan[3]).toEqual({
     date: "2026-12-17",
+    isToday: false,
     courses: [
       {
         id: "morning",
@@ -180,6 +188,32 @@ it("standart fakülte derslerinin gün ve saat programını Bugün ve yaklaşan 
       },
     ],
   });
+});
+
+it("haftalık planda cumartesi dersini gösterir, hafta sonu ders yoksa gelecek haftaya geçer", async () => {
+  const course = {
+    id: "saturday",
+    name: "Seçmeli",
+    code: "SEC101",
+    attendanceMode: "STANDARD",
+    totalWeeks: 15,
+    weeklySessionCount: 1,
+    preparatoryDayPlans: [],
+    scheduleSlots: [{ weekday: 6, startTime: "10:00", endTime: null }],
+    mandatoryAlertLimit: null,
+    enrollments: [],
+    attendanceSessions: [],
+  };
+  const dates = async (now: string) => {
+    findMany.mockResolvedValueOnce([course]);
+    return (await getTeacherDashboardData("teacher", new Date(now))).weekPlan.map((day) => day.date);
+  };
+
+  // 2026-12-19 Cumartesi, 2026-12-20 Pazar
+  expect(await dates("2026-12-19T08:00:00Z")).toEqual([
+    "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19",
+  ]);
+  expect((await dates("2026-12-20T08:00:00Z"))[0]).toBe("2026-12-21");
 });
 
 it("lists students who reached the absence limit or have one absence left, most critical first", async () => {

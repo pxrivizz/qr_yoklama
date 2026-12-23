@@ -18,6 +18,7 @@ const navItems = [
   { label: "Genel bakış", href: "#genel-bakis", icon: "space_dashboard" },
   { label: "Destek kayıtları", href: "#destek", icon: "support_agent" },
   { label: "Sistem logları", href: "/admin/loglar", icon: "receipt_long" },
+  { label: "Öğrenciler", href: "/admin/ogrenciler", icon: "school" },
   { label: "Öğretmenler", href: "#ogretmenler", icon: "group" },
   { label: "Yöneticiler", href: "#yoneticiler", icon: "admin_panel_settings" },
 ];

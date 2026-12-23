@@ -120,9 +120,16 @@ export function CourseExcelImport({
           )}
           <div className="min-w-0">
             <h3 className="text-[17px] font-bold text-on-surface">Öğrencileri içeri aktar</h3>
-            <p className="mt-1 max-w-xl font-body-md text-body-md text-on-surface-variant">
-              Fakülte kullanıcıları, ilgili dersin karşısındaki “Derse kayıtlı öğrenciler” butonuna basarak Excel formatında indirdikleri listeyi bu alana yüklemelidir. Yabancı Diller Yüksekokulu kullanıcıları ise ders yoklama listesini indirerek sisteme yüklemelidir.
-            </p>
+            <ul className="mt-2 grid max-w-xl gap-2 font-body-md text-body-md text-on-surface-variant">
+              <li>
+                <strong className="font-bold text-on-surface">Fakülte kullanıcıları:</strong> İlgili dersin karşısındaki{" "}
+                <strong className="font-bold text-on-surface">“Derse kayıtlı öğrenciler”</strong> butonuna basarak Excel formatında indirdikleri listeyi bu alana yüklemelidir.
+              </li>
+              <li>
+                <strong className="font-bold text-on-surface">Yabancı Diller Yüksekokulu (Hazırlık) kullanıcıları:</strong>{" "}
+                <strong className="font-bold text-on-surface">Ders yoklama listesini</strong> indirerek sisteme yüklemelidir.
+              </li>
+            </ul>
           </div>
         </div>
         <Button type="button" variant="secondary" className="shrink-0 gap-2" onClick={() => inputRef.current?.click()}>
