@@ -17,7 +17,7 @@ import { Modal } from "@/components/ui/modal";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/components/ui/table";
 import type { CourseStudentItem, CourseStudentsData } from "@/lib/enrollments/service";
-import { isYdoPhase, YDO_FIRST_PHASE } from "@/lib/ydo/absence";
+import { isYdoPhase, ydoLimitLabel } from "@/lib/ydo/absence";
 
 type CourseStudentsViewProps = {
   initialData: CourseStudentsData;
@@ -29,7 +29,6 @@ export function CourseStudentsView({ initialData, initialRiskOnly = false }: Cou
   const router = useRouter();
   const { course, students, summary } = initialData;
   const isYdo = isYdoPhase(course.ydoPhase);
-  const isFirstShuffle = course.ydoPhase === YDO_FIRST_PHASE;
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
@@ -577,13 +576,11 @@ export function CourseStudentsView({ initialData, initialRiskOnly = false }: Cou
                 </span>
               )}
             </div>
-            {isYdo && !isFirstShuffle ? (
-              <Badge variant="info">Yıllık hak 0. Shuffle&apos;dan gelir</Badge>
+            {isYdo ? (
+              <Badge variant="warning">{ydoLimitLabel(course)}</Badge>
             ) : course.mandatoryAlertLimit !== null && (
               <Badge variant="warning">
-                {isYdo
-                  ? `Yıllık Devamsızlık Hakkı: ${course.mandatoryAlertLimit} ders saati`
-                  : `Devamsızlık Hakkı: ${course.mandatoryAlertLimit} Oturum`}
+                Devamsızlık Hakkı: {course.mandatoryAlertLimit} Oturum
               </Badge>
             )}
           </div>
@@ -691,10 +688,13 @@ export function CourseStudentsView({ initialData, initialRiskOnly = false }: Cou
 
                     {/* Yoklama Durumu */}
                     <Td className="text-center">
-                      {course.totalClosedSessions === 0 ? (
+                      {course.totalClosedSessions === 0 && !student.stats.ydo ? (
                         <span className="text-xs text-on-surface-variant">Henüz yoklama yok</span>
                       ) : (
                         <div className="flex flex-col items-center gap-1">
+                          {course.totalClosedSessions === 0 ? (
+                            <span className="text-xs text-on-surface-variant">Henüz yoklama yok</span>
+                          ) : (
                           <div className="flex items-center gap-2 tabular-nums text-xs">
                             <span className="whitespace-nowrap text-success font-semibold" title="Katıldığı Oturum">
                               {student.stats.attendedCount} Var
@@ -711,6 +711,7 @@ export function CourseStudentsView({ initialData, initialRiskOnly = false }: Cou
                               %{student.stats.attendanceRate}
                             </span>
                           </div>
+                          )}
                           {student.stats.ydo && (
                             <span className="flex flex-col items-center text-xs leading-4 tabular-nums text-on-surface-variant">
                               <span className="whitespace-nowrap">

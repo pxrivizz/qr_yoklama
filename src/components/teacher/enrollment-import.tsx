@@ -6,7 +6,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status-message";
 import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/components/ui/table";
-import { isYdoPhase, ydoPhaseLabel } from "@/lib/ydo/absence";
+import { YdoCarryField, ydoTransferSource } from "@/components/teacher/ydo-carry-field";
+import { isYdoPhase, YDO_FIRST_PHASE } from "@/lib/ydo/absence";
+import { carryEntries, setCarryEdit, type YdoCarryEdits, type YdoTransferPreview } from "@/lib/ydo/carry-edits";
 
 type PreviewRow = {
   rowNumber: number;
@@ -16,11 +18,14 @@ type PreviewRow = {
   rawMandatory?: string;
   action: "CREATE" | "UPDATE" | "ERROR";
   errors: string[];
-  transfer?: { hours: number | null; branch: string | null; fromPhase?: number | null; warning?: string | null };
+  transfer?: YdoTransferPreview;
 };
 
 type Preview = {
   rows: PreviewRow[];
+  ydoPhase?: number | null;
+  /** Asistan devreden saati yalnızca görür. */
+  canEditCarried?: boolean;
   metadata?: {
     faculty?: string;
     program?: string;
@@ -52,7 +57,11 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
   const [preview, setPreview] = useState<Preview>();
   const [message, setMessage] = useState<{ text: string; variant: "success" | "error" | "info" }>();
   const [pending, setPending] = useState(false);
-  const showYdo = preview?.rows.some((row) => row.transfer);
+  const [carryEdits, setCarryEdits] = useState<YdoCarryEdits>({});
+  const showYdo = isYdoPhase(preview?.ydoPhase) && preview.ydoPhase !== YDO_FIRST_PHASE;
+  const carried = carryEntries(preview?.rows ?? [], carryEdits);
+  // Devreden saati düzenlenebilsin diye YDO listesinde bütün öğrenciler gösterilir.
+  const visibleRows = showYdo ? preview.rows : (preview?.rows.slice(0, 50) ?? []);
 
   async function sendFile(endpoint: "preview" | "import") {
     if (!file) {
@@ -64,6 +73,9 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
     setMessage(undefined);
     const formData = new FormData();
     formData.set("file", file);
+    if (endpoint === "import" && Object.keys(carried.entries).length > 0) {
+      formData.set("carried", JSON.stringify(carried.entries));
+    }
 
     try {
       const response = await fetch(`/api/courses/${courseId}/enrollments/${endpoint}`, {
@@ -77,6 +89,7 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
 
       if (endpoint === "preview" && body.data) {
         setPreview(body.data);
+        setCarryEdits({});
         setMessage({ text: "Önizleme hazır. Hatalı satırları kontrol edin.", variant: "info" });
       } else {
         setMessage({ text: "Öğrenci listesi başarıyla kaydedildi.", variant: "success" });
@@ -121,10 +134,10 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
         {preview && (
           <Button
             type="button"
-            disabled={pending || preview.summary.invalid > 0}
+            disabled={pending || preview.summary.invalid > 0 || carried.invalid > 0}
             onClick={() => sendFile("import")}
           >
-            {preview.summary.invalid > 0 ? "Hataları düzeltin" : "Listeyi kaydet"}
+            {preview.summary.invalid > 0 || carried.invalid > 0 ? "Hataları düzeltin" : "Listeyi kaydet"}
           </Button>
         )}
       </div>
@@ -179,19 +192,46 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
           <div className="max-h-80 overflow-auto">
             <Table ariaLabel="İçe aktarılan öğrenci kayıtları">
               <TableHead>
-                <Th>Satır</Th>
+                {!showYdo && <Th>Satır</Th>}
                 <Th>Öğrenci</Th>
-                <Th>Okul No</Th>
+                {showYdo ? <Th className="min-w-56">Devreden</Th> : <Th>Okul No</Th>}
                 <Th>Alış / Ö.Not</Th>
                 <Th>Sonuç</Th>
-                {showYdo && <Th>YDO devri</Th>}
               </TableHead>
               <TableBody>
-                {preview.rows.slice(0, 50).map((row) => (
+                {visibleRows.map((row) => (
                   <TableRow key={row.rowNumber}>
-                    <Td className="tabular-nums text-label-sm text-on-surface-variant">{row.rowNumber}</Td>
-                    <Td className="font-medium text-on-surface">{row.fullName || "—"}</Td>
-                    <Td>{row.schoolNumber || "—"}</Td>
+                    {!showYdo && (
+                      <Td className="tabular-nums text-label-sm text-on-surface-variant">{row.rowNumber}</Td>
+                    )}
+                    <Td className="font-medium text-on-surface">
+                      {row.fullName || "—"}
+                      {showYdo && (
+                        <span className="block text-xs font-normal text-on-surface-variant">
+                          {[row.schoolNumber, ydoTransferSource(row.transfer)].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
+                    </Td>
+                    {!showYdo ? (
+                      <Td>{row.schoolNumber || "—"}</Td>
+                    ) : (
+                      <Td>
+                        {row.errors.length ? (
+                          "—"
+                        ) : (
+                          <YdoCarryField
+                            studentName={row.fullName}
+                            transfer={row.transfer}
+                            edit={carryEdits[row.schoolNumber]}
+                            readOnly={!preview.canEditCarried}
+                            disabled={pending}
+                            onChange={(value) =>
+                              setCarryEdits((current) => setCarryEdit(current, row.schoolNumber, row.transfer, value))
+                            }
+                          />
+                        )}
+                      </Td>
+                    )}
                     <Td>
                       <div className="flex flex-col gap-0.5">
                         <span className="font-medium text-on-surface">
@@ -215,23 +255,12 @@ export function EnrollmentImport({ courseId }: { courseId: string }) {
                           ? "Yeni kayıt"
                           : "Güncellenecek"}
                     </Td>
-                    {showYdo && (
-                      <Td>
-                        {row.errors.length
-                          ? "—"
-                          : row.transfer?.warning
-                            ? <span className="text-on-warning-container">{row.transfer.warning}</span>
-                            : row.transfer?.hours == null
-                              ? "—"
-                              : `${row.transfer.hours} saat${row.transfer.branch ? ` · Şube ${row.transfer.branch}` : ""}${isYdoPhase(row.transfer.fromPhase) ? ` (${ydoPhaseLabel(row.transfer.fromPhase)})` : ""}`}
-                      </Td>
-                    )}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-          {preview.rows.length > 50 && (
+          {preview.rows.length > visibleRows.length && (
             <p className="border-t border-outline-variant px-6 py-3 font-label-sm text-label-sm text-on-surface-variant">
               İlk 50 satır gösteriliyor; doğrulama tüm {preview.rows.length} satıra uygulandı.
             </p>

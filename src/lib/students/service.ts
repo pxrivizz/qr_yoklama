@@ -72,6 +72,7 @@ export async function listStudentCourses(studentId: string): Promise<StudentCour
           code: true,
           name: true,
           mandatoryAlertLimit: true,
+          ydoLimitInherited: true,
           ydoPhase: true,
           _count: {
             select: {

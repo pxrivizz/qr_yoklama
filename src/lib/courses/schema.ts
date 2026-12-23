@@ -2,7 +2,7 @@ import ipaddr from "ipaddr.js";
 import { z } from "zod";
 
 import { attendancePolicySchema } from "@/lib/attendance/policy";
-import { isYdoPhase, YDO_FIRST_PHASE, YDO_YEARLY_LIMIT_MAX } from "@/lib/ydo/absence";
+import { isYdoPhase, YDO_YEARLY_LIMIT_MAX } from "@/lib/ydo/absence";
 import { ydoBlockSchema } from "@/lib/ydo/schema";
 
 const STANDARD_LIMIT_MAX = 100;
@@ -10,19 +10,16 @@ const STANDARD_LIMIT_MAX = 100;
 /**
  * Devamsızlık hakkı kuralı:
  * - Normal ve YDO dışı hazırlık derslerinde 1–100 arası zorunlu.
- * - 0. Shuffle'da yıllık hak (saat) 1–500 arası zorunlu.
- * - 1., 2. ve 3. Shuffle'da hak girilmez; yıllık hak 0. Shuffle'dan gelir.
+ * - Bütün YDO shuffle'larında yıllık hak (saat) 1–500 arası zorunlu.
  */
 export function courseLimitIssue(limit: number | null | undefined, ydoPhase: number | null | undefined) {
-  if (isYdoPhase(ydoPhase) && ydoPhase !== YDO_FIRST_PHASE) {
-    return limit == null ? null : "1., 2. ve 3. Shuffle'da devamsızlık hakkı girilmez; yıllık hak 0. Shuffle'dan gelir.";
-  }
+  const isYdo = isYdoPhase(ydoPhase);
   if (limit == null) {
-    return ydoPhase === YDO_FIRST_PHASE ? "Yıllık devamsızlık hakkını girin." : "Devamsızlık hakkını girin.";
+    return isYdo ? "Yıllık devamsızlık hakkını girin." : "Devamsızlık hakkını girin.";
   }
-  const max = ydoPhase === YDO_FIRST_PHASE ? YDO_YEARLY_LIMIT_MAX : STANDARD_LIMIT_MAX;
+  const max = isYdo ? YDO_YEARLY_LIMIT_MAX : STANDARD_LIMIT_MAX;
   return limit > max
-    ? ydoPhase === YDO_FIRST_PHASE
+    ? isYdo
       ? `Yıllık devamsızlık hakkı 1 ile ${max} saat arasında olmalıdır.`
       : `Devamsızlık hakkı 1 ile ${max} arasında olmalıdır.`
     : null;
@@ -157,7 +154,11 @@ function validateAttendanceMode(
 }
 
 export const createCourseSchema = z
-  .object(courseFields)
+  .object({
+    ...courseFields,
+    /** YDO: yıllık hak sistemden geldiği gibi bırakıldı. */
+    ydoLimitInherited: z.boolean().optional(),
+  })
   .strict()
   .superRefine(validateAttendanceMode)
   .superRefine((value, context) => {

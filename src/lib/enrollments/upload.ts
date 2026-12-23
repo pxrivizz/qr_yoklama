@@ -1,5 +1,6 @@
 import { ApiError } from "../http/api-error";
 import { readRequestBytes } from "../http/request-body";
+import { ydoCarriedEntriesSchema, type YdoCarriedEntries } from "../ydo/schema";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
@@ -14,6 +15,21 @@ export async function readEnrollmentUpload(request: Request): Promise<FormData> 
   } catch {
     throw new ApiError(400, "INVALID_FORM", "Excel yükleme isteği okunamadı.");
   }
+}
+
+/** Hocanın önizlemede değiştirdiği devreden saatler; alan yoksa undefined. */
+export function getYdoCarriedEntries(formData: FormData): YdoCarriedEntries | undefined {
+  const raw = formData.get("carried");
+  if (raw === null) return undefined;
+  if (typeof raw === "string" && raw.length <= 64 * 1024) {
+    try {
+      const parsed = ydoCarriedEntriesSchema.safeParse(JSON.parse(raw));
+      if (parsed.success) return parsed.data;
+    } catch {
+      // Aşağıdaki hata döner.
+    }
+  }
+  throw new ApiError(422, "INVALID_YDO_CARRIED", "Devreden saatler 0 ile 5000 arasında tam sayı olmalıdır.");
 }
 
 export async function readEnrollmentExcelFile(request: Request): Promise<File> {

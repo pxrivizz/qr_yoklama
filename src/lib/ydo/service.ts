@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
 import { isYdoPhase, YDO_FIRST_PHASE, ydoAbsenceTotals, ydoPhaseLabel } from "./absence";
+import type { YdoTransferPreview } from "./carry-edits";
 import type { ydoAbsenceSchema } from "./schema";
 import type { z } from "zod";
 
@@ -49,8 +50,10 @@ const absenceCountFields = {
   _count: { select: { attendanceRecords: { where: { session: { status: "CLOSED" }, status: { not: "ABSENT" } } } } },
   course: {
     select: {
+      branchCode: true,
       ydoPhase: true,
       mandatoryAlertLimit: true,
+      ydoLimitInherited: true,
       _count: { select: { attendanceSessions: { where: { status: "CLOSED" } } } },
     },
   },
@@ -63,14 +66,19 @@ type LinkedYdoEnrollment = {
   ydoYearlyLimitOverride?: number | null;
 };
 
-type YdoCourseLimit = { ydoPhase?: number | null; mandatoryAlertLimit?: number | null };
+type YdoCourseLimit = {
+  ydoPhase?: number | null;
+  mandatoryAlertLimit?: number | null;
+  /** Zorunlu alan: okumayı unutan sorgu öğrencinin kendi hakkını ezmesin. */
+  ydoLimitInherited: boolean;
+};
 
 /**
  * Öğrencinin 0. Shuffle'dan başlayan aktarım zincirini çözer.
  * - carried: önceki shuffle'lardan devreden toplam saat.
- * - yearlyLimit: yıllık devamsızlık hakkı. Elle girilen hak önceliklidir; yoksa zincirin kökü
- *   0. Shuffle ise o dersin hakkı kullanılır. Kökü 0. Shuffle olmayan ve hakkı girilmemiş
- *   öğrencinin hakkı bilinmez (null).
+ * - yearlyLimit: yıllık devamsızlık hakkı. Sıra: öğrenciye özel hak → hocanın bu derste girdiği
+ *   hak → önceki shuffle'dan gelen hak → dersin dokunulmamış (sistemden gelen) hakkı.
+ *   Hiçbiri yoksa bilinmez (null).
  */
 export async function resolveYdoChain(
   db: Pick<DbClient, "enrollment">,
@@ -104,35 +112,41 @@ export async function resolveYdoChain(
 
   function yearlyLimit(entry: LinkedYdoEnrollment, course?: YdoCourseLimit | null): number | null {
     if (entry.ydoYearlyLimitOverride != null) return entry.ydoYearlyLimitOverride;
+    const courseLimit = course?.mandatoryAlertLimit ?? null;
+    if (courseLimit !== null && !course?.ydoLimitInherited) return courseLimit;
     const source = entry.ydoSourceEnrollmentId ? sources.get(entry.ydoSourceEnrollmentId) : undefined;
-    if (source) return yearlyLimit(source, source.course);
-    if (entry.ydoSourceEnrollmentId) return null;
-    return course?.ydoPhase === YDO_FIRST_PHASE ? (course.mandatoryAlertLimit ?? null) : null;
+    return (source ? yearlyLimit(source, source.course) : null) ?? courseLimit;
   }
 
-  return { carried, yearlyLimit };
+  /** Öğrencinin aktarıldığı bir önceki kayıt. */
+  const source = (entry: LinkedYdoEnrollment) =>
+    entry.ydoSourceEnrollmentId ? sources.get(entry.ydoSourceEnrollmentId) : undefined;
+
+  return { carried, yearlyLimit, source };
 }
 
-/** Yalnızca devreden saat gereken yerler için kısayol. */
-export async function resolveYdoCarry(
-  db: Pick<DbClient, "enrollment">,
-  enrollments: LinkedYdoEnrollment[],
-) {
-  return (await resolveYdoChain(db, enrollments)).carried;
-}
-
-export type YdoTransferRowInfo = {
-  hours: number | null;
+export type YdoTransferRowInfo = YdoTransferPreview & {
   sourceId: string | null;
-  branch: string | null;
-  fromPhase: number | null;
+  /** Öğrenci bu derste zaten aktif kayıtlı. */
+  isEnrolled: boolean;
+  /** Önceki shuffle'dan gelen yıllık hak; bilinmiyorsa null. */
+  yearlyLimit: number | null;
   error: string | null;
-  /** Öğrenci kabul edilir ama hocanın dikkat etmesi gereken bir durum var. */
-  warning: string | null;
 };
 
-export const YDO_NO_SOURCE_WARNING =
-  "Önceki shuffle kaydı yok; devreden devamsızlık 0 sayılır. Yıllık hakkını öğrenci listesinden girin.";
+/** Önceki shuffle kaydı olmayan öğrenci: devreden saat 0 sayılır, hoca değiştirebilir. */
+export const YDO_NO_SOURCE_WARNING = "Kayıt yok";
+
+/** Önizlemede ekrana gönderilen alanlar. */
+export function toYdoTransferPreview(transfer: YdoTransferRowInfo | undefined): YdoTransferPreview | undefined {
+  return transfer && {
+    hours: transfer.hours,
+    systemHours: transfer.systemHours,
+    branch: transfer.branch,
+    fromPhase: transfer.fromPhase,
+    warning: transfer.warning,
+  };
+}
 
 /**
  * Yeni shuffle listesine girecek öğrencilerin önceki shuffle kayıtlarını bulur.
@@ -180,6 +194,8 @@ export async function getYdoTransferRows(
       course: {
         select: {
           branchCode: true,
+          mandatoryAlertLimit: true,
+          ydoLimitInherited: true,
           _count: { select: { attendanceSessions: { where: priorSession } } },
         },
       },
@@ -215,17 +231,41 @@ export async function getYdoTransferRows(
     if (source) sourceByNumber.set(number, source);
   }
 
-  const carried = await resolveYdoCarry(db, [
+  const { carried, yearlyLimit, source: sourceOf } = await resolveYdoChain(db, [
     ...sameCourseByNumber.values(),
     ...sourceByNumber.values(),
   ]);
 
-  const empty = { hours: null, sourceId: null, branch: null, fromPhase: null, error: null, warning: null };
+  const noSourceWarning = block.ydoPhase === YDO_FIRST_PHASE ? null : YDO_NO_SOURCE_WARNING;
+  const empty = {
+    hours: null,
+    systemHours: null,
+    sourceId: null,
+    isEnrolled: false,
+    branch: null,
+    fromPhase: null,
+    yearlyLimit: null,
+    error: null,
+    warning: null,
+  };
   return new Map<string, YdoTransferRowInfo>(
     schoolNumbers.map((number) => {
       const same = sameCourseByNumber.get(number);
       if (same) {
-        return [number, { ...empty, hours: carried(same), sourceId: same.ydoSourceEnrollmentId }];
+        return [
+          number,
+          {
+            ...empty,
+            hours: carried(same),
+            systemHours: carried({ ...same, ydoCarriedOverride: null }),
+            sourceId: same.ydoSourceEnrollmentId,
+            isEnrolled: true,
+            branch: sourceOf(same)?.course.branchCode || null,
+            fromPhase: sourceOf(same)?.course.ydoPhase ?? null,
+            yearlyLimit: yearlyLimit(same),
+            warning: same.ydoSourceEnrollmentId ? null : noSourceWarning,
+          },
+        ];
       }
 
       const later = laterByNumber.get(number);
@@ -244,11 +284,14 @@ export async function getYdoTransferRows(
       const source = sourceByNumber.get(number);
       if (source) {
         const raw = Math.max(0, source.course._count.attendanceSessions - source._count.attendanceRecords);
+        const hours = ydoAbsenceTotals(raw, { ...source, ydoCarriedHours: carried(source) }).total;
         return [
           number,
           {
             ...empty,
-            hours: ydoAbsenceTotals(raw, { ...source, ydoCarriedHours: carried(source) }).total,
+            hours,
+            systemHours: hours,
+            yearlyLimit: yearlyLimit(source, source.course),
             sourceId: source.id,
             branch: source.course.branchCode || null,
             fromPhase: source.ydoPhase ?? null,
@@ -258,29 +301,10 @@ export async function getYdoTransferRows(
 
       return [
         number,
-        { ...empty, warning: block.ydoPhase === YDO_FIRST_PHASE ? null : YDO_NO_SOURCE_WARNING },
+        { ...empty, warning: noSourceWarning },
       ];
     }),
   );
-}
-
-/**
- * Shuffle'lar sırayla açılır: 1., 2. veya 3. Shuffle için bir önceki shuffle'ın
- * arşivlenmemiş en az bir dersi olmalıdır.
- */
-export async function assertYdoPreviousPhase(db: Pick<DbClient, "course">, phase: number) {
-  if (phase === YDO_FIRST_PHASE) return;
-  const previous = await db.course.findFirst({
-    where: { ydoPhase: phase - 1, archivedAt: null },
-    select: { id: true },
-  });
-  if (!previous) {
-    throw new ApiError(
-      422,
-      "YDO_PREVIOUS_PHASE_REQUIRED",
-      `${phase}. Shuffle açmak için önce ${phase - 1}. Shuffle listesinin açılmış olması gerekir.`,
-    );
-  }
 }
 
 export async function updateYdoAbsence(
@@ -298,7 +322,7 @@ export async function updateYdoAbsence(
         ydoPhase: { not: null },
         attendanceMode: "PREPARATORY",
       },
-      select: { ydoPhase: true, mandatoryAlertLimit: true },
+      select: { ydoPhase: true, mandatoryAlertLimit: true, ydoLimitInherited: true },
     });
     if (!course) {
       throw new ApiError(404, "YDO_COURSE_NOT_FOUND", "Hazırlık YDO dersi bulunamadı.");
@@ -321,7 +345,7 @@ export async function updateYdoAbsence(
         "YDO_YEARLY_LIMIT_INHERITED",
         course.ydoPhase === YDO_FIRST_PHASE
           ? "0. Shuffle'da yıllık hak ders ayarlarından girilir."
-          : "Bu öğrencinin yıllık hakkı 0. Shuffle'dan gelir; buradan değiştirilemez.",
+          : "Bu öğrencinin yıllık hakkı önceki shuffle'dan veya ders ayarlarından gelir; buradan değiştirilemez.",
       );
     }
 

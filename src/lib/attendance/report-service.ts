@@ -15,6 +15,7 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
       name: true,
       code: true,
       mandatoryAlertLimit: true,
+      ydoLimitInherited: true,
       ydoPhase: true,
       enrollments: {
         where: { archivedAt: null },
@@ -79,6 +80,7 @@ export async function getCourseAttendanceReport(teacherId: string, courseId: str
       name: course.name,
       code: course.code,
       mandatoryAlertLimit: course.mandatoryAlertLimit,
+      ydoLimitInherited: course.ydoLimitInherited,
       ydoPhase: course.ydoPhase,
     },
     sessions: course.attendanceSessions.map(({ attendanceRecords, ...session }) => ({

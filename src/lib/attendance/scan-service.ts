@@ -39,6 +39,7 @@ async function enrollmentAbsenceAfterScan(enrollmentId: string) {
         select: {
           ydoPhase: true,
           mandatoryAlertLimit: true,
+          ydoLimitInherited: true,
           _count: { select: { attendanceSessions: { where: { status: "CLOSED" } } } },
         },
       },

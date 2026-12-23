@@ -10,8 +10,8 @@ import { DEFAULT_ATTENDANCE_POLICY, type AttendancePolicy } from "@/lib/attendan
 import type { ParsedEnrollmentRow } from "@/lib/enrollments/excel-parser";
 import { importEnrollments } from "@/lib/enrollments/service";
 import { courseAccessWhere } from "@/lib/courses/permissions";
-import { isYdoPhase } from "@/lib/ydo/absence";
-import { assertYdoPreviousPhase } from "@/lib/ydo/service";
+import { isYdoPhase, YDO_FIRST_PHASE } from "@/lib/ydo/absence";
+import type { YdoCarriedEntries } from "@/lib/ydo/schema";
 
 import { courseNameWithoutBranch, importedCourseName } from "./imported-course-name";
 import { courseLimitIssue, type CreateCourseInput, type UpdateCourseInput } from "./schema";
@@ -34,6 +34,7 @@ const courseSelect = {
   },
   ydoPhase: true,
   mandatoryAlertLimit: true,
+  ydoLimitInherited: true,
   createdAt: true,
   updatedAt: true,
   _count: {
@@ -124,6 +125,7 @@ function auditSnapshot(course: {
   totalWeeks: number;
   attendanceMode: "STANDARD" | "PREPARATORY";
   mandatoryAlertLimit: number | null;
+  ydoLimitInherited: boolean;
 }) {
   return {
     id: course.id,
@@ -138,6 +140,7 @@ function auditSnapshot(course: {
     totalWeeks: course.totalWeeks,
     attendanceMode: course.attendanceMode,
     mandatoryAlertLimit: course.mandatoryAlertLimit,
+    ydoLimitInherited: course.ydoLimitInherited,
   };
 }
 
@@ -172,8 +175,9 @@ export async function createTeacherCourse(
   input: CreateCourseInput,
   context: RequestContext,
   enrollments?: ParsedEnrollmentRow[],
+  carriedEntries?: YdoCarriedEntries,
 ) {
-  const { preparatoryDayPlans, scheduleSlots, attendancePolicy, ydo, ...courseInput } = input;
+  const { preparatoryDayPlans, scheduleSlots, attendancePolicy, ydo, ydoLimitInherited, ...courseInput } = input;
   if (input.attendanceMode === "PREPARATORY" && !ydo) {
     throw new ApiError(422, "YDO_BLOCK_REQUIRED", "Hazırlık dersi için shuffle bilgilerini girin.");
   }
@@ -197,9 +201,10 @@ export async function createTeacherCourse(
       where: { isActive: true },
       select: { id: true },
     });
-    if (ydo) await assertYdoPreviousPhase(tx, ydo.phase);
     // YDO shuffle'ları akademik döneme bağlanmaz; yıl, öğrencinin aktarım zinciridir.
-    const ydoData = ydo ? { ydoPhase: ydo.phase } : undefined;
+    const ydoData = ydo
+      ? { ydoPhase: ydo.phase, ydoLimitInherited: ydo.phase !== YDO_FIRST_PHASE && Boolean(ydoLimitInherited) }
+      : undefined;
     const created = await tx.course.create({
       data: {
         ...courseInput,
@@ -234,7 +239,7 @@ export async function createTeacherCourse(
       },
     });
 
-    if (enrollments) await importEnrollments(teacherId, created.id, enrollments, context, tx);
+    if (enrollments) await importEnrollments(teacherId, created.id, enrollments, context, { tx, carriedEntries });
     return created;
   }, { timeout: enrollments ? 20_000 : 5_000 });
 
@@ -266,12 +271,13 @@ export async function updateTeacherCourse(
     if (input.ydo && nextAttendanceMode !== "PREPARATORY") {
       throw new ApiError(422, "YDO_REQUIRES_PREPARATORY", "YDO shuffle listesi yalnızca hazırlık derslerinde seçilebilir.");
     }
-    if (input.ydo) await assertYdoPreviousPhase(tx, input.ydo.phase);
     const ydoUpdate = input.ydo ? { ydoPhase: input.ydo.phase, academicPeriodId: null } : undefined;
     const nextYdoPhase = input.ydo?.phase ?? current.ydoPhase;
-    if (input.mandatoryAlertLimit !== undefined || input.ydo) {
-      const limit = input.mandatoryAlertLimit !== undefined ? input.mandatoryAlertLimit : current.mandatoryAlertLimit;
-      const issue = courseLimitIssue(limit, nextYdoPhase);
+    const nextLimit = input.mandatoryAlertLimit !== undefined ? input.mandatoryAlertLimit : current.mandatoryAlertLimit;
+    const limitChanged = nextLimit !== current.mandatoryAlertLimit;
+    // Hakkı boş olan eski shuffle dersleri, hakka dokunulmadan düzenlenebilir.
+    if (input.ydo || (input.mandatoryAlertLimit !== undefined && (limitChanged || !isYdoPhase(nextYdoPhase)))) {
+      const issue = courseLimitIssue(nextLimit, nextYdoPhase);
       if (issue) throw new ApiError(422, "INVALID_ABSENCE_LIMIT", issue);
     }
     const nextPlans = input.preparatoryDayPlans ?? current.preparatoryDayPlans;
@@ -339,6 +345,8 @@ export async function updateTeacherCourse(
       data: {
         ...courseUpdate,
         ...ydoUpdate,
+        // Hocanın değiştirdiği hak listedeki herkese uygulanır.
+        ...(limitChanged ? { ydoLimitInherited: false } : {}),
         weeklySessionCount: nextWeeklySessionCount,
         preparatoryDayPlans: nextAttendanceMode === "PREPARATORY"
           ? {

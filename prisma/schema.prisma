@@ -195,6 +195,8 @@ model Course {
   attendanceMode      CourseAttendanceMode       @default(STANDARD)
   ydoPhase            Int?
   mandatoryAlertLimit Int?
+  /// YDO: hoca sistemden gelen yıllık hakka dokunmadı; öğrencinin önceki shuffle'dan gelen hakkı önceliklidir.
+  ydoLimitInherited   Boolean                    @default(false)
   archivedAt          DateTime?
   createdAt           DateTime                   @default(now())
   updatedAt           DateTime                   @updatedAt

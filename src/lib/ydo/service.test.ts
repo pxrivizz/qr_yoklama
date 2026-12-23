@@ -21,6 +21,7 @@ function makeRecord(
     transferred?: boolean;
     createdAt?: string;
     courseLimit?: number | null;
+    limitInherited?: boolean;
   } = {},
 ) {
   const phase = options.phase ?? 1;
@@ -38,6 +39,7 @@ function makeRecord(
       branchCode: options.branch ?? "B1",
       ydoPhase: phase,
       mandatoryAlertLimit: options.courseLimit ?? null,
+      ydoLimitInherited: options.limitInherited ?? false,
       _count: { attendanceSessions: options.closed ?? 8 },
     },
     createdAt: new Date(options.createdAt ?? `2026-0${phase + 1}-01T00:00:00Z`),
@@ -118,16 +120,46 @@ describe("YDO yıllık 4 shuffle aktarımı", () => {
     // 0. Shuffle (2) + 1. Shuffle (5) + 2. Shuffle (3) = 10
     expect(chain.carried({ ydoSourceEnrollmentId: "s2" })).toBe(10);
     expect(chain.carried({ ydoSourceEnrollmentId: "s2", ydoCarriedOverride: 0 })).toBe(0);
-    expect(chain.yearlyLimit({ ydoSourceEnrollmentId: "s2" }, { ydoPhase: 3, mandatoryAlertLimit: null })).toBe(50);
+    expect(chain.yearlyLimit({ ydoSourceEnrollmentId: "s2" }, { ydoPhase: 3, mandatoryAlertLimit: null, ydoLimitInherited: false })).toBe(50);
   });
 
   it("kaynaksız öğrencide yıllık hak elle girilen değerdir; yoksa bilinmez", async () => {
     const db = { enrollment: { findMany: vi.fn().mockResolvedValue([]) } } as unknown as Prisma.TransactionClient;
     const chain = await resolveYdoChain(db, []);
-    const later = { ydoPhase: 2, mandatoryAlertLimit: null };
+    const later = { ydoPhase: 2, mandatoryAlertLimit: null, ydoLimitInherited: false };
     expect(chain.yearlyLimit({ ydoYearlyLimitOverride: 40 }, later)).toBe(40);
     expect(chain.yearlyLimit({}, later)).toBeNull();
-    expect(chain.yearlyLimit({}, { ydoPhase: 0, mandatoryAlertLimit: 60 })).toBe(60);
+    expect(chain.yearlyLimit({}, { ydoPhase: 0, mandatoryAlertLimit: 60, ydoLimitInherited: false })).toBe(60);
+  });
+
+  it("yıllık hak sırası: öğrenciye özel → hocanın girdiği → önceki shuffle → dokunulmamış ders hakkı", async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([makeRecord("s1", { phase: 1, source: "s0", courseLimit: 50, limitInherited: true })])
+      .mockResolvedValueOnce([makeRecord("s0", { phase: 0, courseLimit: 40 })]);
+    const db = { enrollment: { findMany } } as unknown as Prisma.TransactionClient;
+    const chain = await resolveYdoChain(db, [{ ydoSourceEnrollmentId: "s1" }]);
+    const linked = { ydoSourceEnrollmentId: "s1" };
+    const untouched = { mandatoryAlertLimit: 50, ydoLimitInherited: true };
+    const changed = { mandatoryAlertLimit: 60, ydoLimitInherited: false };
+
+    expect(chain.yearlyLimit(linked, untouched)).toBe(40);
+    expect(chain.yearlyLimit({}, untouched)).toBe(50);
+    expect(chain.yearlyLimit(linked, changed)).toBe(60);
+    expect(chain.yearlyLimit({ ...linked, ydoYearlyLimitOverride: 30 }, changed)).toBe(30);
+  });
+
+  it("derste kayıtlı öğrencide elle girilen saati ve sistemin hesabını ayrı verir", async () => {
+    const same = makeRecord("e2", { phase: 2, courseId: "c2", source: "s1", override: 9 });
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([same])
+      .mockResolvedValueOnce([makeRecord("s1", { phase: 1, closed: 8, attended: 3, courseLimit: 50 })]);
+    const db = { enrollment: { findMany } } as unknown as Prisma.TransactionClient;
+    const transfers = await getYdoTransferRows(db, { ydoPhase: 2 }, ["260001"], "c2");
+    expect(transfers.get("260001")).toMatchObject({
+      hours: 9, systemHours: 5, isEnrolled: true, yearlyLimit: 50, warning: null,
+    });
   });
 
   it("öğrencileri sonraki shuffle'a aktarılmış ders güncel sayılmaz", () => {

@@ -2,7 +2,7 @@
  * YDO yıllık 4 shuffle senaryosu (yalnızca yerel geliştirme veritabanı için).
  *
  * 15 öğrencilik gerçekçi bir hazırlık yılı kurar:
- *  - 0. Shuffle (Yıl Başlangıcı) 28.09'da başlar; yıllık devamsızlık hakkı 50 saat burada girilir.
+ *  - 0. Shuffle (Yıl Başlangıcı) 28.09'da başlar; yıllık devamsızlık hakkı 50 saat girilir, sonrakilerde dolu gelir.
  *  - 1., 2. ve 3. Shuffle'da öğrenciler her seferinde iki yeni şubeye karışır; günde 4 saat, 29 Ekim tatil.
  *  - Devamsızlık zincir boyunca birikir; her shuffle'da "bu shuffle" ve "yıllık toplam / hak" görünür.
  *  - Ayşe Çelik 2. Shuffle'dan sonra ayrılır.
@@ -123,8 +123,9 @@ async function createBranch(teacherId: string, branch: string, phase: Phase, lis
     totalWeeks: 8,
     attendanceMode: "PREPARATORY",
     preparatoryDayPlans: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, lessonCount: LESSONS_PER_DAY })),
-    // Yıllık hak yalnızca 0. Shuffle'da girilir.
-    mandatoryAlertLimit: phase === 0 ? LIMIT : null,
+    // 1.–3. Shuffle'da yıllık hak sistemden dolu gelir; hoca dokunmaz.
+    mandatoryAlertLimit: LIMIT,
+    ydoLimitInherited: phase !== 0,
     ydo: { phase },
   });
   const course = await createTeacherCourse(teacherId, input, ctx, rows(list));

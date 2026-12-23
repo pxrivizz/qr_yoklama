@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { courseAccessWhere } from "@/lib/courses/permissions";
 import { prisma } from "@/lib/db";
 import { requireTeacher } from "@/lib/auth/authorization";
-import { isYdoPhase, YDO_FIRST_PHASE, ydoPhaseLongLabel } from "@/lib/ydo/absence";
+import { isYdoPhase, YDO_FIRST_PHASE, ydoLimitLabel, ydoPhaseLongLabel } from "@/lib/ydo/absence";
 
 const statusLabels: Record<AttendanceStatus, string> = {
   PRESENT: "Var",
@@ -143,13 +143,11 @@ export default async function AttendanceReportPage({
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-0 sm:justify-end">
-                {isYdo && !isFirstShuffle ? (
-                  <Badge variant="info">Yıllık hak 0. Shuffle&apos;dan gelir</Badge>
+                {isYdo ? (
+                  <Badge variant="warning">{ydoLimitLabel(report.course)}</Badge>
                 ) : report.course.mandatoryAlertLimit !== null && (
                   <Badge variant="warning">
-                    {isYdo
-                      ? `Yıllık devamsızlık hakkı: ${report.course.mandatoryAlertLimit} ders saati`
-                      : `Devamsızlık hakkı: ${report.course.mandatoryAlertLimit} yoklama`}
+                    Devamsızlık hakkı: {report.course.mandatoryAlertLimit} yoklama
                   </Badge>
                 )}
                 <ButtonLink href={`/ogretmen/ders/${courseId}/manuel`} variant="primary" size="sm">

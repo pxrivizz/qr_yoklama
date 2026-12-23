@@ -5,7 +5,7 @@ import {
   listTeacherCourses,
 } from "@/lib/courses/service";
 import { parseEnrollmentWorkbookDetails } from "@/lib/enrollments/excel-parser";
-import { getEnrollmentExcelFile, readEnrollmentUpload } from "@/lib/enrollments/upload";
+import { getEnrollmentExcelFile, getYdoCarriedEntries, readEnrollmentUpload } from "@/lib/enrollments/upload";
 import { ApiError, apiErrorResponse } from "@/lib/http/api-error";
 import { getRequestContext } from "@/lib/http/request-context";
 import { readJsonBody } from "@/lib/http/request-body";
@@ -47,7 +47,13 @@ export async function POST(request: Request) {
     const workbook = form
       ? await parseEnrollmentWorkbookDetails(await getEnrollmentExcelFile(form).arrayBuffer())
       : undefined;
-    const course = await createTeacherCourse(teacher.id, input, getRequestContext(request), workbook?.rows);
+    const course = await createTeacherCourse(
+      teacher.id,
+      input,
+      getRequestContext(request),
+      workbook?.rows,
+      form && getYdoCarriedEntries(form),
+    );
     return Response.json({ data: course }, { status: 201 });
   } catch (error) {
     return apiErrorResponse(error);

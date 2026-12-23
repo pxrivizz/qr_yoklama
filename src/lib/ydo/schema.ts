@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { YDO_YEARLY_LIMIT_MAX, YDO_YEARLY_LIMIT_MIN } from "./absence";
+import { YDO_CARRIED_HOURS_MAX, YDO_YEARLY_LIMIT_MAX, YDO_YEARLY_LIMIT_MIN } from "./absence";
 
 export const ydoBlockSchema = z.object({
   phase: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)], {
@@ -9,7 +9,7 @@ export const ydoBlockSchema = z.object({
 }).strict();
 
 export const ydoAbsenceSchema = z.object({
-  carriedHours: z.number().int().min(0).max(5_000).nullable().optional(),
+  carriedHours: z.number().int().min(0).max(YDO_CARRIED_HOURS_MAX).nullable().optional(),
   localHours: z.number().int().min(0).max(5_000).optional(),
   yearlyLimit: z
     .number()
@@ -24,4 +24,11 @@ export const ydoAbsenceSchema = z.object({
   { message: "Düzeltilecek devamsızlık alanını seçin." },
 );
 
+/** Excel önizlemesinde değiştirilen devreden saatler: öğrenci no → saat; null: sistem değerine dön. */
+export const ydoCarriedEntriesSchema = z.record(
+  z.string().min(1).max(50),
+  z.number().int().min(0).max(YDO_CARRIED_HOURS_MAX).nullable(),
+);
+
+export type YdoCarriedEntries = z.infer<typeof ydoCarriedEntriesSchema>;
 export type YdoBlockInput = z.infer<typeof ydoBlockSchema>;

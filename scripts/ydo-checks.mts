@@ -5,12 +5,12 @@
  *   set -a; . ./.env; set +a; SCENARIO_TEACHER_EMAIL=hoca@ornek.edu.tr NODE_OPTIONS="--conditions=react-server" npx tsx scripts/ydo-checks.mts
  */
 import { prisma } from "@/lib/db";
-import { createTeacherCourse } from "@/lib/courses/service";
+import { createTeacherCourse, updateTeacherCourse } from "@/lib/courses/service";
 import { createCourseSchema } from "@/lib/courses/schema";
 import { createManualAttendanceSession } from "@/lib/attendance/session-service";
 import { getCourseAttendanceReport } from "@/lib/attendance/report-service";
 import { buildAttendanceWorkbook } from "@/lib/attendance/attendance-export";
-import { previewEnrollments } from "@/lib/enrollments/service";
+import { getCourseStudents, importEnrollments, previewEnrollments } from "@/lib/enrollments/service";
 import { getTeacherDashboardData } from "@/lib/dashboard/service";
 import { listStudentCourses, matchStudentEnrollments } from "@/lib/students/service";
 import { getStudentCourseAttendanceDetail } from "@/lib/students/attendance-service";
@@ -67,9 +67,9 @@ async function main() {
 
   console.log("\n— Yıllık 4 shuffle, dönemsiz");
   check("Shuffle dersleri akademik döneme bağlı değil", courses.every((c) => c.academicPeriodId === null), JSON.stringify(courses.map((c) => c.academicPeriodId)));
-  const phases = await prisma.course.findMany({ where: { id: { in: courses.map((c) => c.id) } }, select: { ydoPhase: true, mandatoryAlertLimit: true } });
+  const phases = await prisma.course.findMany({ where: { id: { in: courses.map((c) => c.id) } }, select: { ydoPhase: true, mandatoryAlertLimit: true, ydoLimitInherited: true } });
   check("0., 1., 2. ve 3. Shuffle açılmış", [...new Set(phases.map((c) => c.ydoPhase))].sort().join(",") === "0,1,2,3");
-  check("Yıllık hak yalnız 0. Shuffle'da", phases.every((c) => (c.ydoPhase === 0) === (c.mandatoryAlertLimit === 50)), JSON.stringify(phases));
+  check("Yıllık hak her shuffle'da 50; 1.–3. Shuffle'da sistemden geldiği işaretli", phases.every((c) => c.mandatoryAlertLimit === 50 && c.ydoLimitInherited === (c.ydoPhase !== 0)), JSON.stringify(phases));
   const checkNames = await prisma.$queryRaw<{ def: string }[]>`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'Course_ydo_block_check'`;
   check("Veritabanı 0–3 shuffle numarasını kabul eder", checkNames[0]?.def.includes("0, 1, 2, 3") ?? false, checkNames[0]?.def);
 
@@ -85,29 +85,52 @@ async function main() {
   };
   check("0. Shuffle yıllık hak olmadan açılamaz", (parseIssue({ ...base, branchCode: "X", mandatoryAlertLimit: null, ydo: { phase: 0 } }) ?? "").includes("Yıllık devamsızlık hakkını"));
   check("0. Shuffle'da 500 saate kadar hak girilebilir", parseIssue({ ...base, branchCode: "X", mandatoryAlertLimit: 500, ydo: { phase: 0 } }) === null);
-  check("1. Shuffle'a hak girilemez", (parseIssue({ ...base, branchCode: "X", mandatoryAlertLimit: 50, ydo: { phase: 1 } }) ?? "").includes("0. Shuffle'dan gelir"));
+  check("1. Shuffle'a hak girilebilir", parseIssue({ ...base, branchCode: "X", mandatoryAlertLimit: 50, ydo: { phase: 1 } }) === null);
+  check("1. Shuffle yıllık hak olmadan açılamaz", (parseIssue({ ...base, branchCode: "X", mandatoryAlertLimit: null, ydo: { phase: 1 } }) ?? "").includes("Yıllık devamsızlık hakkını"));
   check("Normal derste sınır 100", (parseIssue({ ...base, attendanceMode: "STANDARD", preparatoryDayPlans: [], weeklySessionCount: 2, branchCode: "X", mandatoryAlertLimit: 150 }) ?? "").includes("1 ile 100"));
 
   const temp: string[] = [];
-  const ownPhases = await prisma.course.findMany({ where: { ydoPhase: { not: null }, archivedAt: null }, select: { ydoPhase: true } });
+  const importRow = (name: string, number: string, rowNumber: number) => ({ ...row(name, number), rowNumber });
   try {
-    // Sıra kuralı: bütün açık 2. Shuffle'ları geçici arşivlemeden test edilemez; bunun yerine eksik bir faz arar.
-    const missing = [1, 2, 3].find((phase) => !ownPhases.some((c) => c.ydoPhase === phase - 1));
-    if (missing !== undefined) {
-      await expectError(`${missing}. Shuffle, ${missing - 1}. Shuffle olmadan açılamaz`, "YDO_PREVIOUS_PHASE_REQUIRED", () =>
-        createTeacherCourse(teacher.id, createCourseSchema.parse({ ...base, branchCode: "X", mandatoryAlertLimit: null, ydo: { phase: missing } }), ctx));
-    } else {
-      const openSecond = await prisma.course.findMany({ where: { ydoPhase: 2, archivedAt: null }, select: { id: true } });
-      await prisma.course.updateMany({ where: { id: { in: openSecond.map((c) => c.id) } }, data: { archivedAt: new Date() } });
-      try {
-        await expectError("3. Shuffle, açık 2. Shuffle olmadan açılamaz", "YDO_PREVIOUS_PHASE_REQUIRED", () =>
-          createTeacherCourse(teacher.id, createCourseSchema.parse({ ...base, branchCode: "X", mandatoryAlertLimit: null, ydo: { phase: 3 } }), ctx));
-      } finally {
-        await prisma.course.updateMany({ where: { id: { in: openSecond.map((c) => c.id) } }, data: { archivedAt: null } });
-      }
-    }
+    // Önceki shuffle'ların hiçbirinde "YDO-CHK" listesi yok: 2. Shuffle doğrudan açılır.
+    const list = [importRow("Kayıtsız Bir", "261609901", 2), importRow("Kayıtsız İki", "261609902", 3)];
+    const second = await createTeacherCourse(teacher.id, createCourseSchema.parse({ ...base, branchCode: "X", mandatoryAlertLimit: 45, ydo: { phase: 2 } }), ctx, list, { "261609901": 12 });
+    temp.push(second.id);
+    const roster = async (courseId: string) =>
+      new Map((await getCourseStudents(teacher.id, courseId)).students.map((s) => [s.schoolNumber, s.stats.ydo!]));
+    const override = async (courseId: string, number: string) =>
+      (await prisma.enrollment.findFirstOrThrow({ where: { courseId, schoolNumberOnList: number } })).ydoCarriedOverride;
+    const two = await roster(second.id);
+    check("2. Shuffle öncesi olmadan açılır; elle girilen 12 saat ve 45 hak geçerli", two.get("261609901")?.carried === 12 && two.get("261609901")?.yearlyLimit === 45, JSON.stringify(two.get("261609901")));
+    check("Dokunulmayan kayıtsız öğrenci 0 saatle başlar", two.get("261609902")?.carried === 0 && (await override(second.id, "261609902")) === null);
+
+    // 3. Shuffle: hak dokunulmadan (45), yeni öğrenci 45 alır; ikinci öğrencinin saati elle 7 yapılır.
+    const third = await createTeacherCourse(teacher.id, createCourseSchema.parse({ ...base, branchCode: "X", mandatoryAlertLimit: 45, ydoLimitInherited: true, ydo: { phase: 3 } }), ctx,
+      [...list, importRow("Kayıtsız Üç", "261609903", 4)], { "261609901": 12, "261609902": 7 });
+    temp.push(third.id);
+    check("Sistemle aynı değer elle girilmiş sayılmaz", (await override(third.id, "261609901")) === null);
+    check("Değiştirilen devreden saat geçerli olur", (await roster(third.id)).get("261609902")?.carried === 7);
+    const source = await enrollmentId(second.id, "261609901");
+    await updateYdoAbsence(teacher.id, second.id, source, { carriedHours: 20, reason: "Test: kaynak düzeltmesi." }, ctx);
+    const three = await roster(third.id);
+    check("Dokunulmayan öğrenci önceki shuffle'daki düzeltmeyi izler (20)", three.get("261609901")?.carried === 20, JSON.stringify(three.get("261609901")));
+    check("Kaydı olmayan öğrenci formdaki hakkı alır (45)", three.get("261609903")?.yearlyLimit === 45);
+
+    // Aynı liste yeniden yüklenir.
+    await importEnrollments(teacher.id, third.id, list, ctx);
+    check("Yeniden yüklemede elle düzeltme korunur", (await override(third.id, "261609902")) === 7);
+    await importEnrollments(teacher.id, third.id, list, ctx, { carriedEntries: { "261609902": null } });
+    check("Sistem değerine dönülür", (await override(third.id, "261609902")) === null);
+    await expectError("Listede olmayan öğrenciye saat girilemez", "YDO_CARRIED_UNKNOWN_STUDENT", () =>
+      importEnrollments(teacher.id, third.id, list, ctx, { carriedEntries: { "1": 5 } }));
+
+    await updateTeacherCourse(teacher.id, third.id, { mandatoryAlertLimit: 45, totalWeeks: 9 }, ctx);
+    check("Hakka dokunmadan ders düzenlemek sistem hakkını korur", (await prisma.course.findUniqueOrThrow({ where: { id: third.id } })).ydoLimitInherited);
+    await updateTeacherCourse(teacher.id, third.id, { mandatoryAlertLimit: 60 }, ctx);
+    check("Hoca 3. Shuffle hakkını 60 yapınca herkese uygulanır, 2. Shuffle 45 kalır",
+      [...(await roster(third.id)).values()].every((s) => s.yearlyLimit === 60) && [...(await roster(second.id)).values()].every((s) => s.yearlyLimit === 45));
   } finally {
-    for (const courseId of temp) {
+    for (const courseId of temp.reverse()) {
       await prisma.enrollment.deleteMany({ where: { courseId } });
       await prisma.course.delete({ where: { id: courseId } });
     }

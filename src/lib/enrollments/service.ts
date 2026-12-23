@@ -5,11 +5,14 @@ import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
 import { summarizeEnrollmentAttendance, type YdoAttendanceSummary } from "@/lib/attendance/enrollment-summary";
-import { isYdoPhase } from "@/lib/ydo/absence";
+import { isYdoPhase, YDO_FIRST_PHASE } from "@/lib/ydo/absence";
+import type { YdoTransferPreview } from "@/lib/ydo/carry-edits";
+import type { YdoCarriedEntries } from "@/lib/ydo/schema";
 import {
   getYdoTransferRows,
   lockYdo,
   resolveYdoChain,
+  toYdoTransferPreview,
   ydoEnrollmentFields,
 } from "@/lib/ydo/service";
 
@@ -19,7 +22,7 @@ import { courseAccessWhere, requireCoursePermission } from "@/lib/courses/permis
 
 export type EnrollmentPreviewRow = ParsedEnrollmentRow & {
   action: "CREATE" | "UPDATE" | "ERROR";
-  transfer?: { hours: number | null; branch: string | null; fromPhase: number | null; warning: string | null };
+  transfer?: YdoTransferPreview;
 };
 
 async function assertOwnedCourse(teacherId: string, courseId: string) {
@@ -64,9 +67,7 @@ export async function previewEnrollments(
     return {
       ...row,
       errors,
-      transfer: transfer
-        ? { hours: transfer.hours, branch: transfer.branch, fromPhase: transfer.fromPhase, warning: transfer.warning }
-        : undefined,
+      transfer: toYdoTransferPreview(transfer),
       action: errors.length ? "ERROR" : existingNumbers.has(row.schoolNumber) ? "UPDATE" : "CREATE",
     };
   });
@@ -91,13 +92,40 @@ export async function previewEnrollments(
   };
 }
 
+/** Elle girilen devreden saatleri denetler; asistan devamsızlık düzeltemez. */
+async function assertCarriedEntries(
+  tx: Prisma.TransactionClient,
+  teacherId: string,
+  courseId: string,
+  ydoPhase: number | null | undefined,
+  schoolNumbers: Set<string>,
+  entries: YdoCarriedEntries,
+) {
+  const numbers = Object.keys(entries);
+  if (numbers.length === 0) return;
+  if (!isYdoPhase(ydoPhase) || ydoPhase === YDO_FIRST_PHASE) {
+    throw new ApiError(422, "YDO_CARRIED_NOT_ALLOWED", "Devreden saat yalnızca 1., 2. ve 3. Shuffle'da girilebilir.");
+  }
+  if (numbers.some((number) => !schoolNumbers.has(number))) {
+    throw new ApiError(422, "YDO_CARRIED_UNKNOWN_STUDENT", "Devreden saati girilen bir öğrenci listede yok. Dosyayı yeniden önizleyin.");
+  }
+  const manageable = await tx.course.findFirst({
+    where: { id: courseId, ...courseAccessWhere(teacherId, "COURSE_MANAGE") },
+    select: { id: true },
+  });
+  if (!manageable) {
+    throw new ApiError(403, "YDO_CARRIED_FORBIDDEN", "Devreden saati yalnızca dersin hocası değiştirebilir.");
+  }
+}
+
 export async function importEnrollments(
   teacherId: string,
   courseId: string,
   rows: ParsedEnrollmentRow[],
   context: RequestContext,
-  transaction?: Prisma.TransactionClient,
+  options: { tx?: Prisma.TransactionClient; carriedEntries?: YdoCarriedEntries } = {},
 ) {
+  const carriedEntries = options.carriedEntries ?? {};
   async function runImport(tx: Prisma.TransactionClient) {
     const course = await tx.course.findFirst({
       where: { id: courseId, ...courseAccessWhere(teacherId, "ENROLLMENT_MANAGE") },
@@ -116,10 +144,12 @@ export async function importEnrollments(
     }
 
     const schoolNumbers = rows.map((row) => row.schoolNumber);
+    await assertCarriedEntries(tx, teacherId, courseId, preview.ydoPhase, new Set(schoolNumbers), carriedEntries);
+    const carriedChanges: Array<{ enrollmentId: string; before: number; after: number }> = [];
     const [existingEnrollments, studentCandidates] = await Promise.all([
       tx.enrollment.findMany({
         where: { courseId, schoolNumberOnList: { in: schoolNumbers } },
-        select: { schoolNumberOnList: true, matchedUserId: true, ydoSourceEnrollmentId: true },
+        select: { schoolNumberOnList: true, matchedUserId: true },
       }),
       tx.user.findMany({
         where: { roles: { has: "STUDENT" }, schoolNumber: { in: schoolNumbers } },
@@ -146,10 +176,13 @@ export async function importEnrollments(
       const matchedStudent = candidates?.length === 1 ? candidates[0] : undefined;
       const shouldAutoMatch = !existingEnrollment?.matchedUserId && matchedStudent;
       const transfer = preview.transfers?.get(row.schoolNumber);
-      const shouldLinkSource =
-        isYdoPhase(preview.ydoPhase) &&
-        !existingEnrollment?.ydoSourceEnrollmentId &&
-        Boolean(transfer?.sourceId);
+      // Arşivden dönen öğrenci, önizlemede görünen kaynak ve saatle yeniden başlar.
+      const isRestored = isYdoPhase(preview.ydoPhase) && !transfer?.isEnrolled;
+      const systemHours = transfer?.systemHours ?? 0;
+      const entry = carriedEntries[row.schoolNumber];
+      // Dokunulmayan (undefined) kayıtta önceki düzeltme korunur; sistemle aynı değer elle girilmiş sayılmaz.
+      const carriedOverride =
+        entry === undefined ? (isRestored ? null : undefined) : entry === systemHours ? null : entry;
       const enrollment = await tx.enrollment.upsert({
         where: {
           courseId_schoolNumberOnList: {
@@ -162,6 +195,7 @@ export async function importEnrollments(
           ydoPhase: preview.ydoPhase,
           ydoCarriedHours: transfer?.hours,
           ydoSourceEnrollmentId: transfer?.sourceId,
+          ydoCarriedOverride: carriedOverride,
           fullNameOnList: row.fullName,
           normalizedNameOnList: row.normalizedName,
           schoolNumberOnList: row.schoolNumber,
@@ -173,15 +207,21 @@ export async function importEnrollments(
           fullNameOnList: row.fullName,
           normalizedNameOnList: row.normalizedName,
           isMandatory: row.isMandatory,
-          ...(shouldLinkSource
-            ? { ydoSourceEnrollmentId: transfer?.sourceId, ydoCarriedHours: transfer?.hours }
+          ...(isRestored
+            ? { ydoSourceEnrollmentId: transfer?.sourceId ?? null, ydoCarriedHours: transfer?.hours ?? null }
             : {}),
+          ydoCarriedOverride: carriedOverride,
           matchedUserId: shouldAutoMatch ? matchedStudent.id : undefined,
           matchedAt: shouldAutoMatch ? new Date() : undefined,
           archivedAt: null,
         },
         select: { id: true, matchedUserId: true },
       });
+      const hoursBefore = transfer?.hours ?? 0;
+      const hoursAfter = carriedOverride === undefined ? hoursBefore : (carriedOverride ?? systemHours);
+      if (hoursAfter !== hoursBefore) {
+        carriedChanges.push({ enrollmentId: enrollment.id, before: hoursBefore, after: hoursAfter });
+      }
       if (enrollment.matchedUserId) {
         await tx.attendanceRecord.updateMany({
           where: { enrollmentId: enrollment.id, studentId: null },
@@ -200,6 +240,7 @@ export async function importEnrollments(
           total: preview.summary.total,
           created: preview.summary.create,
           updated: preview.summary.update,
+          ...(carriedChanges.length ? { carriedChanges } : {}),
         },
         ...context,
       },
@@ -207,7 +248,7 @@ export async function importEnrollments(
     return preview.summary;
   }
 
-  return transaction ? runImport(transaction) : prisma.$transaction(runImport, { timeout: 20_000 });
+  return options.tx ? runImport(options.tx) : prisma.$transaction(runImport, { timeout: 20_000 });
 }
 
 export type CourseStudentItem = {
@@ -245,6 +286,7 @@ export type CourseStudentsData = {
     name: string;
     code: string;
     mandatoryAlertLimit: number | null;
+    ydoLimitInherited: boolean;
     weeklySessionCount: number;
     totalWeeks: number;
     totalClosedSessions: number;
@@ -272,6 +314,7 @@ export async function getCourseStudents(
       name: true,
       code: true,
       mandatoryAlertLimit: true,
+      ydoLimitInherited: true,
       ydoPhase: true,
       weeklySessionCount: true,
       totalWeeks: true,
@@ -367,6 +410,7 @@ export async function getCourseStudents(
       name: course.name,
       code: course.code,
       mandatoryAlertLimit: course.mandatoryAlertLimit,
+      ydoLimitInherited: course.ydoLimitInherited,
       weeklySessionCount: course.weeklySessionCount,
       totalWeeks: course.totalWeeks,
       totalClosedSessions,

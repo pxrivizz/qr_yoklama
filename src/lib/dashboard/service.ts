@@ -58,6 +58,7 @@ export async function getTeacherDashboardData(teacherId: string, now = new Date(
         select: { weekday: true, startTime: true, endTime: true },
       },
       mandatoryAlertLimit: true,
+      ydoLimitInherited: true,
       // Bir sonraki shuffle'a aktarılmamış kayıtlar; YDO dışı derslerde bütün aktif kayıtlar.
       enrollments: {
         where: { archivedAt: null, ...currentYdoEnrollmentWhere },
