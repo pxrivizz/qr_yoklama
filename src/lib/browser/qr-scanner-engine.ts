@@ -46,6 +46,34 @@ function getZxingReader() {
   return { reader: zxingReader, hints: zxingHints! };
 }
 
+type WasmReader = (image: ImageData) => Promise<string | null>;
+
+let wasmReader: WasmReader | null = null;
+let wasmReaderLoading: Promise<void> | null = null;
+
+/**
+ * zxing-cpp (WebAssembly) çözümleyicisini yükler. iPhone Safari'de BarcodeDetector yok; jsQR ve
+ * zxing-js ise yoğun yoklama kodunu yaklaşık 30°'den sonra okuyamıyor. Yüklenemezse eski
+ * çözümleyicilerle devam edilir, sonraki çağrı yeniden dener.
+ */
+export function preloadQrDecoder(): Promise<void> {
+  wasmReaderLoading ??= (async () => {
+    try {
+      const { prepareZXingModule, readBarcodes } = await import("zxing-wasm/reader");
+      const wasmUrl = new URL("zxing-wasm/reader/zxing_reader.wasm", import.meta.url).href;
+      // Varsayılan adres CDN'dir; dosya kendi sunucumuzdan gelmeli.
+      await prepareZXingModule({ overrides: { locateFile: () => wasmUrl }, fireImmediately: true });
+      wasmReader = async (image) => {
+        const [found] = await readBarcodes(image, { formats: ["QRCode"], tryHarder: true, maxNumberOfSymbols: 1 });
+        return found?.isValid ? found.text : null;
+      };
+    } catch {
+      wasmReaderLoading = null;
+    }
+  })();
+  return wasmReaderLoading;
+}
+
 export type AttendanceQrPayload = {
   token: string;
   courseId?: string;
@@ -76,10 +104,10 @@ export function extractTokenFromQrRaw(rawValue: string): string {
 }
 
 /**
- * High-performance multi-tier QR decoder:
- * Tier 1: Hardware-accelerated native BarcodeDetector API (iOS 17+ Safari, Android Chrome)
- * Tier 2: ZXing with HybridBinarizer & TRY_HARDER (perspective deskewing for steep angles)
- * Tier 3: jsQR with 1:1 unscaled center crop & attemptBoth inversion
+ * Sırayla denenen çözümleyiciler:
+ * 1. Tarayıcının kendi BarcodeDetector'ı (Android Chrome)
+ * 2. zxing-cpp WebAssembly (iPhone dahil; dik açılara ve gürültüye dayanıklı)
+ * 3. WebAssembly yüklenene kadar veya yüklenemezse zxing-js ve jsQR
  */
 export async function decodeAttendanceQrFromVideo(
   video: HTMLVideoElement,
@@ -107,7 +135,7 @@ export async function decodeAttendanceQrFromVideo(
     }
   }
 
-  // Draw video frame to canvas for CPU decoders
+  // Draw video frame to canvas for the remaining decoders
   canvas.width = vWidth;
   canvas.height = vHeight;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -115,7 +143,17 @@ export async function decodeAttendanceQrFromVideo(
 
   ctx.drawImage(video, 0, 0, vWidth, vHeight);
 
-  // ── Tier 2: ZXing QRCodeReader with HybridBinarizer (handles steep angles & projector glare) ──
+  // ── Tier 2: zxing-cpp WebAssembly ──
+  if (wasmReader) {
+    try {
+      const text = await wasmReader(ctx.getImageData(0, 0, vWidth, vHeight));
+      return text ? extractAttendanceQrFromRaw(text) : null;
+    } catch {
+      // Eski çözümleyicilere düş
+    }
+  }
+
+  // ── Tier 3: ZXing QRCodeReader with HybridBinarizer (handles steep angles & projector glare) ──
   try {
     const { reader, hints } = getZxingReader();
     const source = new HTMLCanvasElementLuminanceSource(canvas);
@@ -129,7 +167,7 @@ export async function decodeAttendanceQrFromVideo(
     // NotFoundException is expected when no QR is in view
   }
 
-  // ── Tier 3A: jsQR on full frame (attemptBoth) ──
+  // ── Tier 4A: jsQR on full frame (attemptBoth) ──
   const fullImageData = ctx.getImageData(0, 0, vWidth, vHeight);
   const jsqrFull = jsQR(fullImageData.data, fullImageData.width, fullImageData.height, {
     inversionAttempts: "attemptBoth",
@@ -139,7 +177,7 @@ export async function decodeAttendanceQrFromVideo(
     if (payload) return payload;
   }
 
-  // ── Tier 3B: jsQR on Center Region of Interest (ROI) at 1:1 native sensor resolution ──
+  // ── Tier 4B: jsQR on Center Region of Interest (ROI) at 1:1 native sensor resolution ──
   // When far away, the center 50% retains micro-details without downsampling blur
   const cropSize = Math.round(Math.min(vWidth, vHeight) * 0.55);
   const startX = Math.round((vWidth - cropSize) / 2);

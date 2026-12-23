@@ -16,6 +16,7 @@ import {
   getCameraTorchCapability,
   getCameraZoomCapability,
   openAttendanceCameraStream,
+  preloadQrDecoder,
   setCameraTorch,
   setCameraZoom,
   type ZoomCapability,
@@ -286,6 +287,7 @@ export function AttendanceScanFlow({
     }
 
     setPhase("scanning");
+    void preloadQrDecoder();
     try {
       const stream = await openAttendanceCameraStream();
       if (cancelledRef.current) {
@@ -393,7 +395,16 @@ export function AttendanceScanFlow({
 
   const scanning = phase === "scanning";
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-ink text-white">
+    <div className="relative flex min-h-full flex-1 flex-col overflow-hidden bg-ink text-white">
+      <video
+        ref={videoRef}
+        playsInline
+        muted
+        aria-label="QR kamera görüntüsü"
+        className={cn("absolute inset-0 size-full object-cover", !scanning && "invisible")}
+      />
+      <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+
       <header className="relative z-10 flex items-center gap-3 px-5 pb-2 pt-[max(1.25rem,env(safe-area-inset-top))]">
         <button
           type="button"
@@ -427,33 +438,31 @@ export function AttendanceScanFlow({
         )}
       </header>
 
-      <div className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden px-6 py-6">
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          aria-label="QR kamera görüntüsü"
-          className={cn("absolute inset-0 size-full object-cover", !scanning && "invisible")}
-        />
-        <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
-
-        <div className="relative z-10 size-[min(68vw,280px)] rounded-[28px] shadow-[0_0_0_9999px_rgba(12,23,40,0.62)]" aria-hidden="true">
-          {!scanning && <div className="absolute inset-0 rounded-[28px] bg-ink-raised" />}
-          <span className="absolute -left-0.5 -top-0.5 size-16 rounded-tl-[30px] border-l-4 border-t-4 border-accent" />
-          <span className="absolute -right-0.5 -top-0.5 size-16 rounded-tr-[30px] border-r-4 border-t-4 border-accent" />
-          <span className="absolute -bottom-0.5 -left-0.5 size-16 rounded-bl-[30px] border-b-4 border-l-4 border-accent" />
-          <span className="absolute -bottom-0.5 -right-0.5 size-16 rounded-br-[30px] border-b-4 border-r-4 border-accent" />
-          {scanning && <span className="qr-scan-line absolute inset-x-8 top-1/2 h-0.5 rounded-full bg-accent" />}
-          {phase === "checking" && (
-            <div className="absolute inset-0 grid place-items-center">
-              <span className="size-14 animate-spin rounded-full border-4 border-ink-line border-t-accent" />
-            </div>
-          )}
-          {phase === "idle" && (
-            <div className="absolute inset-0 grid place-items-center text-ink-muted">
-              <MaterialIcon name={initialToken ? "link" : "qr_code_scanner"} className="text-[56px]" />
-            </div>
-          )}
+      <div className="flex flex-1 flex-col items-center gap-4 px-6 pb-5 pt-3">
+        {/* Çerçeve kalan yüksekliğe göre küçülür ama her zaman kare kalır. */}
+        <div className="grid min-h-40 w-full flex-1 place-items-center [container-type:size]" aria-hidden="true">
+          <div className="relative size-[min(76cqw,100cqh,300px)] rounded-[28px] shadow-[0_0_0_9999px_rgba(12,23,40,0.62)]">
+            {!scanning && <div className="absolute inset-0 rounded-[28px] bg-ink-raised" />}
+            <span className="absolute -left-0.5 -top-0.5 size-16 rounded-tl-[30px] border-l-4 border-t-4 border-accent" />
+            <span className="absolute -right-0.5 -top-0.5 size-16 rounded-tr-[30px] border-r-4 border-t-4 border-accent" />
+            <span className="absolute -bottom-0.5 -left-0.5 size-16 rounded-bl-[30px] border-b-4 border-l-4 border-accent" />
+            <span className="absolute -bottom-0.5 -right-0.5 size-16 rounded-br-[30px] border-b-4 border-r-4 border-accent" />
+            {scanning && (
+              <span className="qr-scan-line absolute inset-0 grid place-items-center">
+                <span className="h-0.5 w-3/4 rounded-full bg-accent" />
+              </span>
+            )}
+            {phase === "checking" && (
+              <div className="absolute inset-0 grid place-items-center">
+                <span className="size-14 animate-spin rounded-full border-4 border-ink-line border-t-accent" />
+              </div>
+            )}
+            {phase === "idle" && (
+              <div className="absolute inset-0 grid place-items-center text-ink-muted">
+                <MaterialIcon name={initialToken ? "link" : "qr_code_scanner"} className="text-[56px]" />
+              </div>
+            )}
+          </div>
         </div>
 
         <p className="relative z-10 text-center text-[17px] font-medium" aria-live="polite">
@@ -465,7 +474,7 @@ export function AttendanceScanFlow({
         </p>
 
         {scanning && zoomCap.supported && (
-          <div className="relative z-10 flex flex-col items-center gap-3">
+          <div className="relative z-10 flex flex-col items-center gap-2">
             <div className="flex gap-1 rounded-full bg-ink-raised p-1" role="group" aria-label="Yakınlaştırma">
               {[1, 2, 3].filter((level) => level <= zoomCap.max).map((level) => {
                 const active = Math.abs(currentZoom - level) < 0.2;
@@ -485,36 +494,65 @@ export function AttendanceScanFlow({
                 );
               })}
             </div>
-            <p className="text-sm text-ink-soft">Arka sıradaysanız 2x veya 3x deneyin</p>
+            <p className="text-sm text-ink-soft [@media(max-height:620px)]:hidden">Arka sıradaysanız 2x veya 3x deneyin</p>
           </div>
         )}
       </div>
 
-      <section className="relative z-10 rounded-t-[28px] bg-surface-container-lowest px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 text-on-surface">
-        <h2 className="text-[17px] font-bold">Güvenlik kontrolleri</h2>
-        <CheckList checks={checks} policy={policy} linkMode={Boolean(initialToken)} className="mt-3" />
+      <section
+        className={cn(
+          "relative z-10 rounded-t-[28px] bg-surface-container-lowest px-6 text-on-surface",
+          scanning ? "pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-5" : "pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6",
+        )}
+      >
+        <h2 className={scanning ? "sr-only" : "text-[17px] font-bold"}>Güvenlik kontrolleri</h2>
+        {scanning ? (
+          <>
+            <CompactCheckList checks={checks} />
+            <button
+              type="button"
+              aria-expanded={helpOpen}
+              onClick={() => setHelpOpen((open) => !open)}
+              className="mt-2 min-h-11 w-full rounded-[14px] text-[15px] font-semibold text-accent transition-colors hover:bg-surface-container"
+            >
+              Kod okunamıyor mu? Yardım al
+            </button>
+            {helpOpen && <ScanHelp />}
+          </>
+        ) : (
+          <CheckList checks={checks} policy={policy} linkMode={Boolean(initialToken)} className="mt-3" />
+        )}
 
-        {phase === "idle" ? (
+        {phase === "idle" && (
           <Button type="button" variant="accent" size="lg" className="mt-5 w-full" onClick={retry}>
             {initialToken ? "Yoklamayı Doğrula" : "Kamerayı Aç"}
           </Button>
-        ) : (
-          !initialToken && (
-            <>
-              <button
-                type="button"
-                aria-expanded={helpOpen}
-                onClick={() => setHelpOpen((open) => !open)}
-                className="mt-5 min-h-12 w-full rounded-[14px] bg-surface-container text-[15px] font-semibold text-on-surface transition-colors hover:bg-surface-container-high"
-              >
-                Kod okunamıyor mu? Yardım al
-              </button>
-              {helpOpen && <ScanHelp />}
-            </>
-          )
         )}
       </section>
     </div>
+  );
+}
+
+const COMPACT_CHECKS: { key: CheckKey; label: string }[] = [
+  { key: "camera", label: "Kamera" },
+  { key: "location", label: "Konum" },
+  { key: "network", label: "Kampüs ağı" },
+  { key: "device", label: "Cihaz" },
+];
+
+/** Tarama sırasında kameraya yer bırakan tek satırlık kontrol özeti. */
+function CompactCheckList({ checks }: { checks: Record<CheckKey, CheckState> }) {
+  return (
+    <ul className="grid grid-cols-4 gap-2">
+      {COMPACT_CHECKS.map(({ key, label }) => (
+        <li key={key} className="flex flex-col items-center gap-1.5 text-center">
+          <CheckIcon state={checks[key]} />
+          <span className={cn("text-[13px] font-medium", checks[key] === "done" ? "text-on-surface" : "text-on-surface-variant")}>
+            {label}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
