@@ -578,8 +578,8 @@ export function CourseForm({
       </label>
       <Input name="name" label="Ders adı" required autoFocus={!course && presentation !== "create"} value={name} error={fieldErrors.name} onChange={(event) => { setName(event.target.value); clearFieldError("name"); }} placeholder="Web Programlama" />
       <div className={"grid gap-4 sm:grid-cols-2"}>
-        <Input name="code" label="Ders kodu" required value={code} error={fieldErrors.code} onChange={(event) => { setCode(event.target.value); clearFieldError("code"); }} placeholder="WEB-101" />
-        <Input name="branchCode" label="Şube kodu" value={branchCode} maxLength={24} error={fieldErrors.branchCode} onChange={(event) => { setBranchCode(event.target.value); clearFieldError("branchCode"); }} placeholder="Örn. 1" />
+        <Input name="code" label="Ders kodu" required value={code} maxLength={40} error={fieldErrors.code} onChange={(event) => { setCode(event.target.value); clearFieldError("code"); }} placeholder="WEB-101" />
+        <Input name="branchCode" label="Şube kodu" value={branchCode} maxLength={40} error={fieldErrors.branchCode} onChange={(event) => { setBranchCode(event.target.value); clearFieldError("branchCode"); }} placeholder="Örn. 1" />
         {presentation === "create" && absenceField}
       </div>
     </div>

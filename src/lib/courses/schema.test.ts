@@ -23,8 +23,19 @@ describe("ders API sözleşmesi", () => {
     expect(parsed.allowedIpRanges).toEqual(["10.20.0.0/16", "2001:db8::/32"]);
   });
 
+  it("boşluklu ve tek haneli ders kodlarını kabul eder", () => {
+    const code = (value: string) => createCourseSchema.parse({ ...validCourse, code: value }).code;
+    expect(code("Programme 3")).toBe("PROGRAMME 3");
+    expect(code("  Programme \u00a0 3 ")).toBe("PROGRAMME 3");
+    expect(code("3")).toBe("3");
+    expect(code("03")).toBe("03");
+    expect(code("YDB 1801/A")).toBe("YDB 1801/A");
+    for (const value of ["", "   ", "-", "<b>", "A".repeat(41)]) expect(() => code(value)).toThrow();
+  });
+
   it("şube kodunu normalize eder ve şubesiz eski istekleri kabul eder", () => {
     expect(createCourseSchema.parse({ ...validCourse, branchCode: " a-2 " }).branchCode).toBe("A-2");
+    expect(createCourseSchema.parse({ ...validCourse, branchCode: "Programme 3" }).branchCode).toBe("PROGRAMME 3");
     expect(createCourseSchema.parse(validCourse).branchCode).toBeUndefined();
     expect(updateCourseSchema.parse({ name: "Yeni ders adı" })).not.toHaveProperty("branchCode");
     expect(() => updateCourseSchema.parse({ branchCode: "1 / 2" })).toThrow();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { importedCourseName } from "./imported-course-name";
+import { courseNameWithoutBranch, importedCourseName } from "./imported-course-name";
 
 describe("Excel ders adı", () => {
   it("şube kodunu ders adına ekler", () => {
@@ -25,5 +25,11 @@ describe("Excel ders adı", () => {
   it("ders adı veya şube yoksa güvenli geri dönüş yapar", () => {
     expect(importedCourseName("  Veri Yapıları  ")).toBe("Veri Yapıları");
     expect(importedCourseName(undefined, "1")).toBeUndefined();
+  });
+
+  it("boşluklu şube kodunu ders adına bir kez ekler ve geri ayırır", () => {
+    const name = importedCourseName("English", "PROGRAMME 3")!;
+    expect(name).toBe("English - Şube PROGRAMME 3");
+    expect(courseNameWithoutBranch(name)).toBe("English");
   });
 });

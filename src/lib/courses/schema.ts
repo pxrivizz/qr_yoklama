@@ -60,19 +60,21 @@ export const courseScheduleSlotSchema = z
     message: "Bitiş saati başlangıç saatinden sonra olmalıdır.",
   });
 
+const COURSE_CODE_MAX = 40;
+
+/** "Programme 3" gibi boşluklu kodlar ve "3" gibi tek haneli kodlar da geçerlidir. */
+function courseCodeSchema(label: string, pattern: RegExp, allowed: string) {
+  return z.string()
+    .transform((value) => value.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR"))
+    .pipe(z.string()
+      .max(COURSE_CODE_MAX, `${label} en fazla ${COURSE_CODE_MAX} karakter olabilir.`)
+      .regex(pattern, `${label} yalnızca harf, rakam, boşluk, ${allowed} içerebilir.`));
+}
+
 const courseFields = {
   name: z.string().trim().min(2).max(120),
-  code: z
-    .string()
-    .trim()
-    .min(2)
-    .max(24)
-    .transform((value) => value.toLocaleUpperCase("tr-TR"))
-    .pipe(z.string().regex(/^[A-Z0-9ÇĞİÖŞÜ_-]+$/u)),
-  branchCode: z.string().trim().max(24)
-    .transform((value) => value.toLocaleUpperCase("tr-TR"))
-    .pipe(z.string().regex(/^[\p{L}\p{N}_-]*$/u, "Şube kodunda yalnızca harf, rakam, tire ve alt çizgi kullanın."))
-    .optional(),
+  code: courseCodeSchema("Ders kodu", /^[\p{L}\p{N}][\p{L}\p{N} ._/()&-]*$/u, "nokta, tire, alt çizgi, eğik çizgi, parantez ve &"),
+  branchCode: courseCodeSchema("Şube kodu", /^[\p{L}\p{N} ._-]*$/u, "nokta, tire ve alt çizgi").optional(),
   schoolLat: z.number().min(-90).max(90),
   schoolLng: z.number().min(-180).max(180),
   allowedRadiusMeters: z.number().int().min(10).max(2_000),

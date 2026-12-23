@@ -17,5 +17,5 @@ export function importedCourseName(courseName?: string, branchCode?: string): st
 }
 
 export function courseNameWithoutBranch(name: string) {
-  return name.replace(/\s+-\s+Şube\s+[\p{L}\p{N}_-]{1,24}$/iu, "").trim();
+  return name.replace(/\s+-\s+Şube\s+[\p{L}\p{N} ._-]{1,40}$/iu, "").trim();
 }
