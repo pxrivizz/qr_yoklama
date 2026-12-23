@@ -32,8 +32,10 @@ type SessionState = {
     status: "PRESENT" | "LATE" | "FLAGGED";
   }>;
   qrDataUrl: string;
-  expiresAt: string;
-  tokenLifetimeSeconds: number;
+  /** Kodun yenilenmesine kalan süre; bilgisayarın saati yanlış olsa da doğru sayılır. */
+  refreshInMs: number;
+  refreshSeconds: number;
+  refreshAt: number;
 };
 
 const attendanceTimeFormatter = new Intl.DateTimeFormat("tr-TR", {
@@ -125,7 +127,7 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
   const fetchState = useCallback(async () => {
     const response = await fetch(`/api/courses/${courseId}/sessions/active`);
     const body = (await response.json()) as {
-      data?: SessionState | null;
+      data?: Omit<SessionState, "refreshAt"> | null;
       error?: { message?: string };
     };
 
@@ -133,7 +135,7 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
       throw new Error(body.error?.message ?? "Yoklama oturumu yüklenemedi.");
     }
 
-    return body.data ?? null;
+    return body.data ? { ...body.data, refreshAt: Date.now() + body.data.refreshInMs } : null;
   }, [courseId]);
 
   const load = useCallback(async () => {
@@ -180,10 +182,9 @@ export function QrDisplay({ courseId }: QrDisplayProps) {
     return () => window.clearInterval(id);
   }, [fetchState, sessionId]);
 
-  const expiresAt = state ? new Date(state.expiresAt).getTime() : 0;
   const { remainingSeconds, totalSeconds } = useCountdown({
-    totalSeconds: state?.tokenLifetimeSeconds ?? 60,
-    expiresAt: state ? expiresAt : 0,
+    totalSeconds: state?.refreshSeconds ?? 40,
+    expiresAt: state?.refreshAt ?? 0,
     onExpire: state ? () => void load() : undefined,
   });
   const slotLabel = state?.slotType === "CALENDAR_PERIOD" && state.sessionDate && state.lessonPeriod

@@ -13,6 +13,7 @@ import {
 } from "@/lib/browser/geolocation-error";
 import {
   decodeAttendanceQrFromVideo,
+  enableContinuousFocus,
   getCameraTorchCapability,
   getCameraZoomCapability,
   openAttendanceCameraStream,
@@ -52,6 +53,9 @@ const INITIAL_CHECKS: Record<CheckKey, CheckState> = {
   network: "pending",
   device: "pending",
 };
+
+/** Kod bu süre okunmazsa kamera 1x ile 2x arasında kendiliğinden geçiş yapar. */
+const AUTO_ZOOM_INTERVAL_MS = 4_000;
 
 /** Sunucu hata kodu → güvenlik kontrolleri listesinde kırmızıya dönecek satır. */
 const FAILED_CHECK_BY_CODE: Partial<Record<string, CheckKey>> = {
@@ -128,6 +132,8 @@ export function AttendanceScanFlow({
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | undefined>(undefined);
   const handledTokenRef = useRef<string | null>(null);
+  /** Süresi dolmuş kodlar; tahtadaki yenilenene kadar yeniden gönderilmez. */
+  const expiredTokensRef = useRef(new Set<string>());
   const cancelledRef = useRef(false);
   const onSuccessRef = useRef(onSuccess);
 
@@ -143,6 +149,8 @@ export function AttendanceScanFlow({
 
   const [zoomCap, setZoomCap] = useState<ZoomCapability>({ supported: false, min: 1, max: 1, step: 0.1, current: 1 });
   const [currentZoom, setCurrentZoom] = useState(1);
+  const [autoZoom, setAutoZoom] = useState(true);
+  const [waitingNewCode, setWaitingNewCode] = useState(false);
   const [hasTorch, setHasTorch] = useState(false);
   const [torchActive, setTorchActive] = useState(false);
 
@@ -181,24 +189,31 @@ export function AttendanceScanFlow({
   }, []);
 
   const submitToken = useCallback(
-    async (token: string, scannedCourseId?: string) => {
-      if (!token || handledTokenRef.current === token) return;
+    /** Kameradan okunan kodun süresi dolmuşsa false döner; kamera açık kalır, tarama sürer. */
+    async (token: string, fromCamera = false): Promise<boolean> => {
+      if (!token || handledTokenRef.current === token) return true;
       handledTokenRef.current = token;
-      stopCamera();
       setPermissionDenied(undefined);
       setPhase("checking");
       setCheck("camera", "done");
 
       try {
-        const expectedCourseId = targetCourseId ?? scannedCourseId;
         const inspectUrl = new URL("/api/attendance/scan", window.location.origin);
         inspectUrl.searchParams.set("token", token);
-        if (expectedCourseId) inspectUrl.searchParams.set("expectedCourseId", expectedCourseId);
+        if (targetCourseId) inspectUrl.searchParams.set("expectedCourseId", targetCourseId);
         const inspectResponse = await fetch(`${inspectUrl.pathname}${inspectUrl.search}`);
         const inspectBody = (await inspectResponse.json()) as {
           data?: { courseId: string; courseName: string; courseCode: string; checks: ScanChecks };
           error?: ApiError;
         };
+        if (fromCamera && inspectBody.error?.code === "QR_EXPIRED" && !cancelledRef.current) {
+          expiredTokensRef.current.add(token);
+          handledTokenRef.current = null;
+          setWaitingNewCode(true);
+          setPhase("scanning");
+          return false;
+        }
+        stopCamera();
         if (!inspectResponse.ok || !inspectBody.data) {
           throw new ScanError(inspectBody.error?.message ?? "QR kodu doğrulanamadı.", inspectBody.error?.code);
         }
@@ -233,7 +248,7 @@ export function AttendanceScanFlow({
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             token,
-            targetCourseId: expectedCourseId ?? inspected.courseId,
+            targetCourseId: targetCourseId ?? inspected.courseId,
             latitude: position?.coords.latitude,
             longitude: position?.coords.longitude,
             accuracyMeters: position?.coords.accuracy,
@@ -261,8 +276,10 @@ export function AttendanceScanFlow({
         setPhase("success");
         onSuccessRef.current?.(body.data.courseName);
       } catch (caught) {
+        stopCamera();
         fail(caught);
       }
+      return true;
     },
     [fail, setCheck, stopCamera, targetCourseId],
   );
@@ -272,6 +289,8 @@ export function AttendanceScanFlow({
     handledTokenRef.current = null;
     setPermissionDenied(undefined);
     setHelpOpen(false);
+    setAutoZoom(true);
+    setWaitingNewCode(false);
     setChecks(INITIAL_CHECKS);
     setCheck("camera", "active");
 
@@ -295,6 +314,7 @@ export function AttendanceScanFlow({
         return;
       }
       streamRef.current = stream;
+      void enableContinuousFocus(stream);
 
       const zoom = getCameraZoomCapability(stream);
       setZoomCap(zoom);
@@ -314,11 +334,9 @@ export function AttendanceScanFlow({
         const v = videoRef.current;
         const c = canvasRef.current;
         if (v && c && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-          const payload = await decodeAttendanceQrFromVideo(v, c);
-          if (payload) {
-            void submitToken(payload.token, payload.courseId);
-            return;
-          }
+          const token = await decodeAttendanceQrFromVideo(v, c);
+          if (cancelledRef.current) return;
+          if (token && !expiredTokensRef.current.has(token) && (await submitToken(token, true))) return;
         }
         scanTimerRef.current = window.setTimeout(() => void scan(), 75);
       };
@@ -365,7 +383,19 @@ export function AttendanceScanFlow({
     onClose();
   }
 
+  // Arka sıradaki öğrenci tuşlara dokunmadan da okutabilsin; elle seçilen düzeye karışılmaz.
+  const canAutoZoom = phase === "scanning" && autoZoom && zoomCap.supported && zoomCap.max >= 2;
+  useEffect(() => {
+    if (!canAutoZoom) return;
+    const timer = window.setTimeout(async () => {
+      const level = currentZoom < 1.8 ? 2 : 1;
+      if (await setCameraZoom(streamRef.current, level)) setCurrentZoom(level);
+    }, AUTO_ZOOM_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [canAutoZoom, currentZoom]);
+
   async function changeZoom(level: number) {
+    setAutoZoom(false);
     if (streamRef.current && (await setCameraZoom(streamRef.current, level))) setCurrentZoom(level);
   }
 
@@ -470,7 +500,9 @@ export function AttendanceScanFlow({
             ? "QR kodu okundu, doğrulanıyor"
             : initialToken
               ? "Yoklama bağlantısı açıldı"
-              : "Tahtadaki QR kodu çerçeveye getirin"}
+              : waitingNewCode
+                ? "Kodun süresi dolmuş, tahtadaki yeni kodu bekleyin"
+                : "Tahtadaki QR kodu çerçeveye getirin"}
         </p>
 
         {scanning && zoomCap.supported && (

@@ -7,6 +7,10 @@ import {
   QRCodeReader,
 } from "@zxing/library";
 
+import { parseAttendanceScanUrl } from "@/lib/attendance/scan-url";
+import type { QrWorkerRequest, QrWorkerResponse } from "@/lib/browser/qr-decoder.worker";
+import { createWasmReader } from "@/lib/browser/qr-wasm-reader";
+
 declare global {
   interface Window {
     BarcodeDetector?: {
@@ -46,61 +50,99 @@ function getZxingReader() {
   return { reader: zxingReader, hints: zxingHints! };
 }
 
-type WasmReader = (image: ImageData) => Promise<string | null>;
+type FrameReader = (video: HTMLVideoElement) => Promise<string | null>;
 
-let wasmReader: WasmReader | null = null;
+let wasmReader: FrameReader | null = null;
 let wasmReaderLoading: Promise<void> | null = null;
+
+/** Videonun o anki karesini tuvale çizer. */
+function drawFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement) {
+  const { videoWidth: width, videoHeight: height } = video;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx?.drawImage(video, 0, 0, width, height);
+  return ctx;
+}
+
+const WORKER_START_TIMEOUT_MS = 15_000;
+const WORKER_FRAME_TIMEOUT_MS = 5_000;
+
+/** Çözümlemeyi ayrı iş parçacığında yapar; kamera görüntüsü ve tuşlar takılmaz. */
+async function createWorkerReader(wasmUrl: string): Promise<FrameReader> {
+  if (typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") {
+    throw new Error("Arka plan çözümleyicisi desteklenmiyor.");
+  }
+  const worker = new Worker(new URL("./qr-decoder.worker.ts", import.meta.url), { type: "module" });
+
+  const request = (message: QrWorkerRequest, timeoutMs: number, transfer: Transferable[] = []) =>
+    new Promise<QrWorkerResponse>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Çözümleyici yanıt vermedi.")), timeoutMs);
+      worker.onmessage = ({ data }: MessageEvent<QrWorkerResponse>) => {
+        clearTimeout(timer);
+        resolve(data);
+      };
+      worker.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("Çözümleyici açılamadı."));
+      };
+      worker.postMessage(message, transfer);
+    });
+
+  try {
+    const started = await request({ wasmUrl }, WORKER_START_TIMEOUT_MS);
+    if (!("ready" in started) || !started.ready) throw new Error("Çözümleyici açılamadı.");
+  } catch (error) {
+    worker.terminate();
+    throw error;
+  }
+
+  return async (video) => {
+    const frame = await createImageBitmap(video);
+    try {
+      const response = await request({ frame }, WORKER_FRAME_TIMEOUT_MS, [frame]);
+      if (!("text" in response)) throw new Error("Kare çözümlenemedi.");
+      return response.text;
+    } catch (error) {
+      worker.terminate();
+      throw error;
+    }
+  };
+}
+
+async function createMainThreadReader(wasmUrl: string): Promise<FrameReader> {
+  const read = await createWasmReader(wasmUrl, document.createElement("canvas"));
+  return (video) => read(video, video.videoWidth, video.videoHeight);
+}
+
+let workerUnavailable = false;
 
 /**
  * zxing-cpp (WebAssembly) çözümleyicisini yükler. iPhone Safari'de BarcodeDetector yok; jsQR ve
- * zxing-js ise yoğun yoklama kodunu yaklaşık 30°'den sonra okuyamıyor. Yüklenemezse eski
- * çözümleyicilerle devam edilir, sonraki çağrı yeniden dener.
+ * zxing-js ise dik açılarda zayıf. Önce arka planda, olmazsa sayfada çalıştırılır; hiçbiri
+ * yüklenemezse eski çözümleyicilerle devam edilir, sonraki çağrı yeniden dener.
  */
 export function preloadQrDecoder(): Promise<void> {
   wasmReaderLoading ??= (async () => {
+    const wasmUrl = new URL(
+      new URL("zxing-wasm/reader/zxing_reader.wasm", import.meta.url).href,
+      window.location.href,
+    ).href;
     try {
-      const { prepareZXingModule, readBarcodes } = await import("zxing-wasm/reader");
-      const wasmUrl = new URL("zxing-wasm/reader/zxing_reader.wasm", import.meta.url).href;
-      // Varsayılan adres CDN'dir; dosya kendi sunucumuzdan gelmeli.
-      await prepareZXingModule({ overrides: { locateFile: () => wasmUrl }, fireImmediately: true });
-      wasmReader = async (image) => {
-        const [found] = await readBarcodes(image, { formats: ["QRCode"], tryHarder: true, maxNumberOfSymbols: 1 });
-        return found?.isValid ? found.text : null;
-      };
+      if (!workerUnavailable) {
+        try {
+          wasmReader = await createWorkerReader(wasmUrl);
+          return;
+        } catch {
+          workerUnavailable = true;
+        }
+      }
+      wasmReader = await createMainThreadReader(wasmUrl);
     } catch {
       wasmReaderLoading = null;
     }
   })();
   return wasmReaderLoading;
-}
-
-export type AttendanceQrPayload = {
-  token: string;
-  courseId?: string;
-};
-
-export function extractAttendanceQrFromRaw(rawValue: string): AttendanceQrPayload | null {
-  const value = rawValue.trim();
-  if (!value) return null;
-  try {
-    const url = new URL(value, typeof window !== "undefined" ? window.location.origin : "http://localhost");
-    const paramToken = url.searchParams.get("token");
-    if (paramToken) {
-      const courseId = url.searchParams.get("courseId")?.trim();
-      return courseId ? { token: paramToken, courseId } : { token: paramToken };
-    }
-  } catch {
-    // Not a valid URL, check direct token
-  }
-  // If it's a JWT-like string with 3 parts
-  if (value.split(".").length === 3) {
-    return { token: value };
-  }
-  return null;
-}
-
-export function extractTokenFromQrRaw(rawValue: string): string {
-  return extractAttendanceQrFromRaw(rawValue)?.token ?? "";
 }
 
 /**
@@ -112,7 +154,7 @@ export function extractTokenFromQrRaw(rawValue: string): string {
 export async function decodeAttendanceQrFromVideo(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
-): Promise<AttendanceQrPayload | null> {
+): Promise<string | null> {
   if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
     return null;
   }
@@ -127,7 +169,7 @@ export async function decodeAttendanceQrFromVideo(
     try {
       const detected = await detector.detect(video);
       if (detected && detected.length > 0 && detected[0].rawValue) {
-        const payload = extractAttendanceQrFromRaw(detected[0].rawValue);
+        const payload = parseAttendanceScanUrl(detected[0].rawValue);
         if (payload) return payload;
       }
     } catch {
@@ -135,23 +177,22 @@ export async function decodeAttendanceQrFromVideo(
     }
   }
 
-  // Draw video frame to canvas for the remaining decoders
-  canvas.width = vWidth;
-  canvas.height = vHeight;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
-
-  ctx.drawImage(video, 0, 0, vWidth, vHeight);
-
   // ── Tier 2: zxing-cpp WebAssembly ──
   if (wasmReader) {
     try {
-      const text = await wasmReader(ctx.getImageData(0, 0, vWidth, vHeight));
-      return text ? extractAttendanceQrFromRaw(text) : null;
+      const text = await wasmReader(video);
+      return text ? parseAttendanceScanUrl(text) : null;
     } catch {
-      // Eski çözümleyicilere düş
+      // İşçi durduysa sayfada çalışan okuyucuya geç; o yüklenene kadar eski çözümleyiciler çalışır.
+      wasmReader = null;
+      wasmReaderLoading = null;
+      workerUnavailable = true;
+      void preloadQrDecoder();
     }
   }
+
+  const ctx = drawFrame(video, canvas);
+  if (!ctx) return null;
 
   // ── Tier 3: ZXing QRCodeReader with HybridBinarizer (handles steep angles & projector glare) ──
   try {
@@ -160,7 +201,7 @@ export async function decodeAttendanceQrFromVideo(
     const bitmap = new BinaryBitmap(new HybridBinarizer(source));
     const result = reader.decode(bitmap, hints);
     if (result && result.getText()) {
-      const payload = extractAttendanceQrFromRaw(result.getText());
+      const payload = parseAttendanceScanUrl(result.getText());
       if (payload) return payload;
     }
   } catch {
@@ -173,7 +214,7 @@ export async function decodeAttendanceQrFromVideo(
     inversionAttempts: "attemptBoth",
   });
   if (jsqrFull?.data) {
-    const payload = extractAttendanceQrFromRaw(jsqrFull.data);
+    const payload = parseAttendanceScanUrl(jsqrFull.data);
     if (payload) return payload;
   }
 
@@ -189,7 +230,7 @@ export async function decodeAttendanceQrFromVideo(
       inversionAttempts: "attemptBoth",
     });
     if (jsqrRoi?.data) {
-      const payload = extractAttendanceQrFromRaw(jsqrRoi.data);
+      const payload = parseAttendanceScanUrl(jsqrRoi.data);
       if (payload) return payload;
     }
   }
@@ -197,18 +238,11 @@ export async function decodeAttendanceQrFromVideo(
   return null;
 }
 
-export async function decodeQrFromVideo(
-  video: HTMLVideoElement,
-  canvas: HTMLCanvasElement,
-): Promise<string | null> {
-  return (await decodeAttendanceQrFromVideo(video, canvas))?.token ?? null;
-}
-
 export const OPTIMAL_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   video: {
     facingMode: { ideal: "environment" },
-    width: { ideal: 1920 },
-    height: { ideal: 1080 },
+    width: { ideal: 2560 },
+    height: { ideal: 1440 },
   },
 };
 
@@ -286,19 +320,39 @@ export function getCameraZoomCapability(stream: MediaStream | null): ZoomCapabil
   return { supported: false, min: 1, max: 1, step: 0.1, current: 1 };
 }
 
-export async function setCameraZoom(stream: MediaStream | null, targetZoom: number): Promise<boolean> {
-  if (!stream) return false;
-  const track = stream.getVideoTracks()[0];
-  if (!track || typeof track.applyConstraints !== "function") return false;
+type CameraSettings = { focusMode?: "continuous"; zoom?: number; torch?: boolean };
 
+const appliedSettings = new WeakMap<MediaStreamTrack, CameraSettings>();
+
+/**
+ * applyConstraints her çağrıda öncekilerin yerine geçer; flaş açılınca yakınlaştırma ve odak
+ * sıfırlanmasın diye ayarların hepsi birlikte gönderilir.
+ */
+async function applyCameraSettings(stream: MediaStream | null, change: CameraSettings): Promise<boolean> {
+  const track = stream?.getVideoTracks()[0];
+  if (!track || typeof track.applyConstraints !== "function") return false;
+  const settings = { ...appliedSettings.get(track), ...change };
   try {
     await track.applyConstraints({
-      advanced: [{ zoom: targetZoom }] as unknown as MediaTrackConstraintSet[],
+      advanced: Object.entries(settings).map(([key, value]) => ({ [key]: value })) as MediaTrackConstraintSet[],
     });
+    appliedSettings.set(track, settings);
     return true;
   } catch {
     return false;
   }
+}
+
+/** Destekleyen telefonlarda kamera, kod bulunana kadar kendiliğinden odaklanır. */
+export async function enableContinuousFocus(stream: MediaStream | null): Promise<boolean> {
+  const track = stream?.getVideoTracks()[0];
+  if (!track || typeof track.getCapabilities !== "function") return false;
+  const { focusMode } = track.getCapabilities() as MediaTrackCapabilities & { focusMode?: string[] };
+  return focusMode?.includes("continuous") ? applyCameraSettings(stream, { focusMode: "continuous" }) : false;
+}
+
+export function setCameraZoom(stream: MediaStream | null, zoom: number): Promise<boolean> {
+  return applyCameraSettings(stream, { zoom });
 }
 
 export type TorchCapability = {
@@ -323,17 +377,6 @@ export function getCameraTorchCapability(stream: MediaStream | null): TorchCapab
   }
 }
 
-export async function setCameraTorch(stream: MediaStream | null, enabled: boolean): Promise<boolean> {
-  if (!stream) return false;
-  const track = stream.getVideoTracks()[0];
-  if (!track || typeof track.applyConstraints !== "function") return false;
-
-  try {
-    await track.applyConstraints({
-      advanced: [{ torch: enabled }] as unknown as MediaTrackConstraintSet[],
-    });
-    return true;
-  } catch {
-    return false;
-  }
+export function setCameraTorch(stream: MediaStream | null, torch: boolean): Promise<boolean> {
+  return applyCameraSettings(stream, { torch });
 }

@@ -6,7 +6,6 @@ import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
 import { isWithinAllowedRadius } from "@/lib/attendance/geo";
 import { isIpAllowed } from "@/lib/attendance/ip";
-import { verifyQrToken } from "@/lib/attendance/qr-token";
 import type { AttendanceScanInput } from "@/lib/attendance/scan-schema";
 import { createQrScanLog } from "@/lib/attendance/qr-log-service";
 import { deriveSessionDeviceFingerprint } from "@/lib/attendance/device-identity";
@@ -65,17 +64,6 @@ async function enrollmentAbsenceAfterScan(enrollmentId: string) {
 }
 
 async function resolveToken(token: string) {
-  let claims;
-  try {
-    claims = await verifyQrToken(token, getServerEnv().QR_SIGNING_SECRET);
-  } catch {
-    throw new ApiError(
-      410,
-      "QR_EXPIRED",
-      "QR kodunun süresi doldu. Öğretmen ekranındaki yeni kodu tekrar okutun.",
-    );
-  }
-
   const tokenRecord = await prisma.qrToken.findUnique({
     where: { signature: token },
     include: {
@@ -86,7 +74,6 @@ async function resolveToken(token: string) {
   });
   if (
     !tokenRecord ||
-    tokenRecord.sessionId !== claims.sessionId ||
     tokenRecord.session.status !== "ACTIVE" ||
     tokenRecord.expiresAt.getTime() < Date.now()
   ) {
@@ -97,7 +84,16 @@ async function resolveToken(token: string) {
     );
   }
 
-  return { claims, tokenRecord };
+  return tokenRecord;
+}
+
+/** Süresi dolmuş kodun dersi; başarısız okutmanın hocanın kayıtlarında görünmesi için. */
+export async function findTokenCourseId(token: string) {
+  const record = await prisma.qrToken.findUnique({
+    where: { signature: token },
+    select: { session: { select: { courseId: true } } },
+  });
+  return record?.session.courseId;
 }
 
 export async function inspectAttendanceToken(
@@ -105,7 +101,7 @@ export async function inspectAttendanceToken(
   expectedCourseId?: string,
   studentId?: string,
 ) {
-  const { tokenRecord } = await resolveToken(token);
+  const tokenRecord = await resolveToken(token);
   if (expectedCourseId && tokenRecord.session.course.id !== expectedCourseId) {
     throw new ApiError(
       400,
@@ -163,12 +159,12 @@ export async function recordAttendanceScan(
     select: { id: true, name: true, email: true, schoolNumber: true, image: true },
   });
 
-  let resolved;
+  let tokenRecord;
   try {
-    resolved = await resolveToken(input.token);
+    tokenRecord = await resolveToken(input.token);
   } catch (error) {
     await createQrScanLog({
-      courseId: input.targetCourseId ?? undefined,
+      courseId: input.targetCourseId ?? (await findTokenCourseId(input.token)),
       userId: studentId,
       studentName: student?.name ?? student?.email,
       studentNumber: student?.schoolNumber,
@@ -186,7 +182,6 @@ export async function recordAttendanceScan(
     throw error;
   }
 
-  const { claims, tokenRecord } = resolved;
   const attendanceSession = tokenRecord.session;
   const course = attendanceSession.course;
   const policy = resolveAttendancePolicy(attendanceSession.policySnapshot);
@@ -516,7 +511,7 @@ export async function recordAttendanceScan(
   return {
     courseName: attendanceSession.course.name,
     courseCode: attendanceSession.course.code,
-    sessionId: claims.sessionId,
+    sessionId: attendanceSession.id,
     recordedAt: new Date().toISOString(),
     attendanceStatus,
     checks: scanChecks(attendanceSession.policySnapshot, attendanceSession.allowedRadiusMeters),

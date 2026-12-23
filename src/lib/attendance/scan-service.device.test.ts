@@ -23,7 +23,6 @@ const mocks = vi.hoisted(() => ({
   transactionRecordCreate: vi.fn(),
   transactionAttemptCreate: vi.fn(),
   transactionDeviceClaimCreate: vi.fn(),
-  verifyQrToken: vi.fn(),
   createQrScanLog: vi.fn(),
 }));
 
@@ -45,13 +44,8 @@ vi.mock("@/lib/db", () => ({
 
 vi.mock("@/lib/env", () => ({
   getServerEnv: () => ({
-    QR_SIGNING_SECRET: "test-only-qr-signing-secret-123456789",
     AUTH_SECRET: "test-only-auth-secret-for-device-hmac-123456789",
   }),
-}));
-
-vi.mock("@/lib/attendance/qr-token", () => ({
-  verifyQrToken: mocks.verifyQrToken,
 }));
 
 vi.mock("@/lib/attendance/qr-log-service", () => ({
@@ -105,7 +99,6 @@ describe("recordAttendanceScan device reuse protection", () => {
     vi.resetAllMocks();
     tokenRecord.expiresAt = new Date(Date.now() + 60_000);
     mocks.lockActiveSession.mockResolvedValue([{ id: attendanceSession.id }]);
-    mocks.verifyQrToken.mockResolvedValue({ sessionId: attendanceSession.id });
     mocks.qrTokenFindUnique.mockResolvedValue(tokenRecord);
     mocks.userFindUnique
       .mockResolvedValueOnce({

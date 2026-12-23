@@ -1,82 +1,32 @@
 import { createHash, randomBytes } from "node:crypto";
-import { jwtVerify, SignJWT } from "jose";
-import { z } from "zod";
 
-const TOKEN_ISSUER = "okul-yoklama";
-const TOKEN_AUDIENCE = "attendance-scan";
+import { QR_CODE_ALPHABET, QR_CODE_LENGTH } from "@/lib/attendance/scan-url";
+
+/** Öğrencinin okuttuğu kod bu süre boyunca geçerlidir. */
 export const QR_TOKEN_LIFETIME_SECONDS = 60;
-export const QR_TOKEN_CLOCK_TOLERANCE_SECONDS = 3;
-
-const qrClaimsSchema = z.object({
-  sessionId: z.string().min(1),
-  nonce: z.string().min(16),
-  iat: z.number().int(),
-  exp: z.number().int(),
-});
-
-export type QrTokenClaims = z.infer<typeof qrClaimsSchema>;
-
-export type IssuedQrToken = {
-  token: string;
-  claims: QrTokenClaims;
-  nonceHash: string;
-  signature: string;
-};
-
-function signingKey(secret: string): Uint8Array {
-  if (secret.length < 32) {
-    throw new Error("QR imzalama anahtarı en az 32 karakter olmalıdır.");
-  }
-
-  return new TextEncoder().encode(secret);
-}
+/** Tahtadaki kod bu sürede bir yenilenir; son anda okutan öğrenciye kalan süre pay olur. */
+export const QR_TOKEN_REFRESH_SECONDS = 40;
 
 export function hashTokenValue(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-export async function issueQrToken(
-  sessionId: string,
-  secret: string,
-  now = new Date(),
-): Promise<IssuedQrToken> {
-  const issuedAt = Math.floor(now.getTime() / 1000);
-  const expiresAt = issuedAt + QR_TOKEN_LIFETIME_SECONDS;
-  const nonce = randomBytes(24).toString("base64url");
-
-  const token = await new SignJWT({ sessionId, nonce })
-    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-    .setIssuer(TOKEN_ISSUER)
-    .setAudience(TOKEN_AUDIENCE)
-    .setIssuedAt(issuedAt)
-    .setExpirationTime(expiresAt)
-    .sign(signingKey(secret));
-
-  const signature = token.split(".")[2];
-  if (!signature) {
-    throw new Error("QR token imzası üretilemedi.");
-  }
-
+/**
+ * Tahmin edilemeyen (100 bit) kısa kod. Oturum ve süre bilgisi kodda değil QrToken kaydındadır;
+ * kod ne kadar kısaysa QR kareleri o kadar büyür ve uzaktan, yandan o kadar rahat okunur.
+ */
+export function issueQrToken(now = new Date()) {
+  // 256, 32'ye tam bölündüğü için her karakter eşit olasılıklıdır.
+  const token = Array.from(randomBytes(QR_CODE_LENGTH), (byte) => QR_CODE_ALPHABET[byte % 32]).join("");
   return {
     token,
-    claims: { sessionId, nonce, iat: issuedAt, exp: expiresAt },
-    nonceHash: hashTokenValue(nonce),
-    signature,
+    issuedAt: now,
+    expiresAt: new Date(now.getTime() + QR_TOKEN_LIFETIME_SECONDS * 1000),
+    nonceHash: hashTokenValue(token),
   };
 }
 
-export async function verifyQrToken(
-  token: string,
-  secret: string,
-  now = new Date(),
-): Promise<QrTokenClaims> {
-  const { payload } = await jwtVerify(token, signingKey(secret), {
-    algorithms: ["HS256"],
-    issuer: TOKEN_ISSUER,
-    audience: TOKEN_AUDIENCE,
-    clockTolerance: QR_TOKEN_CLOCK_TOLERANCE_SECONDS,
-    currentDate: now,
-  });
-
-  return qrClaimsSchema.parse(payload);
+/** Kodun tahtada yenileneceği an. */
+export function qrTokenRefreshAt(expiresAt: Date) {
+  return new Date(expiresAt.getTime() - (QR_TOKEN_LIFETIME_SECONDS - QR_TOKEN_REFRESH_SECONDS) * 1000);
 }

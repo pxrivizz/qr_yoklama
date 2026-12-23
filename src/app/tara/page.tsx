@@ -9,7 +9,6 @@ export default async function ScanPage({
 }: {
   searchParams: Promise<{
     token?: string | string[];
-    courseId?: string | string[];
   }>;
 }) {
   const session = await auth();
@@ -25,11 +24,10 @@ export default async function ScanPage({
     redirect("/ogrenci?uyari=numara_gerekli");
   }
 
-  const { token, courseId } = await searchParams;
+  const { token } = await searchParams;
   return (
     <QrScanner
       initialToken={typeof token === "string" ? token : undefined}
-      targetCourseId={typeof courseId === "string" ? courseId : undefined}
     />
   );
 }

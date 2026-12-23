@@ -1,5 +1,5 @@
 import { attendanceScanSchema } from "@/lib/attendance/scan-schema";
-import { inspectAttendanceToken, recordAttendanceScan } from "@/lib/attendance/scan-service";
+import { findTokenCourseId, inspectAttendanceToken, recordAttendanceScan } from "@/lib/attendance/scan-service";
 import { createQrScanLog } from "@/lib/attendance/qr-log-service";
 import { requireStudent } from "@/lib/auth/authorization";
 import { ApiError, apiErrorResponse } from "@/lib/http/api-error";
@@ -51,7 +51,7 @@ export async function GET(request: Request) {
       }
 
       await createQrScanLog({
-        courseId: expectedCourseId,
+        courseId: expectedCourseId ?? (await findTokenCourseId(token)),
         userId: student.id,
         studentName: student.name ?? student.email,
         studentNumber: student.schoolNumber,

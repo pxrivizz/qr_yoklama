@@ -5,7 +5,6 @@ const serverEnvSchema = z.object({
   AUTH_SECRET: z.string().min(32),
   AUTH_GOOGLE_ID: z.string().optional(),
   AUTH_GOOGLE_SECRET: z.string().optional(),
-  QR_SIGNING_SECRET: z.string().min(32),
   NEXT_PUBLIC_APP_URL: z.url(),
   AUTH_TRUST_HOST: z.enum(["true", "false"]).default("false"),
   TRUSTED_PROXY_IP_HEADER: z

@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
     "127.0.0.1",
     "127.0.0.1:3000",
   ],
+  async redirects() {
+    // Tahtadaki QR'ın kısa bağlantısı (/T/KOD); eşleşme büyük/küçük harfe bakmaz.
+    return [{ source: "/t/:code", destination: "/tara?token=:code", permanent: false }];
+  },
   async headers() {
     return [
       {

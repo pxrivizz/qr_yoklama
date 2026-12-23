@@ -8,7 +8,8 @@ import { ApiError } from "@/lib/http/api-error";
 import type { RequestContext } from "@/lib/http/request-context";
 import {
   issueQrToken,
-  QR_TOKEN_LIFETIME_SECONDS,
+  QR_TOKEN_REFRESH_SECONDS,
+  qrTokenRefreshAt,
 } from "@/lib/attendance/qr-token";
 import { calculateNextSessionSlot } from "@/lib/attendance/schedule";
 import { buildManualAttendanceRecords } from "@/lib/attendance/manual-state";
@@ -202,7 +203,7 @@ export async function startAttendanceSession(
 async function ensureCurrentQrToken(sessionId: string) {
   const now = new Date();
   const active = await prisma.qrToken.findFirst({
-    where: { sessionId, expiresAt: { gt: now } },
+    where: { sessionId, issuedAt: { gt: new Date(now.getTime() - QR_TOKEN_REFRESH_SECONDS * 1000) } },
     orderBy: { expiresAt: "desc" },
   });
 
@@ -210,27 +211,24 @@ async function ensureCurrentQrToken(sessionId: string) {
     return active;
   }
 
-  const { QR_SIGNING_SECRET } = getServerEnv();
-  const issued = await issueQrToken(sessionId, QR_SIGNING_SECRET, now);
+  const { token, ...issued } = issueQrToken(now);
 
   return prisma.qrToken.create({
     data: {
       sessionId,
-      issuedAt: new Date(issued.claims.iat * 1000),
-      expiresAt: new Date(issued.claims.exp * 1000),
-      nonceHash: issued.nonceHash,
-      signature: issued.token,
+      ...issued,
+      signature: token,
     },
   });
 }
 
-async function buildQrPayload(token: string, courseId: string) {
+async function buildQrPayload(token: string) {
   const { NEXT_PUBLIC_APP_URL } = getServerEnv();
-  const scanUrl = buildAttendanceScanUrl(NEXT_PUBLIC_APP_URL, token, courseId);
+  const scanUrl = buildAttendanceScanUrl(NEXT_PUBLIC_APP_URL, token);
   const dataUrl = await QRCode.toDataURL(scanUrl, {
     width: 1024,
     margin: 4,
-    errorCorrectionLevel: "M",
+    errorCorrectionLevel: "Q",
     color: { dark: "#000000", light: "#FFFFFF" },
   });
 
@@ -273,7 +271,7 @@ export async function getActiveSessionState(
   if (!session) return null;
 
   const tokenRecord = await ensureCurrentQrToken(session.id);
-  const { scanUrl, dataUrl } = await buildQrPayload(tokenRecord.signature, session.courseId);
+  const { scanUrl, dataUrl } = await buildQrPayload(tokenRecord.signature);
 
   return {
     courseId: session.courseId,
@@ -296,8 +294,8 @@ export async function getActiveSessionState(
     })),
     qrDataUrl: dataUrl,
     scanUrl,
-    expiresAt: tokenRecord.expiresAt.toISOString(),
-    tokenLifetimeSeconds: QR_TOKEN_LIFETIME_SECONDS,
+    refreshInMs: Math.max(0, qrTokenRefreshAt(tokenRecord.expiresAt).getTime() - Date.now()),
+    refreshSeconds: QR_TOKEN_REFRESH_SECONDS,
   };
 }
 
